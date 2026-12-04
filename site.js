@@ -11,6 +11,13 @@ addEventListener('pointerdown',function(e){if(e.pointerType==='mouse')return;x=e
 d.addEventListener('focusin',function(e){var el=find(e.target);if(el){var r=el.getBoundingClientRect();x=r.left;y=r.top;show(el)}});
 d.addEventListener('focusout',off);
 }
+d.addEventListener('click',function(e){
+var a=e.target.closest&&e.target.closest('a[href^="http"]');
+if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||!matchMedia('(pointer:fine)').matches)return;
+e.preventDefault();
+var W=screen.availWidth,H=screen.availHeight,w=Math.min(480,W),h=Math.min(760,H);
+open(a.href,'_blank','popup,noopener,noreferrer,width='+w+',height='+h+',left='+(W-w>>1)+',top='+(H-h>>1));
+});
 var API='https://guestlist-eta.vercel.app/api/submit',f=d.querySelector('.qf');
 if(f){
 var started=Date.now(),btn=f.querySelector('button'),lab=btn.firstElementChild,st=f.querySelector('.st'),txt=lab.textContent,
