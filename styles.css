@@ -1,6 +1,3 @@
-@view-transition{navigation:auto}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}
-@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%}
 body{position:relative;margin:0;background:#000;color:#fff;font-family:sans-serif}
@@ -50,4 +47,9 @@ body .navigation a:hover{background:orangered;color:#000}
 .p .navigation{font-size:16px}
 #info .wrap{padding:45px 25px 25px}
 #book{padding:45px 25px calc(17.2vw + 60px)}
+}
+@keyframes in{from{opacity:0}}
+@media (prefers-reduced-motion:no-preference){
+#info .wrap,#book h1,.qf{animation:in .2s ease-out}
+.out #info .wrap,.out #book h1,.out .qf{opacity:0;transition:opacity .12s}
 }
