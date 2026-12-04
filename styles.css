@@ -1,100 +1,53 @@
-*{box-sizing: border-box;}
-body, html{width: 100%; height: 100%;}
-body{position: relative; margin:0; padding:0; background: #000; color: #fff; font-family:sans-serif;}
-
-section#landing {
-    position: relative;
-    display: flex;
-     align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100vh;
-}
-
-header {
-    display: flex;
-    flex-direction: column;
-    width: 100vw;
-}
-
-.navigation {
-    display: flex;
-    width: 100%;
-    justify-content: space-between;
-    font: 24px/1 Arial;
-    text-transform: uppercase;
-}
-
-.navigation a{
-    text-decoration: none;
-    color: orangered;
-}
-
-.navigation a:hover {
-    color: white;
-}
-
-body#info header {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100vw;
-}
-
-section#info {
-    width: 100%;
-    font: 16px/1.2 Courier;
-    padding-bottom: 200px;
-}
-
-section#info div {
-    padding: 5vw;
-}
-
-section#info h1 {
-    text-transform: uppercase;
-}
-
-section#info a {
-    color: orangered;
-    text-decoration: none;
-}
-
-section#info b {
-    text-transform: uppercase;
-}
-
-section#info ul {padding-left: 20px;}
-
-section#info li {margin: 10px 0;}
-
-@media only screen and (max-width: 600px) {
-    
-    section#landing .navigation {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        flex-wrap: wrap;
-        align-content: space-between;
-    }
-    
-    section#landing .navigation a {
-        flex-basis: 50%;
-    }
-    
-    section#landing .navigation a:nth-of-type(even){
-        text-align: right;
-    }
-    
-    body#info .navigation a {
-        font-size: 16px;
-    }
-    
-    section#info {
-        padding-bottom: 67px;
-    }
-    
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%}
+body{position:relative;margin:0;background:#000;color:#fff;font-family:sans-serif}
+svg{display:block}
+header{display:flex;flex-direction:column;width:100vw;z-index:1}
+#landing{display:flex;align-items:center;justify-content:center;width:100%;height:100vh}
+.navigation{display:flex;justify-content:space-between;width:100%;font:24px/1 Arial,sans-serif;text-transform:uppercase}
+.navigation a{color:orangered;text-decoration:none;transition:background-color .25s,color .25s}
+body .navigation a:hover{background:orangered;color:#000}
+.p header{position:fixed;left:0;right:0;bottom:0}
+.p .navigation{font-size:32px}
+#info{min-height:100vh;font:16px/1.2 Courier,monospace}
+#info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 40px}
+#info h1{height:22px;font-size:29px;letter-spacing:7.5px;text-transform:uppercase}
+#info p{margin:0 0 10px}
+#info .quote{padding:0 31px;font-style:italic;color:orangered}
+#info .accent{font-style:italic;color:orangered}
+#info a,.v{transition:background-color .25s,color .25s,box-shadow .25s}
+#info a{color:orangered;text-decoration:none}
+#info a:hover,.v:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
+#book{position:relative;z-index:2;clip-path:inset(0);display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:70vh;padding:5vw 5vw calc(17.2vw + 60px);background:orangered;color:#000;font:16px/1.2 Courier,monospace}
+#book h1{width:560px;max-width:100%;margin:0 0 16px;font:700 29px/1 Courier,monospace;letter-spacing:7.5px;text-transform:uppercase}
+.qf{display:flex;flex-direction:column;gap:12px;width:560px;max-width:100%;margin:0 0 20px}
+.qf input,.qf textarea{width:100%;padding:11px 10px;font:16px/1.2 Courier,monospace;color:#000;background:transparent;border:1px solid #000;border-radius:0;resize:vertical}
+.qf ::placeholder{color:#000;opacity:1}
+.qf input:focus,.qf textarea:focus{outline:2px solid #000;outline-offset:2px}
+.hp{position:absolute;left:-9999px}
+.st{margin:0;font-size:14px}
+.st:empty{display:none}
+.qr{display:flex;justify-content:flex-end}
+.qf button{display:inline-flex;gap:10px;align-items:center;padding:15px 16px;font:16px/1 Courier,monospace;text-transform:uppercase;color:orangered;background:#000;border:0;cursor:pointer}
+.qf button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.hd{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;width:100vw}
+.hd .navigation a{color:#000}
+.hd .navigation a:hover{background:#000;color:orangered}
+.legal{align-self:flex-end;margin:0 10px 6px 0;font-size:12px;line-height:1}
+#tip{position:fixed;left:0;top:0;z-index:9;max-width:300px;padding:6px 8px;font:12px/1.2 Courier,monospace;color:#000;background:orangered;opacity:0;pointer-events:none;transition:opacity .12s;will-change:transform}
+#tip.k{color:orangered;background:#000}
+#tip.on{opacity:1}
+.eq{display:inline-flex;align-items:flex-end;gap:2px;height:.72em;margin-right:.15em}
+.eq.r{margin:0 0 0 .15em}
+.eq i{display:block;width:2px;height:100%;background:currentColor;transform:scaleY(.09);transform-origin:bottom}
+@media (max-width:600px){
+#landing .navigation{position:absolute;top:0;left:0;flex-wrap:wrap;align-content:space-between;height:100%}
+#landing .navigation a{flex-basis:50%}
+#landing .navigation a:nth-of-type(even){text-align:right}
+.p .navigation{font-size:16px}
+#info .wrap{padding:45px 25px 25px}
+#book{padding:45px 25px calc(17.2vw + 60px)}
 }
