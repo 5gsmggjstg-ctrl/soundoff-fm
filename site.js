@@ -27,6 +27,11 @@ setTimeout(function(){location.href=a.href},130);
 });
 addEventListener('pageshow',function(e){if(e.persisted)d.documentElement.className=''});
 }
+var sy=function(g){var o=d.querySelector('#info details.'+g+'[open]');[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
+d.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.ca');if(!b)return;var g=b.dataset.g,o=!d.querySelector('#info details.'+g+'[open]');[].forEach.call(d.querySelectorAll('#info details.'+g),function(x){x.open=o});sy(g)});
+d.addEventListener('toggle',function(e){var x=e.target;if(x.tagName==='DETAILS'&&x.className)sy(x.className)},true);
+var bk=d.getElementById('book');
+if(bk&&d.body.classList.contains('s')&&window.IntersectionObserver){bk.classList.add('door');new IntersectionObserver(function(r){var e=r[0];if(e.isIntersecting)bk.classList.add('shut');else if(e.boundingClientRect.top>0)bk.classList.remove('shut')},{threshold:[0,.05]}).observe(bk)}
 var API='https://guestlist-eta.vercel.app/api/submit',f=d.querySelector('.qf');
 if(f){
 var started=Date.now(),btn=f.querySelector('button'),lab=btn.firstElementChild,st=f.querySelector('.st'),txt=lab.textContent,
