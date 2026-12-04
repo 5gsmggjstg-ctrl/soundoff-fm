@@ -41,22 +41,20 @@ body .navigation a:hover{background:orangered;color:#000}
 #info details{margin:0 0 4px}
 #info summary{display:block;width:fit-content;margin-left:auto;cursor:pointer;list-style:none;transition:background-color .08s linear,color .08s linear,box-shadow .08s linear}
 #info summary::-webkit-details-marker{display:none}
-#info summary::after{content:" +"}
-#info details[open] summary::after{content:" –"}
+#info summary::after,#info .t::after{content:"";display:inline-block;width:.5em;height:1cap;margin-left:1ch;vertical-align:baseline;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat}
+#info details[open] summary::after,#info details[open] .t::after{background-size:100% 2px,0 0}
 #info summary:hover,#info details[open] summary{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
 #info details p{margin:3px 0 0 2ch}
 #info details.sl p{margin-left:0}
 #info details.pr{text-align:right}
-#info details.pr summary{display:flex;justify-content:space-between;width:18ch;margin-left:auto}
+#info details.pr summary{display:flex;align-items:baseline;justify-content:space-between;width:18ch;margin-left:auto}
 #info details.pr summary::after{content:none}
-#info .t::after{content:" +"}
-#info details[open] .t::after{content:" –"}
 #info details.pr p{margin:3px 0 0}
-.n{display:inline-flex;align-self:center;gap:3px;height:.8em}
+.n{display:inline-flex;gap:3px;height:1cap}
 .n i{display:block;width:2px;height:100%;background:currentColor}
-#info .ca{margin-left:0;padding:0 .3ch;font:16px/1 Courier,monospace;letter-spacing:0;text-transform:none;vertical-align:middle;color:orangered;background:none;border:0;cursor:pointer}
-#info .ca::after{content:"+"}
-#info .ca.o::after{content:"–"}
+#info .ca{position:relative;display:inline-block;width:.45em;height:1cap;margin-left:7.5px;padding:0;font:inherit;vertical-align:baseline;color:orangered;background:none;border:0;cursor:pointer}
+#info .ca::after{content:"";position:absolute;inset:0;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat}
+#info .ca.o::after{background-size:100% 2px,0 0}
 #info .ca:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
 @media (prefers-reduced-motion:no-preference){.s #book.door{clip-path:inset(100% 0 0 0)}.s #book.door.shut{clip-path:inset(0);transition:clip-path .9s cubic-bezier(.03,.85,.08,1)}}
 #tip{position:fixed;left:0;top:0;z-index:9;max-width:300px;padding:6px 8px;font:12px/1.2 Courier,monospace;color:#000;background:orangered;opacity:0;pointer-events:none;transition:opacity .12s;will-change:transform}
