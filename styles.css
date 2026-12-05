@@ -1,3 +1,11 @@
+@font-face{font-family:'Courier Prime';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/courier-prime-400-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Courier Prime';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/courier-prime-400-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Courier Prime';font-style:italic;font-weight:400;font-display:swap;src:url(/fonts/courier-prime-400-italic-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Courier Prime';font-style:italic;font-weight:400;font-display:swap;src:url(/fonts/courier-prime-400-italic-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Courier Prime';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/courier-prime-700-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Courier Prime';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/courier-prime-700-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Courier Prime';font-style:italic;font-weight:700;font-display:swap;src:url(/fonts/courier-prime-700-italic-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Courier Prime';font-style:italic;font-weight:700;font-display:swap;src:url(/fonts/courier-prime-700-italic-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%}
 body{position:relative;margin:0;background:#000;color:#fff;font-family:sans-serif}
@@ -9,7 +17,7 @@ header{display:flex;flex-direction:column;width:100vw;z-index:1}
 body .navigation a:hover{background:orangered;color:#000}
 .p header{position:fixed;left:0;right:0;bottom:0}
 .p .navigation{font-size:32px}
-#info{min-height:100vh;font:16px/1.2 Courier,monospace}
+#info{min-height:100vh;font:16px/1.2 'Courier Prime',Courier,monospace}
 #info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 40px}
 #info h1{height:22px;font-size:29px;letter-spacing:7.5px;text-transform:uppercase}
 #info p{margin:0 0 10px}
@@ -18,16 +26,16 @@ body .navigation a:hover{background:orangered;color:#000}
 #info a,.v{transition:background-color .25s,color .25s,box-shadow .25s}
 #info a{color:orangered;text-decoration:none}
 #info a:hover,.v:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
-#book{position:relative;z-index:2;clip-path:inset(0);display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:70vh;padding:5vw 5vw calc(17.2vw + 60px);background:orangered;color:#000;font:16px/1.2 Courier,monospace}
+#book{position:relative;z-index:2;clip-path:inset(0);display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:70vh;padding:5vw 5vw calc(17.2vw + 60px);background:orangered;color:#000;font:16px/1.2 'Courier Prime',Courier,monospace}
 .qf{display:flex;flex-direction:column;gap:12px;width:560px;max-width:100%;margin:0 0 20px}
-.qf input,.qf textarea{width:100%;padding:11px 10px;font:16px/1.2 Courier,monospace;color:#000;background:transparent;border:1px solid #000;border-radius:0;resize:vertical}
+.qf input,.qf textarea{width:100%;padding:11px 10px;font:16px/1.2 'Courier Prime',Courier,monospace;color:#000;background:transparent;border:1px solid #000;border-radius:0;resize:vertical}
 .qf ::placeholder{color:#000;opacity:1}
 .qf input:focus,.qf textarea:focus{outline:2px solid #000;outline-offset:2px}
 .hp{position:absolute;left:-9999px}
 .st{margin:0;font-size:14px}
 .st:empty{display:none}
 .qr{display:flex;justify-content:flex-end}
-.qf button{display:inline-flex;gap:10px;align-items:center;padding:15px 16px;font:16px/1 Courier,monospace;text-transform:uppercase;color:orangered;background:#000;border:0;cursor:pointer}
+.qf button{display:inline-flex;gap:10px;align-items:center;padding:15px 16px;font:16px/1 'Courier Prime',Courier,monospace;text-transform:uppercase;color:orangered;background:#000;border:0;cursor:pointer}
 .qf button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .hd{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;width:100vw}
 .hd .navigation a{color:#000}
@@ -65,7 +73,7 @@ body .navigation a:hover{background:orangered;color:#000}
 #info .ca::after{content:"";position:absolute;inset:0;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat}
 #info .ca.o::after{background-size:100% 2px,0 0}
 #info .ca:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
-#tip{position:fixed;left:0;top:0;z-index:9;max-width:300px;padding:6px 8px;font:12px/1.2 Courier,monospace;color:#000;background:orangered;opacity:0;pointer-events:none;transition:opacity .12s;will-change:transform}
+#tip{position:fixed;left:0;top:0;z-index:9;max-width:300px;padding:6px 8px;font:12px/1.2 'Courier Prime',Courier,monospace;color:#000;background:orangered;opacity:0;pointer-events:none;transition:opacity .12s;will-change:transform}
 #tip.k{color:orangered;background:#000}
 #tip.on{opacity:1}
 .eq{display:inline-flex;align-items:flex-end;gap:2px;height:.72em;margin-right:.15em}
