@@ -80,9 +80,10 @@ body .navigation a:hover{background:orangered;color:#000}
 .eq.r{margin:0 0 0 .15em}
 .eq i{display:block;width:2px;height:100%;background:currentColor;transform:scaleY(.09);transform-origin:bottom}
 #info summary,#info a,#info .v,#info .ca{position:relative;clip-path:inset(-.14em)}
-#info summary:hover,#info details[open]>summary,#info a:hover,#info .v:hover,#info .ca:hover{z-index:2}
+#info details[open]>summary{z-index:2}
 .hd.k{display:none;pointer-events:none;letter-spacing:normal;font-style:normal;text-align:left}
-#info summary:hover>.k,#info details[open]>summary>.k,#info a:hover>.k,#info .v:hover>.k,#info .ca:hover>.k{display:flex}
+#info details[open]>summary>.k{display:flex}
+@media (hover:hover){#info summary:hover,#info a:hover,#info .v:hover,#info .ca:hover{z-index:2}#info summary:hover>.k,#info a:hover>.k,#info .v:hover>.k,#info .ca:hover>.k{display:flex}}
 .k .navigation a{color:#000!important;background:none!important;box-shadow:none!important}
 @media (max-width:600px){
 #landing .navigation{position:absolute;top:0;left:0;flex-wrap:wrap;align-content:space-between;height:100%}
@@ -91,6 +92,8 @@ body .navigation a:hover{background:orangered;color:#000}
 .p .navigation{font-size:16px}
 #info .wrap{padding:45px 25px 25px}
 #book{padding:45px 25px calc(17.2vw + 60px)}
+#info details.pr summary{width:100%}
+#info details.pr p{margin:3px 0 0;text-align:left}
 }
 @keyframes in{from{opacity:0}}
 @media (prefers-reduced-motion:no-preference){
