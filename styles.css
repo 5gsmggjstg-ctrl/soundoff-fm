@@ -21,12 +21,14 @@ body .navigation a:hover{background:orangered;color:#000}
 #info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 40px}
 #info h1{height:22px;font-size:29px;letter-spacing:7.5px;text-transform:uppercase}
 #info p{margin:0 0 10px}
+#info .aside{font-size:13px;opacity:.6}
 #info .quote{padding:0 31px;font-style:italic;color:orangered}
 #info .accent{font-style:italic;color:orangered}
 #info a,.v{transition:background-color .25s,color .25s,box-shadow .25s}
 #info a{color:orangered;text-decoration:none}
 #info a:hover,.v:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
 #book{position:relative;z-index:2;clip-path:inset(0);display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:70vh;padding:5vw 5vw calc(17.2vw + 60px);background:orangered;color:#000;font:16px/1.2 'Courier Prime',Courier,monospace}
+#book h1{width:560px;max-width:100%;margin:0 0 16px;font:700 29px/1 'Courier Prime',Courier,monospace;letter-spacing:7.5px;text-transform:uppercase}
 .qf{display:flex;flex-direction:column;gap:12px;width:560px;max-width:100%;margin:0 0 20px}
 .qf input,.qf textarea{width:100%;padding:11px 10px;font:16px/1.2 'Courier Prime',Courier,monospace;color:#000;background:transparent;border:1px solid #000;border-radius:0;resize:vertical}
 .qf ::placeholder{color:#000;opacity:1}
