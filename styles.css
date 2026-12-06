@@ -69,7 +69,7 @@ body .navigation a:hover{background:orangered;color:#000}
 #info details.pr p{margin:calc(-1.2em - 3px) calc(20ch + 8px) 0 0;padding:2px 8px 4px}
 .n{display:inline-flex;gap:3px;height:1cap}
 .n i{display:block;width:2px;height:100%;background:currentColor}
-#info .ca{position:relative;display:inline-block;width:14px;height:14px;margin-left:7.5px;padding:0;font:inherit;vertical-align:calc(.5cap - 7px);color:orangered;background:none;border:0;cursor:pointer}
+#info .ca{position:relative;display:inline-block;width:14px;height:14px;margin-left:7.5px;padding:0;font:inherit;vertical-align:middle;top:calc(.5ex - .5cap);color:orangered;background:none;border:0;cursor:pointer}
 #info .ca::after{content:"";position:absolute;inset:0;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat}
 #info .ca.o::after{background-size:100% 2px,0 0}
 #info .ca:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
