@@ -1,5 +1,6 @@
 (function(){
 var d=document,t=d.getElementById('tip'),cl=function(v,a,b){return v<a?a:v>b?b:v};
+var hd=d.querySelector('.hd');if(hd)[].forEach.call(d.querySelectorAll('#info summary,#info a,#info .v,#info .ca'),function(e){var k=hd.cloneNode(true);k.classList.add('k');e.appendChild(k)});
 if(t){
 var cur,x=0,y=0,w=0,h=0,to,
 find=function(n){return n&&n.closest?n.closest('[data-tip]'):null},
