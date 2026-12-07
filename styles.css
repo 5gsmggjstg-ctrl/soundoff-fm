@@ -102,7 +102,6 @@ body .navigation a:hover{background:orangered;color:#000}
 .mu{background:orangered;mix-blend-mode:multiply}
 .vn{overflow:hidden;mix-blend-mode:lighten;--g:orangered;--s:0,0,0}
 .vn.wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat,var(--nv,none) 0 100%/100% var(--nh) no-repeat;mask:var(--wm) 0 0/100% 17.1875vw no-repeat,var(--nv,none) 0 100%/100% var(--nh) no-repeat}
-#book .vn{mix-blend-mode:darken;--g:#000;--s:255,255,255}
 .vn i,.vn b{position:absolute;left:-2.2vw;top:-61.32vw;width:140vw;height:140vw}
 .vn i{background:var(--g);-webkit-mask:url(/spiral.svg) 0 0/100% 100%;mask:url(/spiral.svg) 0 0/100% 100%}
 .vn b{background:conic-gradient(rgba(var(--s),.62) 55deg,rgba(var(--s),.16) 100deg,rgba(var(--s),.62) 145deg 235deg,rgba(var(--s),.24) 280deg,rgba(var(--s),.62) 325deg)}
