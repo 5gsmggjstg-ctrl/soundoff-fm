@@ -17,7 +17,8 @@ header{display:flex;flex-direction:column;width:100vw;z-index:1}
 body .navigation a:hover{background:orangered;color:#000}
 .p header{position:fixed;left:0;right:0;bottom:0}
 .p .navigation{font-size:32px}
-#info{min-height:calc(100vh - 17.1875vw - var(--nh));font:16px/1.2 'Courier Prime',Courier,monospace}
+body.p{height:auto;min-height:100%}
+#info{position:sticky;top:var(--it,0px);min-height:calc(100vh - 17.1875vw - var(--nh));font:16px/1.2 'Courier Prime',Courier,monospace}
 #info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 40px}
 #info h1{height:22px;font-size:29px;letter-spacing:7.5px;text-transform:uppercase}
 #info p{margin:0 0 10px}
@@ -114,11 +115,10 @@ body .navigation a:hover{background:orangered;color:#000}
 .cl #info .ln *{color:orangered!important}
 .cl #info details[open]>summary{background:#000!important}
 @keyframes cs{to{transform:translateY(calc(var(--mx,0px)*-1))}}
-.cl>div{animation:cs linear both;animation-timeline:scroll(root)}
+.cl>div{animation:cs linear both;animation-timeline:scroll(root);animation-range:0px var(--mx,0px)}
+.cl #info{position:static}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:no-preference){.vn i{animation:spin 1.8s linear infinite}}
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.mu{mix-blend-mode:normal}#book .mu{background:#000}.vn,.cl{display:none}}
 @supports not (animation-timeline:scroll()){.vn,.cl{display:none}}
-@keyframes up{from{top:calc(17.1875vw + var(--nh))}to{top:0}}
-@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){#book{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 70%}}}
 @media (max-width:600px){:root{--nh:16px}}
