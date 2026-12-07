@@ -18,7 +18,7 @@ body .navigation a:hover{background:orangered;color:#000}
 .p header{position:fixed;left:0;right:0;bottom:0}
 .p .navigation{font-size:32px}
 body.p{height:auto;min-height:100%}
-#info{position:sticky;top:var(--it,0px);font:16px/1.2 'Courier Prime',Courier,monospace}
+#info{position:sticky;top:var(--it,0px);min-height:100vh;min-height:100svh;font:16px/1.2 'Courier Prime',Courier,monospace}
 #info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 16px}
 #info h1{height:22px;font-size:29px;letter-spacing:7.5px;text-transform:uppercase}
 #info p{margin:0 0 10px}
