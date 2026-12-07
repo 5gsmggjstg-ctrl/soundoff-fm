@@ -119,4 +119,6 @@ body .navigation a:hover{background:orangered;color:#000}
 @media (prefers-reduced-motion:no-preference){.vn i{animation:spin 1.8s linear infinite}}
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.mu{mix-blend-mode:normal}#book .mu{background:#000}.vn,.cl{display:none}}
 @supports not (animation-timeline:scroll()){.vn,.cl{display:none}}
+@keyframes up{from{top:calc(17.1875vw + var(--nh))}to{top:0}}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){#book{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 70%}}}
 @media (max-width:600px){:root{--nh:16px}}
