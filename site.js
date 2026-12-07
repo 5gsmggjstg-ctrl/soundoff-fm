@@ -1,6 +1,5 @@
 (function(){
 var d=document,t=d.getElementById('tip'),cl=function(v,a,b){return v<a?a:v>b?b:v};
-var hd=d.querySelector('.hd');if(hd)[].forEach.call(d.querySelectorAll('#info summary,#info a,#info .v,#info .ca'),function(e){var k=hd.cloneNode(true);k.classList.add('k');e.appendChild(k)});
 if(t){
 var cur,x=0,y=0,w=0,h=0,to,
 find=function(n){return n&&n.closest?n.closest('[data-tip]'):null},
@@ -40,7 +39,7 @@ x._a[0].finished.then(function(){if(x._s!==o)return;x._a.forEach(function(a){a.c
 d.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;var s=t.closest('#info details>summary'),b=t.closest('#info .ca'),q=!t.closest('a')&&t.closest('#info details[open]>p');
 if(s){e.preventDefault();rv(s.parentNode,!sx(s.parentNode));return}
 if(q){if(sx(q.parentNode))rv(q.parentNode,false);return}
-if(!b)return;var g=b.dataset.g,a=[].slice.call(d.querySelectorAll('#info details.'+g)),o=!a.some(sx);b.classList.toggle('o',o);a.forEach(function(x,i){setTimeout(function(){if(sx(x)!==o)rv(x,o)},i*30)})});
+if(!b)return;var g=b.dataset.g,a=[].slice.call(d.getElementById('info').querySelectorAll('details.'+g)),o=!a.some(sx);b.classList.toggle('o',o);a.forEach(function(x,i){setTimeout(function(){if(sx(x)!==o)rv(x,o)},i*30)})});
 sy('pr');d.addEventListener('toggle',function(e){var x=e.target;if(x.tagName==='DETAILS'&&x.className)sy(x.className)},true);
 var API='https://guestlist-eta.vercel.app/api/submit',f=d.querySelector('.qf');
 if(f){
@@ -58,6 +57,26 @@ fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.s
 .catch(function(er){st.textContent=er.name==='TypeError'?fail:er.message;btn.disabled=false;lab.textContent=txt});
 });
 }
+var im=d.getElementById('info'),vn=d.querySelector('body>.vn');
+if(im&&vn&&CSS.supports('animation-timeline:scroll()')){var cc=d.createElement('div'),rq=0;cc.className='cl';cc.setAttribute('aria-hidden','true');cc.inert=true;d.body.insertBefore(cc,vn);
+var bl=function(){rq=0;var k=im.cloneNode(true),w=d.createElement('div');
+[].forEach.call(k.querySelectorAll('.ph,.ca'),function(e){e.remove()});
+[].forEach.call(k.querySelectorAll('h1,details>p,.wrap>p,summary .lb>span'),function(e){var s=d.createElement('span');s.className='ln';while(e.firstChild)s.appendChild(e.firstChild);e.appendChild(s)});
+w.appendChild(k);w.style.setProperty('--mx',d.documentElement.scrollHeight-innerHeight+'px');cc.replaceChildren(w)};
+var qb=function(){if(!rq){rq=1;requestAnimationFrame(bl)}};
+addEventListener('resize',qb);
+new MutationObserver(function(){qb();setTimeout(qb,150)}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']});
+if(d.fonts)d.fonts.ready.then(qb);bl()}
+var nla=[].slice.call(d.querySelectorAll('header .navigation a,#book .hd .navigation a'));
+if(nla.length&&d.querySelector('.wm')){var nt=[],nf=0,nw=0,R=d.documentElement,
+nu=function(t){return 'url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='"+nw+"' height='"+nf+"' font-family='Arial,sans-serif' font-size='"+nf+"'>"+t+"</svg>")+'")'},
+nv=function(h){var t='';nt.forEach(function(x,i){if(i!==h)t+=x});R.style.setProperty('--nv',nu(t))},
+nmk=function(){var n0=nla[0],top;nf=parseFloat(getComputedStyle(n0).fontSize);top=innerHeight-nf;nw=innerWidth;nt=[];
+d.querySelectorAll('header .navigation a').forEach(function(a){var n=[].filter.call(a.childNodes,function(x){return x.nodeType===3&&x.nodeValue.trim()})[0];if(!n)return;var r=d.createRange();r.selectNodeContents(n);var b=r.getBoundingClientRect();
+nt.push("<text x='"+b.left.toFixed(1)+"' y='"+(b.top-top+.905*nf).toFixed(1)+"' textLength='"+b.width.toFixed(1)+"' lengthAdjust='spacingAndGlyphs'>"+n.nodeValue.trim().toUpperCase()+"</text>")});
+R.dataset.nm='';R.style.setProperty('--nm',nu(nt.join('')));nv(-1)};
+nmk();addEventListener('resize',nmk);
+nla.forEach(function(a){var i=[].indexOf.call(a.parentNode.children,a);a.addEventListener('mouseenter',function(){nv(i)});a.addEventListener('mouseleave',function(){nv(-1)})})}
 var eqs=[].slice.call(d.querySelectorAll('.eq'));
 if(!eqs.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 var bars=eqs.map(function(e){return[].slice.call(e.children)});
