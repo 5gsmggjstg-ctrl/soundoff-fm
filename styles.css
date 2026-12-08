@@ -17,7 +17,6 @@ header{display:flex;flex-direction:column;width:100vw;z-index:1}
 body .navigation a:hover{background:orangered;color:#000}
 .p header{position:fixed;left:0;right:0;bottom:0}
 .p .navigation{font-size:32px}
-body.p{height:auto;min-height:100%}
 #info{min-height:100vh;min-height:100svh;font:16px/1.2 'Courier Prime',Courier,monospace}
 #info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 16px}
 #info h1{height:22px;font-size:29px;letter-spacing:7.5px;text-transform:uppercase}
@@ -120,7 +119,6 @@ body.p{height:auto;min-height:100%}
 @media (prefers-reduced-motion:no-preference){.vn i{animation:spin 1.8s linear infinite}}
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.mu{mix-blend-mode:normal}#book .mu{background:#000}.vn,.cl{display:none}}
 @supports not (animation-timeline:scroll()){.vn,.cl{display:none}}
-@supports (-moz-appearance:none){.ko,.vn,.cl{display:none}.mu{mix-blend-mode:normal}#book .mu{background:#000}}
 @keyframes bk{from{clip-path:inset(17.1875vw 0 0 0)}to{clip-path:inset(0)}}@keyframes bc{from{transform:translateY(8vw)}to{transform:none}}
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){#book{view-timeline:--bk;animation:bk cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}#book>h1,#book>form{animation:bc cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}}}
 @media (max-width:600px){:root{--nh:16px}}
