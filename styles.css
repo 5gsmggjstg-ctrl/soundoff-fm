@@ -18,8 +18,8 @@ body .navigation a:hover{background:orangered;color:#000}
 .p header{position:fixed;left:0;right:0;bottom:0}
 .p .navigation{font-size:32px}
 body.p{height:auto;min-height:100%}
-#info{position:sticky;top:var(--it,0px);min-height:calc(100vh - 17.1875vw - var(--nh));font:16px/1.2 'Courier Prime',Courier,monospace}
-#info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 40px}
+#info{min-height:100vh;min-height:100svh;font:16px/1.2 'Courier Prime',Courier,monospace}
+#info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 16px}
 #info h1{height:22px;font-size:29px;letter-spacing:7.5px;text-transform:uppercase}
 #info p{margin:0 0 10px}
 #info .aside{font-size:13px}
@@ -28,7 +28,7 @@ body.p{height:auto;min-height:100%}
 #info a,.v{transition:background-color .25s,color .25s,box-shadow .25s}
 #info a{color:orangered;text-decoration:none}
 #info a:hover,.v:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
-#book{position:relative;z-index:2;clip-path:inset(0);display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:70vh;padding:calc(5vw + 17.1875vw + var(--nh)) 5vw calc(17.2vw + 60px);background:orangered;color:#000;font:16px/1.2 'Courier Prime',Courier,monospace}
+#book{position:relative;z-index:2;clip-path:inset(0);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:5vw 5vw calc(17.2vw + var(--nh) + 28px);background:orangered;color:#000;font:16px/1.2 'Courier Prime',Courier,monospace}
 #book h1{width:560px;max-width:100%;margin:0 0 16px;font:700 29px/1 'Courier Prime',Courier,monospace;letter-spacing:7.5px;text-transform:uppercase}
 .qf{display:flex;flex-direction:column;gap:12px;width:560px;max-width:100%;margin:0 0 20px}
 .qf input,.qf textarea{width:100%;padding:11px 10px;font:16px/1.2 'Courier Prime',Courier,monospace;color:#000;background:transparent;border:1px solid #000;border-radius:0;resize:vertical}
@@ -87,8 +87,8 @@ body.p{height:auto;min-height:100%}
 #landing .navigation a{flex-basis:50%}
 #landing .navigation a:nth-of-type(even){text-align:right}
 .p .navigation{font-size:16px}
-#info .wrap{padding:45px 25px 25px}
-#book{padding:calc(45px + 17.1875vw + var(--nh)) 25px calc(17.2vw + 60px)}
+#info .wrap{padding:45px 25px 16px}
+#book{padding:40px 25px calc(17.2vw + var(--nh) + 28px)}
 #info details.pr summary{width:100%}
 #info details.pr p{margin:3px 0 0;text-align:left}
 }
@@ -115,10 +115,12 @@ body.p{height:auto;min-height:100%}
 .cl #info .ln *{color:orangered!important}
 .cl #info details[open]>summary{background:#000!important}
 @keyframes cs{to{transform:translateY(calc(var(--mx,0px)*-1))}}
-.cl>div{animation:cs linear both;animation-timeline:scroll(root);animation-range:0px var(--mx,0px)}
-.cl #info{position:static}
+.cl>div{animation:cs linear both;animation-timeline:scroll(root)}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:no-preference){.vn i{animation:spin 1.8s linear infinite}}
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.mu{mix-blend-mode:normal}#book .mu{background:#000}.vn,.cl{display:none}}
 @supports not (animation-timeline:scroll()){.vn,.cl{display:none}}
+@supports (-moz-appearance:none){.ko,.vn,.cl{display:none}.mu{mix-blend-mode:normal}#book .mu{background:#000}}
+@keyframes bk{from{clip-path:inset(17.1875vw 0 0 0)}to{clip-path:inset(0)}}@keyframes bc{from{transform:translateY(8vw)}to{transform:none}}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){#book{view-timeline:--bk;animation:bk cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}#book>h1,#book>form{animation:bc cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}}}
 @media (max-width:600px){:root{--nh:16px}}
