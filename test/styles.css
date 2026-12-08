@@ -121,4 +121,6 @@ body.p{height:auto;min-height:100%}
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.mu{mix-blend-mode:normal}#book .mu{background:#000}.vn,.cl{display:none}}
 @supports not (animation-timeline:scroll()){.vn,.cl{display:none}}
 @supports (-moz-appearance:none){.ko,.vn,.cl{display:none}.mu{mix-blend-mode:normal}#book .mu{background:#000}}
+@keyframes bk{from{clip-path:inset(17.1875vw 0 0 0)}to{clip-path:inset(0)}}@keyframes bc{from{transform:translateY(8vw)}to{transform:none}}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){#book{view-timeline:--bk;animation:bk cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}#book>h1,#book>form{animation:bc cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}}}
 @media (max-width:600px){:root{--nh:16px}}
