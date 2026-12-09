@@ -2,16 +2,20 @@
   "desktop": {
     "a-sound-identity-for-copy": {
       "x": 0,
-      "y": -42
+      "y": -49
+    },
+    "form": {
+      "x": 0,
+      "y": -40
     },
     "music-curation": {
       "w": 100,
       "x": 0,
-      "y": -36
+      "y": -39
     },
     "process": {
       "x": 0,
-      "y": -30
+      "y": -27
     },
     "public-playlists-of-your": {
       "x": 0,
@@ -41,6 +45,10 @@
       "x": 0,
       "y": -20
     },
+    "start-here": {
+      "x": 0,
+      "y": -40
+    },
     "step-listen": {
       "x": 0,
       "y": -31
@@ -65,97 +73,73 @@
     "music-curation": {
       "al": "left"
     },
-    "public-playlists-of-your": {
-      "al": "left"
-    },
-    "setlist-autumn-morning-everlasting": {
-      "al": "right"
-    },
-    "setlist-fine-dining": {
-      "al": "right"
-    },
-    "setlist-funk-wide-open": {
-      "al": "right"
-    },
-    "setlist-ready-to-go": {
-      "al": "right"
-    },
-    "setlist-sunrays-on-cold-skin": {
-      "al": "right"
-    },
     "start-here": {
-      "al": "right"
-    },
-    "step-listen": {
-      "al": "right"
-    },
-    "step-live": {
-      "al": "right"
-    },
-    "step-research": {
-      "al": "right"
-    },
-    "step-rotate": {
-      "al": "right"
+      "al": "center"
     }
   },
   "phone": {
     "a-sound-identity-for-copy": {
-      "w": 100,
+      "w": 100
+    },
+    "form": {
       "x": 0,
-      "y": 60
+      "y": -21
     },
     "music-curation": {
       "x": 0,
-      "y": 22
+      "y": 7
     },
     "process": {
       "x": 0,
-      "y": 71
+      "y": 17
     },
     "public-playlists-of-your": {
       "x": 0,
-      "y": 81
+      "y": 34
     },
     "setlist-autumn-morning-everlasting": {
       "x": 0,
-      "y": 99
+      "y": 34
     },
     "setlist-fine-dining": {
       "x": 0,
-      "y": 85
+      "y": 34
     },
     "setlist-funk-wide-open": {
       "x": 0,
-      "y": 109
+      "y": 34
     },
     "setlist-ready-to-go": {
       "x": 0,
-      "y": 93
+      "y": 34
     },
     "setlist-sunrays-on-cold-skin": {
       "x": 0,
-      "y": 80
+      "y": 34
     },
     "setlists": {
       "x": 0,
-      "y": 90
+      "y": 38
+    },
+    "start-here": {
+      "x": 0,
+      "y": -21
     },
     "step-listen": {
       "x": 0,
-      "y": 71
+      "y": 17
     },
     "step-live": {
       "x": 0,
-      "y": 71
+      "y": 17
     },
     "step-research": {
       "x": 0,
-      "y": 71
+      "y": 17
     },
     "step-rotate": {
       "x": 0,
-      "y": 71
+      "y": 17
     }
   },
   "v": 1
