@@ -2,7 +2,7 @@
   "desktop": {
     "a-sound-identity-for-copy": {
       "x": 0,
-      "y": -42
+      "y": -49
     },
     "form": {
       "x": 0,
@@ -11,11 +11,11 @@
     "music-curation": {
       "w": 100,
       "x": 0,
-      "y": -36
+      "y": -39
     },
     "process": {
       "x": 0,
-      "y": -30
+      "y": -27
     },
     "public-playlists-of-your": {
       "x": 0,
@@ -78,6 +78,9 @@
     }
   },
   "phone": {
+    "a-sound-identity-for-copy": {
+      "w": 100
+    },
     "form": {
       "x": 0,
       "y": -21

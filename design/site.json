@@ -5,12 +5,11 @@
   },
   "margins": {
     "desktop": {
-      "side": 0,
-      "width": 720
+      "side": 24,
+      "width": 760
     },
     "phone": {
-      "side": 24,
-      "top": 65
+      "side": 12
     }
   },
   "styles": {
