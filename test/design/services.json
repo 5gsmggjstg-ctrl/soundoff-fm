@@ -1,0 +1,82 @@
+{
+  "desktop": {
+    "a-sound-identity-for": {
+      "size": 14,
+      "w": 70.99,
+      "x": 0,
+      "y": -87
+    },
+    "a-sound-identity-for-copy": {
+      "x": 0,
+      "y": -88
+    },
+    "music-curation": {
+      "w": 100,
+      "x": 0,
+      "y": -55
+    },
+    "process": {
+      "x": 0,
+      "y": -76
+    },
+    "public-playlists-of-your": {
+      "x": 0,
+      "y": -76
+    },
+    "setlist-autumn-morning-everlasting": {
+      "x": 0,
+      "y": -76
+    },
+    "setlist-fine-dining": {
+      "x": 0,
+      "y": -76
+    },
+    "setlist-funk-wide-open": {
+      "x": 0,
+      "y": -76
+    },
+    "setlist-ready-to-go": {
+      "x": 0,
+      "y": -76
+    },
+    "setlist-sunrays-on-cold-skin": {
+      "x": 0,
+      "y": -76
+    },
+    "setlists": {
+      "x": 0,
+      "y": -76
+    },
+    "step-listen": {
+      "x": 0,
+      "y": -76
+    },
+    "step-live": {
+      "x": 0,
+      "y": -76
+    },
+    "step-research": {
+      "x": 0,
+      "y": -76
+    },
+    "step-rotate": {
+      "x": 0,
+      "y": -76
+    }
+  },
+  "fmt": {
+    "a-sound-identity-for": {
+      "al": "right"
+    },
+    "a-sound-identity-for-copy": {
+      "al": "right"
+    },
+    "music-curation": {
+      "al": "right"
+    },
+    "start-here": {
+      "al": "right"
+    }
+  },
+  "v": 1
+}
