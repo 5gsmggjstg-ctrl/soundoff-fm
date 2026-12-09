@@ -451,7 +451,7 @@ function publish() {
   var f = frameApi(); if (!f) return;
   if (f.flushEdit) f.flushEdit();
   var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: clone(base), basis: clone(baseM) }, snap = JSON.stringify(job.state), page = S.page;
-  var waiting = function (msg) { return queueJob(job).then(function () { toast(msg || 'No connection. Your edit is waiting and will publish when you are back online.'); }); };
+  var waiting = function (msg) { return queueJob(job).then(function () { toast(msg || 'No connection. Your edit is waiting and will publish as soon as GitHub can be reached.'); }); };
   // offline: queue first, never try a refresh
   if (navigator.onLine === false) return void waiting().catch(function () { toast('Could not save the waiting edit. It is kept as a draft on this device.'); });
   busy = true; $('#publish').disabled = true;
@@ -471,14 +471,14 @@ function publish() {
   // run out (or within 60 s): ONE refresh attempt, then go on with what it gave; never publish() again from here
   (tokenStale() ? ensureToken() : Promise.resolve(token)).then(function (tk) {
     if (!tk) { needToken(); return; }
-    if (tokenStale()) return waiting('Could not refresh your sign-in. Your edit is waiting and will publish when the sign-in can be refreshed.').catch(function () { toast('Could not refresh your sign-in. Your edits are kept on this device.'); });
+    if (tokenStale()) return waiting('Could not refresh your sign-in. Your edit is waiting; the editor will try again in a moment.').catch(function () { toast('Could not refresh your sign-in. Your edits are kept on this device.'); });
     return go(tk);
-  }).then(function () { busy = false; $('#publish').disabled = false; });
+  }).then(function () { busy = false; $('#publish').disabled = false; afterBusy(); });
 }
 
 /* ---- offline queue: a Publish with no connection is kept as a job {page, state, base, basis} (see runJob), not as files:
    the files are rebuilt and merged against main when the job is replayed ---- */
-var queuedN = 0, needSignIn = false, deferred = {}, draining = null; // deferred: job ids left alone until the editor is reopened
+var queuedN = 0, queuedLive = 0, needSignIn = false, deferred = {}, draining = null; // deferred: job ids left alone until the editor is reopened
 function pubLabel() {
   var t = 'Publish';
   if (lostSignIn) t = 'Sign in to publish';
@@ -487,7 +487,10 @@ function pubLabel() {
 }
 S.pubLabel = pubLabel;
 function refreshQueue() {
-  return (store ? store.queue() : Promise.resolve([])).then(function (q) { queuedN = q.length; if (!queuedN) needSignIn = false; pill(); }, function () {});
+  return (store ? store.queue() : Promise.resolve([])).then(function (q) {
+    queuedN = q.length; queuedLive = q.filter(function (j) { return !deferred[j.id]; }).length;
+    if (!queuedN) needSignIn = false; pill();
+  }, function () {});
 }
 function dropQueued(page, keepId) {
   return !store ? Promise.resolve() : store.queue().then(function (q) {
@@ -535,7 +538,7 @@ function doDrain() {
       }
       return ensureToken().then(function (tk) {
         if (!tk) { needSignIn = true; pill(); toast('Sign in to publish your waiting edit.'); return; }
-        if (tokenStale()) { toast('Could not refresh your sign-in. Your waiting edit stays queued and will retry later.'); return; } // one attempt per drain: no loop
+        if (tokenStale()) { toast('Could not refresh your sign-in. Your waiting edit stays queued; the editor will try again in a moment.'); return; } // one attempt per drain: the retry timer tries again
         needSignIn = false; pill();
         return runJob(job, tk, true).then(function (r) {
           if (r.cancelled) return gone().then(once); // the person chose to discard it; any draft stays
@@ -549,16 +552,34 @@ function doDrain() {
         }, function (e) {
           if (e && e.status === 401) { needSignIn = true; pill(); toast('GitHub did not accept the token. Sign in to publish your waiting edit.'); return; }
           if (e && e.status) { deferred[job.id] = 1; toast('Could not publish the waiting edit: ' + e.message); return once(); }
-          // no connection: stays queued, the online event tries again
+          // no connection: stays queued; the retry timer, focus, a return to the editor or the online event tries again
         });
       });
     });
   };
   return once();
 }
+/* Retrying waiting jobs. navigator.onLine can stay true while every request fails (weak mobile data), and an iOS home-screen app
+   resumes without reloading, so besides the online event a drain also runs when the editor becomes visible or gets focus, and on a
+   timer while jobs wait: S.retry.base, doubling up to S.retry.cap (S.retry is a test hook). A drain asked for while a publish or another
+   drain is running is remembered and run when it ends. */
+S.retry = { base: 30000, cap: 300000 };
+var retryT = 0, retryMs = null, again = false;
+function armRetry() {
+  clearTimeout(retryT); retryT = 0;
+  if (!queuedLive || needSignIn || !store || !G) { retryMs = null; return; } // nothing to retry: the next wait starts from base again
+  var wait = retryMs == null ? S.retry.base : retryMs;
+  retryT = setTimeout(function () { retryT = 0; drain(); }, wait);
+  retryMs = Math.min(wait * 2, S.retry.cap);
+}
+S.retryState = function () { return { armed: !!retryT, ms: retryMs == null ? S.retry.base : retryMs }; };
+function afterBusy() { // a publish or a drain has just ended
+  if (again) { again = false; drain(); } else armRetry();
+}
 function drain() {
-  if (draining) return draining;
-  if (busy || !store || !G) return Promise.resolve();
+  if (draining) { again = true; return draining; }
+  if (busy) { again = true; return Promise.resolve(); }
+  if (!store || !G) return Promise.resolve();
   busy = true; $('#publish').disabled = true;
   var run = function () {
     return navigator.locks && navigator.locks.request // one drain at a time across tabs too
@@ -567,12 +588,14 @@ function drain() {
   };
   draining = refreshQueue().then(run).catch(function () {}).then(function () {
     draining = null; busy = false; $('#publish').disabled = false; return refreshQueue();
-  });
+  }).then(afterBusy);
   pill();
   return draining;
 }
 S.drain = drain;
-addEventListener('online', function () { pill(); drain(); });
+addEventListener('online', function () { retryMs = null; pill(); drain(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && queuedN) drain(); });
+addEventListener('focus', function () { if (queuedN) drain(); });
 addEventListener('offline', pill);
 S.save = publish; S.publishJob = runJob;
 $('#publish').onclick = publish;
