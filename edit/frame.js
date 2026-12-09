@@ -75,6 +75,7 @@ function render() {
   draw();
 }
 function emit(kind) {
+  if (kind === 'text') { if (SH && SH.changed) SH.changed(); }
   if (kind === 'model') {
     render();
     dispatchEvent(new Event('resize'));
@@ -114,6 +115,7 @@ function draw() {
   rects.forEach(function (r) { box('sb', r, 3); });
   if (!rects.length || (drag && drag.moved)) return;
   var u = union(rects);
+  if (window.SOFframe.editing && window.SOFframe.editing()) return window.SOFframe.textBar();
   if (sel.length === 1) {
     var h = d.createElement('i'); h.className = 'rz';
     h.style.left = u.r + 3 + 'px'; h.style.top = (u.t + u.b) / 2 + 'px';
@@ -154,6 +156,9 @@ function toolbar(u) {
       (kind1 === 'sub' ? btn('open', 'Open by default', null, openNow(sel[0])) : '') + btn('del', 'Delete') + '</div>';
   }
   var t = d.createElement('div'); t.id = 'sof-tb'; t.innerHTML = h; ov.appendChild(t);
+  placeTb(t, u);
+}
+function placeTb(t, u) {
   var z = zoom(), W = d.documentElement.clientWidth;
   t.style.maxWidth = Math.max(160, W * z - 16) + 'px';
   t.style.transform = 'scale(' + 1 / z + ')';
@@ -201,6 +206,7 @@ function act(a) {
       n.setAttribute('data-b', uniq(id0 + '-copy'));
       [].forEach.call(n.querySelectorAll('[contenteditable],[spellcheck]'), function (x) { x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); });
       el0.after(n);
+      if (st.text[id0] != null) st.text[idOf(n)] = st.text[id0];
     } else {
       n = d.createElement('p'); n.setAttribute('data-b', uniq('new-text')); n.textContent = 'New text'; el0.after(n);
     }
@@ -310,6 +316,8 @@ d.addEventListener('pointerdown', function (e) {
   }
   if (nTouch > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
   if (e.target.closest && e.target.closest('#sof-tb')) return;
+  var ed = window.SOFframe.editing && window.SOFframe.editing(), ee = ed && byId(ed);
+  if (ee && ee.contains(e.target)) return; // text editing: native caret and selection, no drag
   var rz = e.target.closest && e.target.closest('#sof-ov .rz'), el = rz ? byId(sel[0]) : blockOf(e.target);
   if (!el) {
     if (e.target.closest && e.target.closest('header,.hd,.navigation')) return;
@@ -407,6 +415,11 @@ window.SOFframe = {
   blocks: function () { return blocks().map(idOf); },
   render: render,
   redraw: draw,
+  ui: {
+    ov: ov, byId: byId, kindOf: kindOf, docRect: docRect, zoom: zoom, btn: btn, fmtOf: fmtOf, place: placeTb, blockOf: blockOf, host: SH,
+    setFmt: function (ids, patch) { st.page = M.setFmt(st.page, ids, patch); emit('model'); },
+    setText: function (id, html) { st.text[id] = html; emit('text'); }
+  },
   setStyle: function (key, px) { st.site = M.setStyle(st.site, scr(), key, px); emit('model'); },
   setIx: function (patch) { st.site = M.setIx(st.site, patch); emit('model'); },
   replay: function () {

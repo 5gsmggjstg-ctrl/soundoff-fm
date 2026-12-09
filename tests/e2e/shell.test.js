@@ -54,7 +54,7 @@ test('desktop frame is 1280x800 at 100%, phone 390x844, editor scripts injected 
   const fr = page.frames().find((f) => f.url().endsWith('/services'));
   await fr.waitForFunction(() => window.SOFframe);
   assert.deepStrictEqual(await fr.evaluate(() => Array.from(document.scripts).map((s) => s.getAttribute('src')).filter((s) => /^\/edit\//.test(s))),
-    ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/frame.js']);
+    ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/frame.js', '/edit/text.js']);
   await page.click('#vPhone');
   await page.waitForFunction(() => document.querySelector('#fr').offsetWidth === 390);
   assert.strictEqual(await page.evaluate(() => document.querySelector('#fr').offsetHeight), 844);

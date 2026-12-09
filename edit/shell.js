@@ -7,7 +7,7 @@ var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
 var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
-var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/frame.js'];
+var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/frame.js', '/edit/text.js'];
 var LS = 'sof-edit-screen';
 
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
