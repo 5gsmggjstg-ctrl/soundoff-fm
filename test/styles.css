@@ -24,6 +24,7 @@ body .navigation a:hover{background:orangered;color:#000}
 #info .aside{font-size:13px}
 #info .quote{padding:0 31px;font-style:italic;color:orangered}
 #info .accent{font-style:italic;color:orangered}
+#info .lead{text-align:center}
 #info a,.v{transition:background-color .25s,color .25s,box-shadow .25s}
 #info a{color:orangered;text-decoration:none}
 #info a:hover,.v:hover{background:orangered;color:#000;box-shadow:0 0 0 .14em orangered}
