@@ -3,9 +3,11 @@
    those are network-first, so the visitor still gets live content and the cache is only a fallback when offline.
    CACHE VERSIONING RULE: bump the number in CACHE whenever any file listed in EDITOR changes, or a file is added to or removed
    from edit/ (add it to EDITOR too: tests/e2e/offline.test.js checks the list). The new worker installs a fresh cache and
-   activate deletes every other sof-edit-* cache. Everything is also network-first, so an online editor is never stale for long.
+   activate deletes every other sof-edit-* cache. Every same-origin GET is network-first with no timeout: the cache answers only
+   when fetch() rejects (a real network failure), so a slow connection never mixes old cached editor files with new ones. HTTP
+   error responses pass through unchanged. Requests with cache:'no-store' are never answered from the cache (baseline() relies on it).
    Never touched: any non-GET request and anything not on this origin (api.github.com included): no respondWith, no caching. */
-var CACHE = 'sof-edit-v1';
+var CACHE = 'sof-edit-v2';
 var EDITOR = [
   '/edit/', '/edit/index.html', '/edit/edit.webmanifest',
   '/edit/shell.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js',
@@ -23,7 +25,6 @@ var SITE = [
 ['', 'test/'].forEach(function (pre) {
   ['index', 'services', 'info', 'site'].forEach(function (n) { SITE.push('/' + pre + 'design/' + n + '.json', '/' + pre + 'design/' + n + '.css'); });
 });
-var WAIT = 5000; // slow connection: after this a cached copy is shown instead
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
@@ -44,15 +45,17 @@ function cached(c, req, url) {
   });
 }
 function networkFirst(req, url) {
-  return caches.open(CACHE).then(function (c) {
-    return cached(c, req, url).then(function (had) {
-      var net = fetch(req).then(function (r) {
-        if (r.ok && r.type === 'basic') c.put(req, r.clone()).catch(function () {});
-        return r;
-      });
-      if (!had) return net;
-      var late = new Promise(function (res) { setTimeout(function () { res(had); }, WAIT); });
-      return Promise.race([net.catch(function () { return had; }), late]);
+  return fetch(req).then(function (r) {
+    if (r.ok && r.type === 'basic' && req.cache !== 'no-store') {
+      var copy = r.clone();
+      caches.open(CACHE).then(function (c) { return c.put(req, copy); }).catch(function () {});
+    }
+    return r;
+  }, function (err) {
+    if (req.cache === 'no-store') throw err; // never serve a cached copy to a request that asked for fresh data
+    return caches.open(CACHE).then(function (c) { return cached(c, req, url); }).then(function (had) {
+      if (had) return had;
+      throw err;
     });
   });
 }

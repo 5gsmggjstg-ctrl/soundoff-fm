@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 const { serve, browser, mockGitHub } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
@@ -190,7 +191,7 @@ test('with no token a drained job stays queued and says Sign in to publish', asy
   await s.ctx.close();
 });
 
-test('the cache is sof-edit-v1, holds the editor files, and never holds api.github.com', async () => {
+test('the cache is sof-edit-v2, holds the editor files, and never holds api.github.com', async () => {
   const s = await open();
   await queueOffline(s);
   await s.ctx.setOffline(false);
@@ -200,11 +201,71 @@ test('the cache is sof-edit-v1, holds the editor files, and never holds api.gith
     for (const n of names) out[n] = (await (await caches.open(n)).keys()).map((r) => r.url);
     return out;
   });
-  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v1']);
-  const urls = c['sof-edit-v1'];
+  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v2']);
+  const urls = c['sof-edit-v2'];
   assert.ok(urls.some((u) => /\/edit\/shell\.js$/.test(u)) && urls.some((u) => /\/edit\/$/.test(u)));
   assert.ok(!urls.some((u) => /api\.github\.com/.test(u)), 'no GitHub URL cached');
   await s.ctx.close();
+});
+
+/* A local proxy in front of the static server that can delay (and rewrite) one path: the real network is never touched. */
+function slowProxy() {
+  const st = { delay: 0, path: null, body: null };
+  const server = http.createServer((req, res) => {
+    const go = () => http.get(srv.url + req.url, (r) => {
+      if (st.path && req.url.split('?')[0] === st.path && st.body != null) { r.resume(); res.writeHead(200, { 'content-type': 'application/json' }); return res.end(st.body); }
+      res.writeHead(r.statusCode, r.headers); r.pipe(res);
+    });
+    if (st.path && req.url.split('?')[0] === st.path) setTimeout(go, st.delay); else go();
+  });
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(Object.assign(st, {
+    url: 'http://127.0.0.1:' + server.address().port,
+    close: () => new Promise((r) => { server.closeAllConnections(); server.close(() => r()); }),
+  }))));
+}
+
+test('a slow online network still returns the fresh response, never the cached copy', async () => {
+  const px = await slowProxy();
+  const ctx = await ctxOf();
+  const page = await ctx.newPage();
+  await page.goto(px.url + '/edit/#services');
+  assert.strictEqual(await swReady(page), true);
+  await page.reload(); // now controlled by the worker
+  assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page is controlled');
+  px.path = '/design/index.json'; px.body = '{"fresh":true}'; px.delay = 6500;
+  const t = Date.now();
+  const got = await page.evaluate(() => fetch('/design/index.json').then((r) => r.text()));
+  assert.ok(Date.now() - t >= 6000, 'the request really was slow');
+  assert.strictEqual(got, '{"fresh":true}', 'network answer, not the cache');
+  await ctx.close(); await px.close();
+});
+
+test('an HTTP error response passes through; only a network failure falls back to the cache', async () => {
+  const s = await open({ noGh: true });
+  const st = await s.page.evaluate(() => fetch('/no-such-file-xyz').then((r) => r.status));
+  assert.strictEqual(st, 404);
+  await s.ctx.close();
+});
+
+test('a cache:no-store fetch is never answered from the cache, even offline', async () => {
+  /* Playwright turns the browser cache off while any route is active, which makes every request look like cache:'reload' to the
+     worker. So this context has no routes (and no token, so the editor sends nothing to GitHub); it only talks to the local server. */
+  const b = await browser();
+  const ctx = await b.newContext({ serviceWorkers: 'allow' });
+  await ctx.unrouteAll();
+  const page = await ctx.newPage();
+  await page.goto(srv.url + '/edit/#services');
+  assert.strictEqual(await swReady(page), true);
+  await page.goto(srv.url + '/edit/?again=1#services'); // now controlled by the worker
+  assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page is controlled');
+  await ctx.setOffline(true);
+  const plain = await page.evaluate(() => fetch('/design/index.json').then((r) => r.ok, () => 'failed'));
+  assert.strictEqual(plain, true, 'a normal fetch still falls back to the cache offline');
+  for (const u of ['/design/index.json', '/design/services.json']) {
+    const ns = await page.evaluate((u) => fetch(u, { cache: 'no-store' }).then(() => 'served', () => 'failed'), u);
+    assert.strictEqual(ns, 'failed', u + ' with no-store must not come from the cache');
+  }
+  await ctx.close();
 });
 
 test('every editor file is in the service worker precache list', () => {
