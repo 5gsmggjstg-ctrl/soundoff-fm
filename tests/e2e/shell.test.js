@@ -131,6 +131,28 @@ test('dragging the desk pans', async () => {
   await ctx.close();
 });
 
+test('desk-drag pan stops when released over the iframe (no stuck pan)', async () => {
+  const { ctx, page } = await open('services', { viewport: { width: 1000, height: 700 } });
+  await page.evaluate(() => SOFshell.pinch(1, 100, 100));
+  await page.evaluate(() => { document.querySelector('#stage').scrollTo(0, 0); });
+  const pos = () => page.evaluate(() => { const s = document.querySelector('#stage'); return [s.scrollLeft, s.scrollTop]; });
+  const p0 = await pos();
+  await page.mouse.move(30, 300);
+  await page.mouse.down();
+  await page.mouse.move(10, 270, { steps: 5 });
+  const p1 = await pos();
+  assert.ok(p1[0] - p0[0] >= 10, 'pan happened during the drag ' + JSON.stringify([p0, p1]));
+  await page.mouse.move(500, 300, { steps: 8 });
+  await page.mouse.up();
+  const p2 = await pos();
+  await page.mouse.move(20, 200, { steps: 5 });
+  await page.mouse.move(40, 250, { steps: 5 });
+  const p3 = await pos();
+  assert.deepStrictEqual(p3, p2, 'no further pan after release: ' + JSON.stringify([p2, p3]));
+  assert.ok(!(await page.evaluate(() => document.querySelector('#stage').classList.contains('panning'))));
+  await ctx.close();
+});
+
 test('unknown page shows the page list; Styles and help cards toggle; reset clears sof-edit keys', async () => {
   const { ctx, page } = await open('nope');
   assert.ok(await page.isVisible('#pages'));

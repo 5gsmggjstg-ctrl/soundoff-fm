@@ -69,9 +69,11 @@ stage.addEventListener('pointerdown', function (e) {
   if (e.pointerType === 'touch' || (e.target !== stage && !e.target.classList.contains('pad'))) return;
   pan = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop };
   stage.classList.add('panning'); e.preventDefault();
+  try { stage.setPointerCapture(e.pointerId); } catch (x) {}
 });
-addEventListener('pointermove', function (e) { if (!pan) return; stage.scrollLeft = pan.l - (e.clientX - pan.x); stage.scrollTop = pan.t - (e.clientY - pan.y); });
-addEventListener('pointerup', function () { pan = null; stage.classList.remove('panning'); });
+function endPan() { pan = null; stage.classList.remove('panning'); }
+stage.addEventListener('pointermove', function (e) { if (!pan) return; stage.scrollLeft = pan.l - (e.clientX - pan.x); stage.scrollTop = pan.t - (e.clientY - pan.y); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { stage.addEventListener(n, endPan); });
 addEventListener('keydown', function (e) {
   if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '0'].indexOf(e.key) >= 0) { e.preventDefault(); S.key(e.key); }
 });
