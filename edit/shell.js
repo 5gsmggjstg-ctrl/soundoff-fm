@@ -383,25 +383,27 @@ function movedSince(b, cur, files) { // only the files we are about to write cou
 }
 /* Build and commit job {page, state, baseSha} on the current head of main. check: compare baseSha with the file now (false after
    "Publish anyway"). Resolves {nothing:true}, {cancelled:true} or {sha, url, htmlSha}. A queued job (Task 11) replays through here. */
-function runJob(job, token, check) {
+function pageName(p) { return p === 'index' ? 'home' : p === 'test/index' ? 'test home' : p; }
+function runJob(job, token, check, queued) { // queued: a waiting edit replayed by drain; its cards say which page they are about
+  var ask2 = function (msg, go) { return ask((queued ? 'Waiting edit for the ' + pageName(job.page) + ' page: ' : '') + msg, go); };
   return G.headSha(token).then(function (head) {
     return readAll(job.page, token, head).then(function (cur) {
       var r = G.build(job, cur, parseHTML);
       if (r.blind && r.blind.length) { // the layout/styles on main were never loaded, and the editor has design changes over them
-        return ask('The layout and styles on GitHub couldn\'t be loaded when you opened this page, so publishing now would replace them with only what is in this editor. Reload to start from what is on GitHub; your changes are kept as a draft.', 'Reload')
+        return ask2('The layout and styles on GitHub couldn\'t be loaded when you opened this page, so publishing now would replace them with only what is in this editor. Reload to start from what is on GitHub; your changes are kept as a draft.', 'Reload')
           .then(function (go) { return go ? { reload: true } : { cancelled: true }; });
       }
       if (!r.files.length) return { nothing: true, htmlSha: cur.htmlSha };
       var why = [];
       if (check && movedSince(job.base || (job.baseSha ? { html: job.baseSha } : {}), cur, { page: job.page, list: r.files })) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
       if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
-      return (why.length ? ask(why.join(' ')) : Promise.resolve(true)).then(function (go) {
+      return (why.length ? ask2(why.join(' ')) : Promise.resolve(true)).then(function (go) {
         if (!go) return { cancelled: true };
         return G.commit({ files: r.files, message: 'Edit ' + job.page + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
           c.htmlSha = cur.htmlSha; return c;
         }, function (e) {
           if (!e.stale) throw e;
-          return ask('Changed on GitHub since you opened it. Your edits will go on top of the new version.').then(function (g) { return g ? runJob(job, token, false) : { cancelled: true }; });
+          return ask2('Changed on GitHub since you opened it. Your edits will go on top of the new version.').then(function (g) { return g ? runJob(job, token, false, queued) : { cancelled: true }; });
         });
       });
     });
@@ -540,7 +542,7 @@ function doDrain() {
         if (!tk) { needSignIn = true; pill(); toast('Sign in to publish your waiting edit.'); return; }
         if (tokenStale()) { toast('Could not refresh your sign-in. Your waiting edit stays queued; the editor will try again in a moment.'); return; } // one attempt per drain: the retry timer tries again
         needSignIn = false; pill();
-        return runJob(job, tk, true).then(function (r) {
+        return runJob(job, tk, true, true).then(function (r) {
           if (r.cancelled) return gone().then(once); // the person chose to discard it; any draft stays
           if (r.reload) { // runJob's card said so: keep the job and the draft; the job comes back at the next start
             deferred[job.id] = 1;

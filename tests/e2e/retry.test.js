@@ -118,3 +118,35 @@ test('an online event during a live publish is not lost: the waiting job drains 
   assert.ok(await waitFor(async () => (await queued(s)).length === 0));
   await s.ctx.close();
 });
+
+test('cards raised by a waiting edit name the page they are about (stale, unknown text edits, Reload)', async () => {
+  const s = await open();
+  // a waiting edit for info with a text edit for a block that is not in the file
+  await s.page.evaluate(() => SOF.store.enqueue({ page: 'info', state: { page: { v: 1, fmt: { process: { b: true } } }, site: { v: 1 }, text: { 'ghost-block': 'x' } }, base: {}, basis: { page: { v: 1 }, site: { v: 1 } } }));
+  await s.page.evaluate(() => { SOFshell.drain(); });
+  await s.page.locator('#pubCard').waitFor({ state: 'visible', timeout: 8000 });
+  const msg = await s.page.locator('#pubMsg').innerText();
+  assert.match(msg, /ghost-block/);
+  assert.match(msg, /\binfo\b/, msg);
+  await s.page.click('#pubCancel');
+  // a waiting edit made when main's layout could not be loaded: the Reload card names the page too
+  s.gh.advance({ 'design/info.json': '{"v":1,"desktop":{"process":{"y":5}}}\n' }, 'someone else');
+  await s.page.evaluate(() => SOF.store.enqueue({ page: 'info', state: { page: { v: 1, desktop: { process: { y: 40 } } }, site: { v: 1 } }, base: {}, basis: {} }));
+  await s.page.evaluate(() => { SOFshell.drain(); });
+  await s.page.locator('#pubCard').waitFor({ state: 'visible', timeout: 8000 });
+  const msg2 = await s.page.locator('#pubMsg').innerText();
+  assert.match(msg2, /layout and styles on GitHub/);
+  assert.match(msg2, /\binfo\b/, msg2);
+  await s.page.click('#pubCancel');
+  await s.ctx.close();
+});
+
+test('a publish from the open page keeps its cards as they were (the page is the one on screen)', async () => {
+  const s = await open();
+  await s.fr.evaluate((id) => { SOFframe.ui.setFmt([id], { b: true }); SOFframe.ui.setText('ghost-block', 'lost'); }, P);
+  await s.page.click('#publish');
+  await s.page.locator('#pubCard').waitFor({ state: 'visible', timeout: 8000 });
+  assert.match(await s.page.locator('#pubMsg').innerText(), /^These text edits no longer match/);
+  await s.page.click('#pubCancel');
+  await s.ctx.close();
+});

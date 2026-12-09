@@ -154,6 +154,7 @@ test('a queued job whose file changed on GitHub meanwhile is kept and shows the 
     await s.ctx.setOffline(false);
     await s.page.locator('#pubCard').waitFor({ state: 'visible', timeout: 8000 });
     assert.match(await s.page.locator('#pubMsg').innerText(), /Changed on GitHub/);
+    assert.match(await s.page.locator('#pubMsg').innerText(), /\bservices\b/, 'the card names the page of the waiting edit');
     assert.strictEqual((await queued(s)).length, 1, 'still queued while the card is up');
     assert.strictEqual(s.gh.commits.length, before);
     await s.page.click('#' + choice);
