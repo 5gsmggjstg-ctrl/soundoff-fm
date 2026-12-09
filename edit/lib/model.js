@@ -9,6 +9,12 @@ var STYLES = {
   sub: { sel: '#info summary .lb', def: 16 },
   body: { sel: '#info .wrap>p,#info details>p', def: 16 }
 };
+/* page margins of the text column, per screen; unset = styles.css's own (desktop sides are 5vw there, 64px on the 1280 board) */
+var MARGINS = {
+  top: { props: ['padding-top'], def: { desktop: 100, phone: 45 }, min: 0, max: 400 },
+  side: { props: ['padding-left', 'padding-right'], def: { desktop: 64, phone: 25 }, min: 0, max: 400 },
+  width: { props: ['max-width'], def: { desktop: 960, phone: 960 }, min: 240, max: 2400 }
+};
 var IX_DEF = { hoverMs: 90, hover: 'fill', ease: 'smooth', fadeMs: 200 };
 var EASE = { smooth: 'cubic-bezier(.45,0,.55,1)', linear: 'linear', snappy: 'cubic-bezier(.2,.9,.1,1)', bouncy: 'cubic-bezier(.34,1.56,.64,1)' };
 var HOVER = {
@@ -32,6 +38,7 @@ function pageOf(m) { m = norm(m); m.desktop = m.desktop || {}; m.phone = m.phone
 function siteOf(s) { s = norm(s); s.styles = s.styles || {}; s.ix = s.ix || {}; return s; }
 function tidySite(s) {
   ['desktop', 'phone'].forEach(function (k) { if (s.styles[k] && isEmpty(s.styles[k])) delete s.styles[k]; });
+  if (s.margins) { ['desktop', 'phone'].forEach(function (k) { if (s.margins[k] && isEmpty(s.margins[k])) delete s.margins[k]; }); if (isEmpty(s.margins)) delete s.margins; }
   return s;
 }
 
@@ -97,6 +104,13 @@ function setStyle(site, screen, key, px) {
   site = siteOf(site);
   var s = site.styles[screen] || (site.styles[screen] = {});
   if (num(px) && Math.round(px) !== STYLES[key].def) s[key] = Math.round(px); else delete s[key];
+  return tidySite(site);
+}
+function marginOf(site, screen, key) { var m = site && site.margins && site.margins[screen]; return m && num(m[key]) ? m[key] : MARGINS[key].def[screen]; }
+function setMargin(site, screen, key, px) {
+  site = siteOf(site); var k = MARGINS[key]; if (!k) return site;
+  site.margins = site.margins || {}; var m = site.margins[screen] || (site.margins[screen] = {});
+  if (num(px) && Math.round(px) !== k.def[screen]) m[key] = Math.max(k.min, Math.min(k.max, Math.round(px))); else delete m[key];
   return tidySite(site);
 }
 function applyToAll(page, site, screen, key, px, idsOfStyle) {
@@ -204,11 +218,19 @@ function siteCSS(site) {
       out.push(MQ[screen] + '{' + body + '}');
     });
   });
+  ['desktop', 'phone'].forEach(function (screen) {
+    var mg = (site.margins && site.margins[screen]) || {}, d = [];
+    ['top', 'side', 'width'].forEach(function (key) {
+      if (!num(mg[key]) || mg[key] === MARGINS[key].def[screen]) return;
+      MARGINS[key].props.forEach(function (p) { d.push(p + ':' + Math.round(mg[key]) + 'px'); });
+    });
+    if (d.length) out.push(MQ[screen] + '{#info .wrap.wrap{' + d.join(';') + '}}'); /* .wrap.wrap outranks styles.css's #info .wrap */
+  });
   return HEADER + out.map(function (l) { return l + '\n'; }).join('');
 }
 
 var api = {
-  STYLES: STYLES, emptyPage: emptyPage, emptySite: emptySite, setBox: setBox, setSize: setSize, clearSize: clearSize,
+  STYLES: STYLES, MARGINS: MARGINS, marginOf: marginOf, setMargin: setMargin, emptyPage: emptyPage, emptySite: emptySite, setBox: setBox, setSize: setSize, clearSize: clearSize,
   setFmt: setFmt, group: group, ungroup: ungroup, groupOf: groupOf, resetBlocks: resetBlocks,
   setStyle: setStyle, applyToAll: applyToAll, setIx: setIx, pageCSS: pageCSS, siteCSS: siteCSS, stringify: stringify, merge3: merge3
 };

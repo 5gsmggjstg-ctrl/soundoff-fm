@@ -96,6 +96,8 @@ function tidySite(M, s) {
   if (s.styles) ['desktop', 'phone'].forEach(function (k) { if (isEmpty(s.styles[k])) delete s.styles[k]; });
   if (isEmpty(s.styles)) delete s.styles;
   if (isEmpty(s.ix)) delete s.ix;
+  if (s.margins) ['desktop', 'phone'].forEach(function (k) { if (isEmpty(s.margins[k])) delete s.margins[k]; });
+  if (isEmpty(s.margins)) delete s.margins;
   return s;
 }
 function parseJSON(t) { try { return JSON.parse(t); } catch (e) { return null; } }

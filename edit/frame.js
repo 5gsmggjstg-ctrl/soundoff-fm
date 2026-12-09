@@ -158,7 +158,7 @@ function toolbar(u) {
   h += btn('more', '⋯', 'More', menuOpen);
   if (menuOpen) {
     h += '<div class="mn">' + (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') + (byId(sel[0]).closest('#info') ? btn('add', 'Add text below') : '') +
-      (kind1 === 'sub' ? btn('open', 'Open by default', null, openNow(sel[0])) : '') + btn('del', 'Delete') + '</div>';
+      (kind1 === 'sub' ? btn('open', openNow(sel[0]) ? 'Close by default' : 'Open by default', openNow(sel[0]) ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open') : '') + btn('del', 'Delete') + '</div>';
   }
   var t = d.createElement('div'); t.id = 'sof-tb'; t.innerHTML = h; ov.appendChild(t);
   placeTb(t, u);
@@ -472,6 +472,7 @@ window.SOFframe = {
     setText: function (id, html) { st.text[id] = html; emit('text'); }
   },
   setStyle: function (key, px) { st.site = M.setStyle(st.site, scr(), key, px); emit('model'); },
+  setMargin: function (key, px) { st.site = M.setMargin(st.site, scr(), key, px); emit('model'); },
   setIx: function (patch, live) { st.site = M.setIx(st.site, patch); emit('model', live); },
   replay: function () {
     [].forEach.call(d.querySelectorAll('#info .wrap,#book h1,.qf'), function (x) { x.style.animationName = 'none'; void x.offsetWidth; x.style.animationName = ''; });

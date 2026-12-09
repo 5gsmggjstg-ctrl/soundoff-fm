@@ -708,6 +708,7 @@ fr.addEventListener('load', function () {
 /* ---- cards ---- */
 var KEYS = [['heading', 'Heading'], ['sub', 'Subheading'], ['body', 'Body']];
 var DEF = { heading: 29, sub: 16, body: 16 };
+var MG = [['top', 'Top', 4], ['side', 'Sides', 4], ['width', 'Text width', 20]];
 var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
 function build() {
   if ($('#tsl').firstChild) return;
@@ -718,6 +719,16 @@ function build() {
     '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
     '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="glow">Glow</option><option value="none">None</option></select></label>' +
     '<label class="r"><span>Easing</span><select id="ixEz"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="snappy">Snappy</option><option value="bouncy">Bouncy</option></select></label>';
+  $('#mgl').innerHTML = MG.map(function (k) {
+    return '<div class="r" data-mg="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Less ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="More ' + k[1] + '">+</button></div>';
+  }).join('') + '<button type="button" class="lnk" id="mgReset">Reset margins on this screen</button>';
+  $('#mgl').addEventListener('click', function (e) {
+    var f = frameApi(); if (!f) return;
+    if (e.target.id === 'mgReset') { MG.forEach(function (k) { f.setMargin(k[0], null); }); return; }
+    var b = e.target.closest('button[data-a]'); if (!b) return;
+    var key = b.parentNode.getAttribute('data-mg'), step = MG.filter(function (k) { return k[0] === key; })[0][2];
+    f.setMargin(key, M.marginOf(f.state().site, S.screen, key) + (b.getAttribute('data-a') === 'up' ? step : -step));
+  });
   $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>';
   $('#tsl').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-a]'), f = frameApi(); if (!b || !f) return;
@@ -740,6 +751,8 @@ function drawStyles() {
   build();
   var site = f.state().site, st = site.styles[S.screen] || {}, ix = site.ix || {};
   KEYS.forEach(function (k) { $('#tsl [data-style="' + k[0] + '"] output').textContent = (st[k[0]] || DEF[k[0]]) + 'px'; });
+  MG.forEach(function (k) { $('#mgl [data-mg="' + k[0] + '"] output').textContent = M.marginOf(site, S.screen, k[0]) + 'px'; });
+  $('#mgl [data-mg="width"]').hidden = S.screen === 'phone'; // the phone column is narrower than any width limit
   $('#ixMs').value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = $('#ixMs').value + 'ms';
   $('#ixHov').value = ix.hover || 'fill'; $('#ixEz').value = ix.ease || 'smooth';
   $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
