@@ -1,0 +1,751 @@
+/* Art-board shell: zoom, pan, Desktop/Phone screens, floating pills.
+   The page under edit loads by URL in an iframe; edit/lib/*.js and edit/frame.js are injected after load.
+   Exposes window.SOFshell for frame.js (as parent.SOFshell). */
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
+var SIZE = { desktop: [1280, 800], phone: [390, 844] };
+var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
+var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/lib/struct.js', '/edit/frame.js', '/edit/text.js'];
+var HISTORY = '/edit/history.js'; // loads last: its first snapshot is the page as loaded, design from main included
+var KEYS5 = ['html', 'pageJson', 'pageCss', 'siteJson', 'siteCss'];
+var store = window.SOF && window.SOF.store, G = window.SOF && window.SOF.github, M = window.SOF && window.SOF.model;
+function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+function nz(o) { // a model without its empty parts, as text, to compare two models by meaning
+  var cut = function (v) {
+    if (Array.isArray(v)) return v.length ? v : undefined;
+    if (!v || typeof v !== 'object') return v;
+    var r = {}; Object.keys(v).forEach(function (k) { var x = cut(v[k]); if (x !== undefined) r[k] = x; });
+    return Object.keys(r).length ? r : undefined;
+  };
+  return M.stringify(cut(o) || {});
+}
+var TOKEN = 'sof-edit-token';
+var AUTH = 'sof-edit-auth', STATE_KEY = 'sof-edit-state', RETURN_KEY = 'sof-edit-return'; // AUTH: {expires_at, refresh_token} of a GitHub App sign-in (a personal token has none)
+/* ---- GitHub App sign-in: SET THIS to the Client ID of your GitHub App (public, not a secret). See docs/editor-sign-in.md in the list repo. ---- */
+var GITHUB_APP_CLIENT_ID = 'YOUR_GITHUB_APP_CLIENT_ID';
+var AUTH_ORIGIN = 'https://guestlist-eta.vercel.app'; // the Vercel function that finishes the sign-in: the only origin whose messages are accepted
+var AUTH_URL = AUTH_ORIGIN + '/api/github-auth';
+var LS = 'sof-edit-screen';
+
+var screen = innerWidth < 600 ? 'phone' : 'desktop';
+try { var saved = localStorage.getItem(LS); if (saved === 'desktop' || saved === 'phone') screen = saved; } catch (e) { /* private mode */ }
+var zoom = null, sc = 1, token = 0;
+var S = { screen: screen, page: '', zoom: 1, ready: false };
+
+var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+var pops = [['#tsBtn', '#ts'], ['#helpBtn', '#help']];
+var narrow = function () { return matchMedia('(max-width:600px)').matches; };
+var fitSc = function () {
+  var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
+  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : p + 96; // phone: a sheet scrolls over the board instead of shrinking the fit
+  return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - v) / d[1]);
+};
+/* The part of the page frame (in frame px) not under a pill or a sheet; phone only (null = no limit). */
+S.visible = function () {
+  if (!narrow()) return null;
+  var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), tr = $('.tr').getBoundingClientRect(), zm = $('.zm').getBoundingClientRect();
+  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
+  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4);
+  return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
+};
+/* Scroll the board so a block (frame px rect) is not left under a pill or sheet. */
+S.reveal = function (u) {
+  var v = S.visible(); if (!v) return;
+  var d = function (lo, hi, vlo, vhi) { return lo < vlo ? lo - vlo : hi > vhi ? Math.min(hi - vhi, lo - vlo) : 0; };
+  stage.scrollTop += d(u.t, u.b, v.t, v.b) * sc; stage.scrollLeft += d(u.l, u.r, v.l, v.r) * sc;
+};
+function lay() {
+  var d = SIZE[S.screen];
+  sc = zoom == null ? fitSc() : zoom;
+  S.zoom = sc;
+  fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
+  frame.style.transform = 'scale(' + sc + ')';
+  try { var fa = fr.contentWindow.SOFframe; if (fa) fa.redraw(); } catch (e) { /* frame not ready */ }
+  scaler.style.width = d[0] * sc + 'px'; scaler.style.height = d[1] * sc + 'px';
+  $('#zPct').textContent = Math.round(sc * 100) + '%';
+  stage.classList.toggle('phone', S.screen === 'phone');
+}
+function setZoom(nz, cx, cy) {
+  nz = clamp(nz, 0.2, 4);
+  var r = stage.getBoundingClientRect();
+  if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+  var ox = cx - r.left, oy = cy - r.top;
+  var bx = (stage.scrollLeft + ox - scaler.offsetLeft) / sc, by = (stage.scrollTop + oy - scaler.offsetTop) / sc;
+  zoom = nz; lay();
+  stage.scrollLeft = bx * sc + scaler.offsetLeft - ox;
+  stage.scrollTop = by * sc + scaler.offsetTop - oy;
+}
+var fromFrame = function (x, y) { var r = fr.getBoundingClientRect(); return [r.left + x * sc, r.top + y * sc]; };
+var step = function (dy) { return Math.exp(-clamp(dy, -25, 25) * 0.01); };
+function fit() { zoom = null; lay(); }
+
+S.wheel = function (dy, x, y) { var p = fromFrame(x, y); setZoom(sc * step(dy), p[0], p[1]); };
+S.pinch = function (scale, x, y) { var p = fromFrame(x, y); setZoom(scale, p[0], p[1]); };
+S.key = function (k) { if (k === '0') fit(); else setZoom(k === '-' ? sc / 1.25 : sc * 1.25); };
+S.changed = function () { drawStyles(); pill(); saveSoon(); };
+S.histChanged = function () { pill(); saveSoon(); };
+S.undo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.undo(); };
+S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.redo(); };
+function pill() {
+  var h = S.ready && frameApi(); h = h && h.history;
+  $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
+  $('#pubDot').hidden = !isDirty();
+  pubLabel();
+}
+$('#undo').onclick = function () { S.undo(); };
+$('#redo').onclick = function () { S.redo(); };
+addEventListener('keydown', function (e) {
+  var t = e.target;
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || (e.key || '').toLowerCase() !== 'z') return;
+  if (t && (t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
+  e.preventDefault(); if (e.shiftKey) S.redo(); else S.undo();
+});
+
+/* ---- drafts: the current state and history position per page, autosaved ---- */
+var base = {}, baseM = { page: null, site: null }, armed = false, saveT = 0; // base: blob sha of each file the editor started from (see baseline()); undefined = unknown
+var pubBase = null, published = false; // JSON of the state last published (or loaded): the dot shows when the state differs
+function isDirty() {
+  var f = S.ready && pubBase != null && frameApi();
+  return !!(f && f.state && JSON.stringify(f.state()) !== pubBase);
+}
+var filePath = function (p) { return p + '.html'; };
+function timed(pr, ms) {
+  return new Promise(function (res, rej) {
+    var t = setTimeout(function () { rej(new Error('timeout')); }, ms);
+    pr.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+  });
+}
+function blobSha(text) { // the sha GitHub gives a file with this text
+  try {
+    var b = new TextEncoder().encode(text), h = new TextEncoder().encode('blob ' + b.length + '\0'), all = new Uint8Array(h.length + b.length);
+    all.set(h); all.set(b, h.length);
+    return crypto.subtle.digest('SHA-1', all).then(function (d) {
+      return Array.prototype.map.call(new Uint8Array(d), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  } catch (e) { return Promise.resolve(undefined); }
+}
+function parseJ(t) { try { return t == null ? null : JSON.parse(t); } catch (e) { return null; } }
+/* What the editor starts from: design/<page>.json and design/site.json at main's head (so earlier published layout and site-wide styles
+   are part of the model, and publishing writes on top of them), and the blob sha of each of the five files. When GitHub cannot be reached
+   the same files are read from this site and their shas computed; a file that cannot be read either way stays unknown (undefined). */
+function baseline(p) {
+  var P = G.paths(p), tk = getToken();
+  var viaSite = function () {
+    var urls = { html: pageUrl(p), pageJson: '/' + P.pageJson, pageCss: '/' + P.pageCss, siteJson: '/' + P.siteJson, siteCss: '/' + P.siteCss };
+    return Promise.all(KEYS5.map(function (k) {
+      return timed(fetch(urls[k], { cache: 'no-store' }), 4000).then(function (r) {
+        if (r.status === 404) return { text: null };
+        if (!r.ok) return {};
+        return r.text().then(function (t) { return { text: t }; });
+      }).catch(function () { return {}; }).then(function (o) {
+        if (o.text == null) return { text: o.text, sha: o.text === null ? null : undefined };
+        return blobSha(o.text).then(function (sh) { return { text: o.text, sha: sh }; });
+      });
+    }));
+  };
+  var viaGitHub = function () {
+    return timed(G.headSha(tk).then(function (head) { return readAll(p, tk, head); }), 5000).then(function (cur) {
+      return KEYS5.map(function (k) { return { text: cur[k], sha: cur.shas[k] || null }; });
+    });
+  };
+  return viaGitHub().catch(viaSite).then(function (r) {
+    var sha = {}, out = { sha: sha };
+    KEYS5.forEach(function (k, i) { if (r[i].sha !== undefined) sha[k] = r[i].sha; });
+    var pj = parseJ(r[1].text), sj = parseJ(r[3].text);
+    out.page = pj && typeof pj === 'object' ? pj : null; out.site = sj && typeof sj === 'object' ? sj : null;
+    if (out.page && !out.page.v) out.page.v = 1;
+    if (out.site && !out.site.v) out.site.v = 1;
+    // the models the editor starts from, for the merge at publish: null when that file could not be read (unknown)
+    var known = function (i, o) { return r[i].sha !== undefined && (r[i].text == null || !!o) ? (o || null) : undefined; };
+    var kp = known(1, out.page), ks = known(3, out.site);
+    out.models = { page: kp === undefined ? null : kp || M.emptyPage(), site: ks === undefined ? null : ks || M.emptySite() };
+    return out;
+  });
+}
+function saveDraft(sync) { // sync: also write the localStorage copy now (page hide), as IndexedDB may not finish
+  clearTimeout(saveT); saveT = 0;
+  var f = armed && S.ready && frameApi(); if (!f || !f.history || !store) return Promise.resolve(false);
+  if (f.flushEdit) f.flushEdit(); // an in-progress text edit counts
+  var page = S.page, hist = f.history.export();
+  if (hist.stack.length < 2) return Promise.resolve(false);
+  var d = { baseSha: base.html || null, shas: base, baseModel: baseM, state: f.state(), t: Date.now(), hist: hist };
+  if (published && JSON.stringify(d.state) === pubBase) return store.clearDraft(page).then(function () { return false; }, function () { return false; }); // nothing unpublished
+  if (sync === true && store.mirrorDraft) store.mirrorDraft(page, d);
+  return store.putDraft(page, d).catch(function () { return false; });
+}
+function saveSoon() { if (armed && !saveT) saveT = setTimeout(function () { saveDraft(); }, 400); }
+S.flushDraft = function () { return saveDraft(true); };
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveDraft(true); });
+addEventListener('pagehide', function () { saveDraft(true); });
+function arm() { armed = true; S.draftsReady = true; pill(); drain(); }
+function showCard(on) { $('#draftCard').hidden = !on; $('#draftScrim').hidden = !on; }
+function mergeBase(cur, dr) { // the files' shas the person is now working against: main's, else the ones the draft recorded
+  var o = {};
+  KEYS5.forEach(function (k) {
+    var v = cur[k] !== undefined ? cur[k] : dr && dr.shas && dr.shas[k] !== undefined ? dr.shas[k] : (k === 'html' && dr && dr.baseSha) || undefined;
+    if (v !== undefined) o[k] = v;
+  });
+  return o;
+}
+function draftStale(dr, cur) { // main has moved on since the draft was made, for any file we know both shas of
+  return KEYS5.some(function (k) {
+    var was = dr.shas && dr.shas[k] !== undefined ? dr.shas[k] : (k === 'html' ? dr.baseSha : undefined);
+    return was != null && cur[k] != null && was !== cur[k];
+  });
+}
+/* The models a draft's edits are measured against: the ones it started from. A draft made when they were unknown started from empty
+   models (that is what the editor showed), so its edits are merged onto main's design at publish rather than replacing it. */
+function draftModels(dr, open) {
+  var b = dr.baseModel || {}, o = open || {};
+  return { page: b.page || (o.page ? M.emptyPage() : null), site: b.site || (o.site ? M.emptySite() : null) };
+}
+function restoreDraft(dr, cur, p, open) {
+  var f = frameApi();
+  if (f && f.history && dr.hist) f.history.restore(dr.hist); else if (f) f.load(dr.state);
+  base = mergeBase(cur, dr); baseM = draftModels(dr, open); arm();
+}
+function startDraft(p, pending, my) {
+  armed = false; S.draftsReady = false; base = {}; clearTimeout(saveT); saveT = 0; showCard(false);
+  return pending.then(function (r) {
+    if (my !== token) return;
+    var dr = r[0], cur = r[1].sha, open = r[1].models;
+    if (!dr) { base = mergeBase(cur, null); baseM = clone(open); arm(); return; }
+    if (draftStale(dr, cur)) {
+      showCard(true);
+      var done = function (keep) {
+        showCard(false);
+        if (my !== token) return;
+        if (keep) restoreDraft(dr, cur, p, open);
+        else { base = mergeBase(cur, null); baseM = clone(open); store.clearDraft(p).then(arm, arm); }
+      };
+      $('#draftRestore').onclick = function () { done(true); };
+      $('#draftDiscard').onclick = function () { done(false); };
+      return;
+    }
+    restoreDraft(dr, cur, p, open);
+  });
+}
+
+$('#zIn').onclick = function () { setZoom(sc * 1.25); };
+$('#zOut').onclick = function () { setZoom(sc / 1.25); };
+$('#zFit').onclick = fit;
+stage.addEventListener('wheel', function (e) {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault(); setZoom(sc * step(e.deltaY), e.clientX, e.clientY);
+}, { passive: false });
+var pinch = null, td = function (t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); };
+stage.addEventListener('touchstart', function (e) { if (e.touches.length === 2) pinch = { d: td(e.touches), s: sc }; }, { passive: true });
+stage.addEventListener('touchmove', function (e) {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault(); var t = e.touches;
+  setZoom(pinch.s * td(t) / pinch.d, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
+}, { passive: false });
+stage.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
+var pan = null;
+stage.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'touch' || (e.target !== stage && !e.target.classList.contains('pad'))) return;
+  pan = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop };
+  stage.classList.add('panning'); e.preventDefault();
+  try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+});
+function endPan() { pan = null; stage.classList.remove('panning'); }
+stage.addEventListener('pointermove', function (e) { if (!pan) return; stage.scrollLeft = pan.l - (e.clientX - pan.x); stage.scrollTop = pan.t - (e.clientY - pan.y); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { stage.addEventListener(n, endPan); });
+addEventListener('keydown', function (e) {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key || '').toLowerCase() === 's') { e.preventDefault(); S.save(); }
+});
+addEventListener('keydown', function (e) {
+  if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '0'].indexOf(e.key) >= 0) { e.preventDefault(); S.key(e.key); }
+});
+
+/* ---- publish: one commit to main with every changed file (see lib/github.js) ---- */
+var toastT = 0;
+function toast(msg, href) {
+  var t = $('#toast'); t.textContent = msg; t.hidden = false;
+  if (href) { var a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View commit'; t.appendChild(a); }
+  clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, href ? 10000 : 5000);
+}
+function ask(msg, go) { // the conflict card: resolves true for "Publish anyway"
+  return new Promise(function (res) {
+    $('#pubMsg').textContent = msg; $('#pubGo').textContent = go || 'Publish anyway';
+    $('#pubCard').hidden = false; $('#pubScrim').hidden = false;
+    var fin = function (v) { $('#pubCard').hidden = true; $('#pubScrim').hidden = true; res(v); };
+    $('#pubGo').onclick = function () { fin(true); };
+    $('#pubCancel').onclick = function () { fin(false); };
+  });
+}
+var getToken = function () { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } };
+var getAuth = function () { try { var a = JSON.parse(localStorage.getItem(AUTH)); return a && typeof a === 'object' ? a : null; } catch (e) { return null; } };
+var lostSignIn = false; // a refresh was refused: the button says Sign in to publish until a new token is stored
+function storeToken(t, auth) {
+  try {
+    localStorage.setItem(TOKEN, t);
+    if (auth && auth.refresh_token) localStorage.setItem(AUTH, JSON.stringify({ expires_at: auth.expires_at || 0, refresh_token: auth.refresh_token }));
+    else localStorage.removeItem(AUTH);
+  } catch (e) { /* private mode */ }
+  lostSignIn = false; refreshToken(); pubLabel();
+}
+function clearToken() { try { localStorage.removeItem(TOKEN); localStorage.removeItem(AUTH); } catch (e) { /* ignore */ } refreshToken(); }
+function refreshToken() { $('#tokOut').hidden = !getToken(); $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID'; }
+function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
+function needToken() {
+  if ($('#help').hidden) $('#helpBtn').click();
+  $('#tokRow').hidden = false; tokMsg('Paste a GitHub token for ' + G.OWNER + ' to publish.'); $('#tokField').focus();
+}
+$('#tokUse').onclick = function () { $('#tokRow').hidden = !$('#tokRow').hidden; tokMsg(''); if (!$('#tokRow').hidden) $('#tokField').focus(); };
+$('#tokSave').onclick = function () {
+  var v = $('#tokField').value.trim(); if (!v) return;
+  tokMsg('Checking…');
+  G.login(v).then(function (who) {
+    if (who !== G.OWNER) return tokMsg('That token belongs to ' + who + '. Only ' + G.OWNER + ' can publish.');
+    storeToken(v, null);
+    $('#tokField').value = ''; $('#tokRow').hidden = true; tokMsg('Signed in as ' + who + '.');
+  }, function () { tokMsg('Could not check that token. Is it right, and are you online?'); });
+};
+$('#tokOut').onclick = function () { clearToken(); tokMsg('Signed out.'); };
+
+/* ---- Sign in with GitHub. The editor makes a random state, keeps it in sessionStorage and sends it to GitHub; the Vercel function
+   (AUTH_URL) hands {token, expires_at, refresh_token, state} back by postMessage to this origin, or, with no opener (a popup opened from
+   an iOS home-screen app lands in Safari), by redirecting to /edit/#auth=<base64url JSON>. A token is accepted only with the state we made. ---- */
+var popup = null;
+function newState() {
+  var a = new Uint8Array(24); crypto.getRandomValues(a);
+  return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function takeState(got) { // true once, only for the state this tab made
+  var want = null;
+  try { want = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
+  return !!want && typeof got === 'string' && got === want;
+}
+function acceptAuth(d) {
+  if (!d || typeof d !== 'object' || typeof d.token !== 'string' || !d.token || !takeState(d.state)) return false;
+  storeToken(d.token, { expires_at: Number(d.expires_at) || 0, refresh_token: typeof d.refresh_token === 'string' ? d.refresh_token : '' });
+  tokMsg('Signed in with GitHub.');
+  return true;
+}
+addEventListener('message', function (e) {
+  if (e.origin !== AUTH_ORIGIN || !popup || e.source !== popup) return;
+  if (acceptAuth(e.data)) { try { popup.close(); } catch (x) { /* ignore */ } popup = null; }
+});
+var standalone = function () { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); };
+$('#ghIn').onclick = function () {
+  var st = newState();
+  try { sessionStorage.setItem(STATE_KEY, st); sessionStorage.setItem(RETURN_KEY, S.page || ''); } catch (e) { return tokMsg('This browser would not keep the sign-in. Use a token instead.'); }
+  var url = 'https://github.com/login/oauth/authorize?client_id=' + encodeURIComponent(GITHUB_APP_CLIENT_ID) + '&state=' + encodeURIComponent(st);
+  popup = standalone() ? null : window.open(url, 'sof-github-signin', 'width=600,height=720');
+  if (popup) return tokMsg('Finish signing in in the GitHub window.');
+  // No popup possible: leave in this window, after keeping the current draft
+  Promise.resolve(S.flushDraft()).catch(function () {}).then(function () { location.assign(url); });
+};
+function readAuthFragment() { // runs once at load, before the page is chosen from the hash
+  var m = /^#auth=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (!m) return;
+  var back = '';
+  try { back = sessionStorage.getItem(RETURN_KEY) || ''; sessionStorage.removeItem(RETURN_KEY); } catch (e) { /* ignore */ }
+  history.replaceState(null, '', location.pathname + location.search + (back ? '#' + back : '')); // fragments are never sent anywhere; drop it at once
+  try {
+    var b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+    var bytes = atob(b), arr = new Uint8Array(bytes.length); for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+    acceptAuth(JSON.parse(new TextDecoder().decode(arr)));
+  } catch (e) { try { sessionStorage.removeItem(STATE_KEY); } catch (x) { /* ignore */ } }
+}
+addEventListener('storage', function (e) { if (e.key === TOKEN || e.key === null) { lostSignIn = false; refreshToken(); pubLabel(); } }); // signed in from another window
+readAuthFragment();
+refreshToken();
+
+function parseHTML(t) { return new DOMParser().parseFromString(t, 'text/html'); }
+function readAll(page, token, ref) {
+  var P = G.paths(page), ks = ['html', 'pageJson', 'pageCss', 'siteJson', 'siteCss'];
+  return Promise.all(ks.map(function (k) { return G.read(P[k], token, ref); })).then(function (r) {
+    var cur = { htmlSha: r[0] && r[0].sha, shas: {} };
+    ks.forEach(function (k, i) { cur[k] = r[i] ? r[i].text : null; cur.shas[k] = r[i] ? r[i].sha : null; });
+    return cur;
+  });
+}
+/* Has any file we may write changed on main since the editor started from it? An unknown start (offline or rate-limited at open)
+   counts as changed unless the file now holds nothing the editor could have missed (absent, or an empty design file). */
+var EMPTY_CSS = '/* written by the soundOFF editor */';
+function emptyish(k, text) {
+  if (text == null) return true;
+  if (/Css$/.test(k)) return text.trim() === EMPTY_CSS;
+  if (/Json$/.test(k)) { var j = parseJ(text); return !!j && Object.keys(j).every(function (x) { return x === 'v'; }); }
+  return false;
+}
+function movedSince(b, cur, files) { // only the files we are about to write count
+  var P = G.paths(files.page), out = {}; files.list.forEach(function (f) { out[f.path] = 1; });
+  return KEYS5.some(function (k) {
+    if (!out[P[k]]) return false;
+    if (b[k] !== undefined) return (cur.shas[k] || null) !== b[k];
+    return k === 'html' ? true : !emptyish(k, cur[k]);
+  });
+}
+/* Build and commit job {page, state, baseSha} on the current head of main. check: compare baseSha with the file now (false after
+   "Publish anyway"). Resolves {nothing:true}, {cancelled:true} or {sha, url, htmlSha}. A queued job (Task 11) replays through here. */
+function pageName(p) { return p === 'index' ? 'home' : p === 'test/index' ? 'test home' : p; }
+function runJob(job, token, check, queued) { // queued: a waiting edit replayed by drain; its cards say which page they are about
+  var ask2 = function (msg, go) { return ask((queued ? 'Waiting edit for the ' + pageName(job.page) + ' page: ' : '') + msg, go); };
+  return G.headSha(token).then(function (head) {
+    return readAll(job.page, token, head).then(function (cur) {
+      var r = G.build(job, cur, parseHTML);
+      if (r.blind && r.blind.length) { // the layout/styles on main were never loaded, and the editor has design changes over them
+        return ask2('The layout and styles on GitHub couldn\'t be loaded when you opened this page, so publishing now would replace them with only what is in this editor. Reload to start from what is on GitHub; your changes are kept as a draft.', 'Reload')
+          .then(function (go) { return go ? { reload: true } : { cancelled: true }; });
+      }
+      if (!r.files.length) return { nothing: true, htmlSha: cur.htmlSha };
+      var why = [];
+      if (check && movedSince(job.base || (job.baseSha ? { html: job.baseSha } : {}), cur, { page: job.page, list: r.files })) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
+      if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
+      return (why.length ? ask2(why.join(' ')) : Promise.resolve(true)).then(function (go) {
+        if (!go) return { cancelled: true };
+        return G.commit({ files: r.files, message: 'Edit ' + job.page + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
+          c.htmlSha = cur.htmlSha; return c;
+        }, function (e) {
+          if (!e.stale) throw e;
+          return ask2('Changed on GitHub since you opened it. Your edits will go on top of the new version.').then(function (g) { return g ? runJob(job, token, false, queued) : { cancelled: true }; });
+        });
+      });
+    });
+  });
+}
+var busy = false;
+/* main now holds job's state: the draft is settled, and the editor (if it is showing that page) measures from the files just written */
+function onPublished(job, r, token, snap) {
+  var page = job.page;
+  if (page !== S.page) { // another page is open: only settle that page's draft, if it is exactly what was published
+    if (store) store.getDraft(page).then(function (d) { if (d && JSON.stringify(d.state) === snap) return store.clearDraft(page); }).catch(function () {});
+    toast('Published', r.url); return;
+  }
+  published = true; pubBase = snap; clearTimeout(saveT); saveT = 0;
+  (store ? store.clearDraft(page) : Promise.resolve()).catch(function () {});
+  // main is now what the editor holds: new blocks become the file's own (so deleting them later is published), and the stale check
+  // measures against the files as just written
+  var f2 = frameApi(), same = !!(f2 && f2.rebase && JSON.stringify(f2.state()) === snap);
+  baseM = { page: clone(job.state.page), site: clone(job.state.site) }; // edits made while publishing are measured against these
+  if (same) {
+    f2.rebase(); if (f2.history && f2.history.rebase) f2.history.rebase();
+    pubBase = JSON.stringify(f2.state());
+  }
+  readAll(page, token, r.sha).then(function (n) {
+    if (page !== S.page) return;
+    base = {}; KEYS5.forEach(function (k) { if (n.shas[k] !== undefined) base[k] = n.shas[k]; });
+    // the files just written hold main's changes merged in: show them, and measure from them
+    var pj = parseJ(n.pageJson), sj = parseJ(n.siteJson), g = frameApi();
+    if (pj && !pj.v) pj.v = 1; if (sj && !sj.v) sj.v = 1;
+    if (!pj || !sj) return;
+    var cur = g && g.state && g.state();
+    if (!cur || !(JSON.stringify(cur) === snap || (same && JSON.stringify(cur) === pubBase))) return; // edited since: keep their view
+    try { designLinksOff(fr.contentDocument, { page: pj, site: sj }); } catch (e) { /* frame gone */ } // main's models are known now
+    if (nz(pj) !== nz(cur.page) || nz(sj) !== nz(cur.site)) {
+      var st = g.state(); st.page = pj; st.site = sj; g.load(st); g.rebase();
+      if (g.history && g.history.rebase) g.history.rebase();
+      pubBase = JSON.stringify(g.state()); pill();
+    }
+    baseM = { page: pj, site: sj };
+  }, function () { /* base stays: the next publish will ask */ });
+  toast('Published', r.url); pill(); saveSoon(); // saveSoon: edits made since are a draft again
+}
+function tokenStale() { var a = getAuth(); return !!(a && a.expires_at && a.expires_at <= Date.now() + 60000); } // true after a refresh that failed softly
+function publish() {
+  if (busy || !S.ready || !armed || !G) return;
+  var token = getToken(); if (!token) return needToken();
+  var f = frameApi(); if (!f) return;
+  if (f.flushEdit) f.flushEdit();
+  var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: clone(base), basis: clone(baseM) }, snap = JSON.stringify(job.state), page = S.page;
+  var waiting = function (msg) { return queueJob(job).then(function () { toast(msg || 'No connection. Your edit is waiting and will publish as soon as GitHub can be reached.'); }); };
+  // offline: queue first, never try a refresh
+  if (navigator.onLine === false) return void waiting().catch(function () { toast('Could not save the waiting edit. It is kept as a draft on this device.'); });
+  busy = true; $('#publish').disabled = true;
+  var go = function (tk) {
+    return runJob(job, tk, true).then(function (r) {
+      if (r.cancelled) return;
+      if (r.reload) { saveDraft(true).then(function () { if (page === S.page) loadPage(); }); return; }
+      if (r.nothing) { toast('Nothing to publish'); return; }
+      dropQueued(page, null); // a waiting edit of this page is older than what just went out
+      onPublished(job, r, tk, snap);
+    }).catch(function (e) {
+      if (e && e.status === 401) return toast('GitHub did not accept the token. Use a token in the ? card.');
+      if (e && e.status) return toast('Could not publish: ' + e.message);
+      return waiting().catch(function () { toast('No connection. Your edits are kept on this device.'); });
+    });
+  };
+  // run out (or within 60 s): ONE refresh attempt, then go on with what it gave; never publish() again from here
+  (tokenStale() ? ensureToken() : Promise.resolve(token)).then(function (tk) {
+    if (!tk) { needToken(); return; }
+    if (tokenStale()) return waiting('Could not refresh your sign-in. Your edit is waiting; the editor will try again in a moment.').catch(function () { toast('Could not refresh your sign-in. Your edits are kept on this device.'); });
+    return go(tk);
+  }).then(function () { busy = false; $('#publish').disabled = false; afterBusy(); });
+}
+
+/* ---- offline queue: a Publish with no connection is kept as a job {page, state, base, basis} (see runJob), not as files:
+   the files are rebuilt and merged against main when the job is replayed ---- */
+var queuedN = 0, queuedLive = 0, needSignIn = false, deferred = {}, draining = null; // deferred: job ids left alone until the editor is reopened
+function pubLabel() {
+  var t = 'Publish';
+  if (lostSignIn) t = 'Sign in to publish';
+  else if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
+  $('#pubLbl').textContent = t;
+}
+S.pubLabel = pubLabel;
+function refreshQueue() {
+  return (store ? store.queue() : Promise.resolve([])).then(function (q) {
+    queuedN = q.length; queuedLive = q.filter(function (j) { return !deferred[j.id]; }).length;
+    if (!queuedN) needSignIn = false; pill();
+  }, function () {});
+}
+function dropQueued(page, keepId) {
+  return !store ? Promise.resolve() : store.queue().then(function (q) {
+    return Promise.all(q.filter(function (j) { return j.page === page && j.id !== keepId; }).map(function (j) { return store.dequeue(j.id); }));
+  }).then(refreshQueue, function () {});
+}
+function queueJob(job) { // one waiting job per page: a newer Publish holds everything the older one did
+  return store.queue().then(function (q) {
+    return Promise.all(q.filter(function (j) { return j.page === job.page; }).map(function (j) { return store.dequeue(j.id); }));
+  }).then(function () { return store.enqueue(job); }).then(function (j) { return refreshQueue().then(function () { return j; }); });
+}
+/* A usable token: a GitHub App token that has run out (or will within 60 s) is first refreshed through the function (POST, so the refresh
+   token never sits in a URL); a personal token has no expiry and is used as it is. null when the person must sign in. */
+var refreshing = null;
+function ensureToken() {
+  var tk = getToken(), a = getAuth();
+  if (!tk) return Promise.resolve(null);
+  if (!a || !a.refresh_token || !a.expires_at || a.expires_at > Date.now() + 60000) return Promise.resolve(tk);
+  if (refreshing) return refreshing;
+  var gone = function () { clearToken(); lostSignIn = true; pill(); return null; };
+  refreshing = fetch(AUTH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: a.refresh_token }), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(function (r) {
+      if (!r.ok) { return r.status >= 500 ? tk : gone(); } // a server fault says nothing about the sign-in
+      return r.json().then(function (d) {
+        if (!d || typeof d.token !== 'string' || !d.token) return gone();
+        storeToken(d.token, { expires_at: Number(d.expires_at) || 0, refresh_token: d.refresh_token || a.refresh_token });
+        return d.token;
+      });
+    }, function () { return tk; }) // no connection: try the old token; GitHub's answer decides
+    .then(function (v) { refreshing = null; return v; }, function () { refreshing = null; return tk; });
+  return refreshing;
+}
+S.ensureToken = ensureToken;
+/* Replay waiting jobs, oldest first, through runJob. A job leaves the queue only after its commit (or Cancel on its card); a stale,
+   unknown-baseline or unknown-ids outcome shows runJob's card and keeps the job. */
+function doDrain() {
+  var once = function () {
+    if (navigator.onLine === false) return;
+    return store.queue().then(function (q) {
+      var job = q.filter(function (j) { return !deferred[j.id]; })[0];
+      if (!job) return;
+      var gone = function (then) { return store.dequeue(job.id).then(function (ok) { if (!ok) deferred[job.id] = 1; if (then) then(ok); }); };
+      if (typeof job.page !== 'string' || PAGES.indexOf(job.page) < 0 || !job.state || typeof job.state !== 'object') {
+        return gone(function (ok) { if (ok) toast('Dropped a waiting edit for a page that cannot be edited.'); }).then(once);
+      }
+      return ensureToken().then(function (tk) {
+        if (!tk) { needSignIn = true; pill(); toast('Sign in to publish your waiting edit.'); return; }
+        if (tokenStale()) { toast('Could not refresh your sign-in. Your waiting edit stays queued; the editor will try again in a moment.'); return; } // one attempt per drain: the retry timer tries again
+        needSignIn = false; pill();
+        return runJob(job, tk, true, true).then(function (r) {
+          if (r.cancelled) return gone().then(once); // the person chose to discard it; any draft stays
+          if (r.reload) { // runJob's card said so: keep the job and the draft; the job comes back at the next start
+            deferred[job.id] = 1;
+            return saveDraft(true).then(function () { if (job.page === S.page) loadPage(); }).then(once);
+          }
+          var snap = JSON.stringify(job.state);
+          // dequeue false: still queued; replaying it later merges to no change and clears it, so no second commit
+          return gone(function () { if (r.nothing) { if (job.page === S.page) return; return store.getDraft(job.page).then(function (d) { if (d && JSON.stringify(d.state) === snap) return store.clearDraft(job.page); }).catch(function () {}); } onPublished(job, r, tk, snap); }).then(once);
+        }, function (e) {
+          if (e && e.status === 401) { needSignIn = true; pill(); toast('GitHub did not accept the token. Sign in to publish your waiting edit.'); return; }
+          if (e && e.status) { deferred[job.id] = 1; toast('Could not publish the waiting edit: ' + e.message); return once(); }
+          // no connection: stays queued; the retry timer, focus, a return to the editor or the online event tries again
+        });
+      });
+    });
+  };
+  return once();
+}
+/* Retrying waiting jobs. navigator.onLine can stay true while every request fails (weak mobile data), and an iOS home-screen app
+   resumes without reloading, so besides the online event a drain also runs when the editor becomes visible or gets focus, and on a
+   timer while jobs wait: S.retry.base, doubling up to S.retry.cap (S.retry is a test hook). A drain asked for while a publish or another
+   drain is running is remembered and run when it ends. */
+S.retry = { base: 30000, cap: 300000 };
+var retryT = 0, retryMs = null, again = false;
+function armRetry() {
+  clearTimeout(retryT); retryT = 0;
+  if (!queuedLive || needSignIn || !store || !G) { retryMs = null; return; } // nothing to retry: the next wait starts from base again
+  var wait = retryMs == null ? S.retry.base : retryMs;
+  retryT = setTimeout(function () { retryT = 0; drain(); }, wait);
+  retryMs = Math.min(wait * 2, S.retry.cap);
+}
+S.retryState = function () { return { armed: !!retryT, ms: retryMs == null ? S.retry.base : retryMs }; };
+function afterBusy() { // a publish or a drain has just ended
+  if (again) { again = false; drain(); } else armRetry();
+}
+function drain() {
+  if (draining) { again = true; return draining; }
+  if (busy) { again = true; return Promise.resolve(); }
+  if (!store || !G) return Promise.resolve();
+  busy = true; $('#publish').disabled = true;
+  var run = function () {
+    return navigator.locks && navigator.locks.request // one drain at a time across tabs too
+      ? navigator.locks.request('sof-edit-drain', { ifAvailable: true }, function (l) { return l ? doDrain() : null; })
+      : doDrain();
+  };
+  draining = refreshQueue().then(run).catch(function () {}).then(function () {
+    draining = null; busy = false; $('#publish').disabled = false; return refreshQueue();
+  }).then(afterBusy);
+  pill();
+  return draining;
+}
+S.drain = drain;
+addEventListener('online', function () { retryMs = null; pill(); drain(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && queuedN) drain(); });
+addEventListener('focus', function () { if (queuedN) drain(); });
+addEventListener('offline', pill);
+S.save = publish; S.publishJob = runJob;
+$('#publish').onclick = publish;
+
+/* ---- page loading ---- */
+var pageUrl = function (p) { return p === 'index' ? '/' : p === 'test/index' ? '/test/' : '/' + p; };
+function inject(doc, src) {
+  return new Promise(function (res) {
+    var s = doc.createElement('script'); s.src = src; s.onload = s.onerror = function () { res(); };
+    doc.body.appendChild(s);
+  });
+}
+/* The page links its published design CSS (/design/<page>.css, /design/site.css). When main's model for a file is known the editor
+   shows it through #sof-live, so that file's link goes off: otherwise a rule the editor has since cleared (Reset, un-bold, hover back
+   to Fill) stays in force from the link. A model that is unknown (opened offline) keeps its link, so the published look still shows. */
+function designLinksOff(doc, models) {
+  if (!models) return;
+  [].forEach.call(doc.querySelectorAll('link[rel~=stylesheet][href*="design/"]'), function (l) {
+    var site = /(^|\/)design\/site\.css(\?|#|$)/.test(l.getAttribute('href') || '');
+    if (site ? models.site : models.page) l.disabled = true;
+  });
+}
+function loadPage() {
+  var p = decodeURIComponent(location.hash.replace(/^#/, ''));
+  var known = PAGES.indexOf(p) >= 0;
+  $('#pages').hidden = known;
+  S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
+  if (!known) { S.page = ''; drain(); return; }
+  S.page = p;
+  var my = ++token;
+  var pending = Promise.all([store ? store.getDraft(p).catch(function () { return null; }) : null, baseline(p)]); // while the page loads
+  fr.addEventListener('load', function onload() {
+    fr.removeEventListener('load', onload);
+    if (my !== token) return;
+    var doc = fr.contentDocument; if (!doc || !doc.body) return;
+    SCRIPTS.reduce(function (pr, src) { return pr.then(function () { return my === token ? inject(doc, src) : null; }); }, Promise.resolve())
+      .then(function () { return pending; })
+      .then(function (r) { // the page starts from design/*.json on main; history's first snapshot is that
+        if (my !== token) return;
+        var fa = frameApi();
+        designLinksOff(doc, r[1].models);
+        if (fa && (r[1].page || r[1].site)) fa.load({ page: r[1].page || undefined, site: r[1].site || undefined });
+        return inject(doc, HISTORY);
+      })
+      .then(function () {
+        if (my !== token) return;
+        S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null;
+        drawStyles(); pill();
+        startDraft(p, pending, my);
+      });
+  });
+  fr.contentWindow.location.replace(pageUrl(p));
+}
+function setScreen(v) {
+  // No reload: Desktop/Phone is only the iframe's width, and the design CSS media queries follow it live,
+  // so the DOM and the model are never torn down (duplicates, deletes and Open by default survive).
+  S.screen = v;
+  try { localStorage.setItem(LS, v); } catch (e) { /* ignore */ }
+  $('#vDesk').setAttribute('aria-pressed', v === 'desktop'); $('#vPhone').setAttribute('aria-pressed', v === 'phone');
+  zoom = null; lay();
+  try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* frame not ready */ }
+  var f = S.ready && frameApi(); if (f) { f.render(); }
+  drawStyles(); pill();
+}
+$('#vDesk').onclick = function () { setScreen('desktop'); };
+$('#vPhone').onclick = function () { setScreen('phone'); };
+addEventListener('hashchange', loadPage);
+
+/* ---- cards ---- */
+var KEYS = [['heading', 'Heading'], ['sub', 'Subheading'], ['body', 'Body']];
+var DEF = { heading: 29, sub: 16, body: 16 };
+var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
+function build() {
+  if ($('#tsl').firstChild) return;
+  $('#tsl').innerHTML = KEYS.map(function (k) {
+    return '<div class="r" data-style="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Smaller ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="Bigger ' + k[1] + '">+</button></div>';
+  }).join('');
+  $('#ixl').innerHTML =
+    '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
+    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="glow">Glow</option><option value="none">None</option></select></label>' +
+    '<label class="r"><span>Easing</span><select id="ixEz"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="snappy">Snappy</option><option value="bouncy">Bouncy</option></select></label>';
+  $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>';
+  $('#tsl').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-a]'), f = frameApi(); if (!b || !f) return;
+    var key = b.parentNode.getAttribute('data-style'), st = f.state().site, cur = ((st.styles[S.screen] || {})[key]) || DEF[key];
+    f.setStyle(key, Math.max(8, Math.min(120, cur + (b.getAttribute('data-a') === 'up' ? 1 : -1))));
+  });
+  var ix = function (id, key, conv, live) { // sliders are live while dragging; their release ('change') is the history step
+    $(id).addEventListener('input', function (e) { var f = frameApi(), p = {}; p[key] = conv ? conv(e.target.value) : e.target.value; if (f) f.setIx(p, live); });
+    if (live) $(id).addEventListener('change', function () { var f = frameApi(); if (f && f.history) f.history.commit(); });
+  };
+  ix('#ixMs', 'hoverMs', Number, true); ix('#ixHov', 'hover'); ix('#ixEz', 'ease'); ix('#anFade', 'fadeMs', Number, true);
+  $('#ixHov').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ hover: this.value }); });
+  $('#ixEz').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ ease: this.value }); });
+  $('#anFade').addEventListener('change', function () { var f = frameApi(); if (f) f.replay(); });
+  $('#anReplay').onclick = function () { var f = frameApi(); if (f) f.replay(); };
+}
+function drawStyles() {
+  if ($('#ts').hidden || !S.ready) return;
+  var f = frameApi(); if (!f) return;
+  build();
+  var site = f.state().site, st = site.styles[S.screen] || {}, ix = site.ix || {};
+  KEYS.forEach(function (k) { $('#tsl [data-style="' + k[0] + '"] output').textContent = (st[k[0]] || DEF[k[0]]) + 'px'; });
+  $('#ixMs').value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = $('#ixMs').value + 'ms';
+  $('#ixHov').value = ix.hover || 'fill'; $('#ixEz').value = ix.ease || 'smooth';
+  $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
+}
+function sheetSync() { // phone: shrink the board above an open sheet
+  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0];
+  document.body.classList.toggle('sheet', !!open && narrow());
+  document.body.style.setProperty('--sh', open && narrow() ? $(open[1]).offsetHeight + 72 + 'px' : '0px');
+  try { var fa = fr.contentWindow.SOFframe; if (open && narrow() && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
+}
+pops.forEach(function (pr) {
+  new ResizeObserver(sheetSync).observe($(pr[1]));
+  $(pr[1]).querySelector('.x').onclick = function () { $(pr[0]).click(); };
+  $(pr[0]).onclick = function () {
+    var open = $(pr[1]).hidden;
+    pops.forEach(function (q) { $(q[1]).hidden = true; $(q[0]).setAttribute('aria-expanded', false); });
+    $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
+    drawStyles(); sheetSync();
+  };
+});
+/* Reset everything: asks first (it cannot be undone), then clears every draft and the waiting queue in both stores, and the sign-in */
+function resetCard(on) { $('#resetCard').hidden = !on; $('#resetScrim').hidden = !on; }
+$('#reset').onclick = function () { resetCard(true); $('#resetCancel').focus(); };
+$('#resetCancel').onclick = $('#resetScrim').onclick = function () { resetCard(false); };
+$('#resetGo').onclick = function () {
+  resetCard(false);
+  armed = false; clearTimeout(saveT); saveT = 0;
+  var gone = store ? Promise.all(PAGES.map(function (p) { return store.clearDraft(p); }).concat([store.clearQueue ? store.clearQueue() : null])) : Promise.resolve();
+  gone.catch(function () {}).then(function () { try {
+    Object.keys(localStorage).filter(function (k) { return k.indexOf('sof-edit') === 0; }).forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) { /* ignore */ }
+  location.reload(); });
+};
+PAGES.forEach(function (p) {
+  var a = document.createElement('a'); a.href = '#' + p; a.textContent = p; $('#pages').appendChild(a);
+});
+
+new ResizeObserver(lay).observe(stage);
+$('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
+lay();
+window.SOFshell = S;
+loadPage();
+refreshQueue();
+if ('serviceWorker' in navigator) { // offline editor: only /edit/ registers the worker (sw.js, scope /); public pages never do
+  var reg = function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* no worker: online-only */ }); };
+  if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
+}
+})();
