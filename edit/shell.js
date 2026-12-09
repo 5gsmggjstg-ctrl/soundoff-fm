@@ -22,6 +22,11 @@ function nz(o) { // a model without its empty parts, as text, to compare two mod
   return M.stringify(cut(o) || {});
 }
 var TOKEN = 'sof-edit-token';
+var AUTH = 'sof-edit-auth', STATE_KEY = 'sof-edit-state', RETURN_KEY = 'sof-edit-return'; // AUTH: {expires_at, refresh_token} of a GitHub App sign-in (a personal token has none)
+/* ---- GitHub App sign-in: SET THIS to the Client ID of your GitHub App (public, not a secret). See docs/editor-sign-in.md in the list repo. ---- */
+var GITHUB_APP_CLIENT_ID = 'YOUR_GITHUB_APP_CLIENT_ID';
+var AUTH_ORIGIN = 'https://guestlist-eta.vercel.app'; // the Vercel function that finishes the sign-in: the only origin whose messages are accepted
+var AUTH_URL = AUTH_ORIGIN + '/api/github-auth';
 var LS = 'sof-edit-screen';
 
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
@@ -255,7 +260,18 @@ function ask(msg, go) { // the conflict card: resolves true for "Publish anyway"
   });
 }
 var getToken = function () { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } };
-function refreshToken() { $('#tokOut').hidden = !getToken(); }
+var getAuth = function () { try { var a = JSON.parse(localStorage.getItem(AUTH)); return a && typeof a === 'object' ? a : null; } catch (e) { return null; } };
+var lostSignIn = false; // a refresh was refused: the button says Sign in to publish until a new token is stored
+function storeToken(t, auth) {
+  try {
+    localStorage.setItem(TOKEN, t);
+    if (auth && auth.refresh_token) localStorage.setItem(AUTH, JSON.stringify({ expires_at: auth.expires_at || 0, refresh_token: auth.refresh_token }));
+    else localStorage.removeItem(AUTH);
+  } catch (e) { /* private mode */ }
+  lostSignIn = false; refreshToken(); pubLabel();
+}
+function clearToken() { try { localStorage.removeItem(TOKEN); localStorage.removeItem(AUTH); } catch (e) { /* ignore */ } refreshToken(); }
+function refreshToken() { $('#tokOut').hidden = !getToken(); $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID'; }
 function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
 function needToken() {
   if ($('#help').hidden) $('#helpBtn').click();
@@ -267,11 +283,59 @@ $('#tokSave').onclick = function () {
   tokMsg('Checking…');
   G.login(v).then(function (who) {
     if (who !== G.OWNER) return tokMsg('That token belongs to ' + who + '. Only ' + G.OWNER + ' can publish.');
-    try { localStorage.setItem(TOKEN, v); } catch (e) { /* private mode */ }
-    $('#tokField').value = ''; $('#tokRow').hidden = true; refreshToken(); tokMsg('Signed in as ' + who + '.');
+    storeToken(v, null);
+    $('#tokField').value = ''; $('#tokRow').hidden = true; tokMsg('Signed in as ' + who + '.');
   }, function () { tokMsg('Could not check that token. Is it right, and are you online?'); });
 };
-$('#tokOut').onclick = function () { try { localStorage.removeItem(TOKEN); } catch (e) { /* ignore */ } refreshToken(); tokMsg('Signed out.'); };
+$('#tokOut').onclick = function () { clearToken(); tokMsg('Signed out.'); };
+
+/* ---- Sign in with GitHub. The editor makes a random state, keeps it in sessionStorage and sends it to GitHub; the Vercel function
+   (AUTH_URL) hands {token, expires_at, refresh_token, state} back by postMessage to this origin, or, with no opener (a popup opened from
+   an iOS home-screen app lands in Safari), by redirecting to /edit/#auth=<base64url JSON>. A token is accepted only with the state we made. ---- */
+var popup = null;
+function newState() {
+  var a = new Uint8Array(24); crypto.getRandomValues(a);
+  return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function takeState(got) { // true once, only for the state this tab made
+  var want = null;
+  try { want = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
+  return !!want && typeof got === 'string' && got === want;
+}
+function acceptAuth(d) {
+  if (!d || typeof d !== 'object' || typeof d.token !== 'string' || !d.token || !takeState(d.state)) return false;
+  storeToken(d.token, { expires_at: Number(d.expires_at) || 0, refresh_token: typeof d.refresh_token === 'string' ? d.refresh_token : '' });
+  tokMsg('Signed in with GitHub.');
+  return true;
+}
+addEventListener('message', function (e) {
+  if (e.origin !== AUTH_ORIGIN || !popup || e.source !== popup) return;
+  if (acceptAuth(e.data)) { try { popup.close(); } catch (x) { /* ignore */ } popup = null; }
+});
+var standalone = function () { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); };
+$('#ghIn').onclick = function () {
+  var st = newState();
+  try { sessionStorage.setItem(STATE_KEY, st); sessionStorage.setItem(RETURN_KEY, S.page || ''); } catch (e) { return tokMsg('This browser would not keep the sign-in. Use a token instead.'); }
+  var url = 'https://github.com/login/oauth/authorize?client_id=' + encodeURIComponent(GITHUB_APP_CLIENT_ID) + '&state=' + encodeURIComponent(st);
+  popup = standalone() ? null : window.open(url, 'sof-github-signin', 'width=600,height=720');
+  if (popup) return tokMsg('Finish signing in in the GitHub window.');
+  // No popup possible: leave in this window, after keeping the current draft
+  Promise.resolve(S.flushDraft()).catch(function () {}).then(function () { location.assign(url); });
+};
+function readAuthFragment() { // runs once at load, before the page is chosen from the hash
+  var m = /^#auth=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (!m) return;
+  var back = '';
+  try { back = sessionStorage.getItem(RETURN_KEY) || ''; sessionStorage.removeItem(RETURN_KEY); } catch (e) { /* ignore */ }
+  history.replaceState(null, '', location.pathname + location.search + (back ? '#' + back : '')); // fragments are never sent anywhere; drop it at once
+  try {
+    var b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+    var bytes = atob(b), arr = new Uint8Array(bytes.length); for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+    acceptAuth(JSON.parse(new TextDecoder().decode(arr)));
+  } catch (e) { try { sessionStorage.removeItem(STATE_KEY); } catch (x) { /* ignore */ } }
+}
+addEventListener('storage', function (e) { if (e.key === TOKEN || e.key === null) { lostSignIn = false; refreshToken(); pubLabel(); } }); // signed in from another window
+readAuthFragment();
 refreshToken();
 
 function parseHTML(t) { return new DOMParser().parseFromString(t, 'text/html'); }
@@ -365,6 +429,11 @@ function onPublished(job, r, token, snap) {
 function publish() {
   if (busy || !S.ready || !armed || !G) return;
   var token = getToken(); if (!token) return needToken();
+  var a = getAuth();
+  if (a && a.expires_at && a.expires_at <= Date.now() + 60000) { // run out: refresh first, then publish
+    busy = true; $('#publish').disabled = true;
+    return void ensureToken().then(function (tk) { busy = false; $('#publish').disabled = false; if (tk) publish(); else needToken(); });
+  }
   var f = frameApi(); if (!f) return;
   if (f.flushEdit) f.flushEdit();
   var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: clone(base), basis: clone(baseM) }, snap = JSON.stringify(job.state), page = S.page;
@@ -389,7 +458,8 @@ function publish() {
 var queuedN = 0, needSignIn = false, deferred = {}, draining = null; // deferred: job ids left alone until the editor is reopened
 function pubLabel() {
   var t = 'Publish';
-  if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
+  if (lostSignIn) t = 'Sign in to publish';
+  else if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
   $('#pubLbl').textContent = t;
 }
 S.pubLabel = pubLabel;
@@ -406,8 +476,28 @@ function queueJob(job) { // one waiting job per page: a newer Publish holds ever
     return Promise.all(q.filter(function (j) { return j.page === job.page; }).map(function (j) { return store.dequeue(j.id); }));
   }).then(function () { return store.enqueue(job); }).then(function (j) { return refreshQueue().then(function () { return j; }); });
 }
-/* Hook for Task 12 (GitHub App sign-in): resolve a usable token, refreshing the sign-in first if it has run out; null when the person must sign in. */
-function ensureToken() { return Promise.resolve(getToken()); }
+/* A usable token: a GitHub App token that has run out (or will within 60 s) is first refreshed through the function (POST, so the refresh
+   token never sits in a URL); a personal token has no expiry and is used as it is. null when the person must sign in. */
+var refreshing = null;
+function ensureToken() {
+  var tk = getToken(), a = getAuth();
+  if (!tk) return Promise.resolve(null);
+  if (!a || !a.refresh_token || !a.expires_at || a.expires_at > Date.now() + 60000) return Promise.resolve(tk);
+  if (refreshing) return refreshing;
+  var gone = function () { clearToken(); lostSignIn = true; pill(); return null; };
+  refreshing = fetch(AUTH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: a.refresh_token }), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(function (r) {
+      if (!r.ok) { return r.status >= 500 ? tk : gone(); } // a server fault says nothing about the sign-in
+      return r.json().then(function (d) {
+        if (!d || typeof d.token !== 'string' || !d.token) return gone();
+        storeToken(d.token, { expires_at: Number(d.expires_at) || 0, refresh_token: d.refresh_token || a.refresh_token });
+        return d.token;
+      });
+    }, function () { return tk; }) // no connection: try the old token; GitHub's answer decides
+    .then(function (v) { refreshing = null; return v; }, function () { refreshing = null; return tk; });
+  return refreshing;
+}
+S.ensureToken = ensureToken;
 /* Replay waiting jobs, oldest first, through runJob. A job leaves the queue only after its commit (or Cancel on its card); a stale,
    unknown-baseline or unknown-ids outcome shows runJob's card and keeps the job. */
 function doDrain() {
