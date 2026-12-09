@@ -1,0 +1,64 @@
+/* soundOFF editor service worker. Registered only by /edit/ (edit/shell.js); public pages never register it.
+   Scope is `/` (this file sits at the site root), so in a browser that has opened the editor it also sees the public pages:
+   those are network-first, so the visitor still gets live content and the cache is only a fallback when offline.
+   CACHE VERSIONING RULE: bump the number in CACHE whenever any file listed in EDITOR changes, or a file is added to or removed
+   from edit/ (add it to EDITOR too: tests/e2e/offline.test.js checks the list). The new worker installs a fresh cache and
+   activate deletes every other sof-edit-* cache. Everything is also network-first, so an online editor is never stale for long.
+   Never touched: any non-GET request and anything not on this origin (api.github.com included): no respondWith, no caching. */
+var CACHE = 'sof-edit-v1';
+var EDITOR = [
+  '/edit/', '/edit/index.html', '/edit/edit.webmanifest',
+  '/edit/shell.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js',
+  '/edit/lib/store.js', '/edit/lib/model.js', '/edit/lib/serialize.js', '/edit/lib/struct.js', '/edit/lib/snap.js', '/edit/lib/github.js',
+  '/fonts/courier-prime-400-latin.woff2', '/fonts/courier-prime-700-latin.woff2',
+  '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'
+];
+/* what the editor needs offline to show a page: best effort, a missing file does not fail the install */
+var SITE = [
+  '/', '/services', '/info', '/test/', '/test/services', '/test/info',
+  '/styles.css', '/site.js', '/spiral.svg', '/test/styles.css', '/test/site.js', '/test/spiral.svg',
+  '/fonts/courier-prime-400-italic-latin.woff2', '/fonts/courier-prime-700-italic-latin.woff2',
+  '/fonts/courier-prime-400-latin-ext.woff2', '/fonts/courier-prime-700-latin-ext.woff2'
+];
+['', 'test/'].forEach(function (pre) {
+  ['index', 'services', 'info', 'site'].forEach(function (n) { SITE.push('/' + pre + 'design/' + n + '.json', '/' + pre + 'design/' + n + '.css'); });
+});
+var WAIT = 5000; // slow connection: after this a cached copy is shown instead
+
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    var get = function (u) { return fetch(u, { cache: 'reload' }).then(function (r) { if (r.ok) return c.put(u, r); }); };
+    return Promise.all(EDITOR.map(get)).then(function () { return Promise.all(SITE.map(function (u) { return get(u).catch(function () {}); })); });
+  }).then(function () { return self.skipWaiting(); }));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) {
+    return Promise.all(ks.filter(function (k) { return k !== CACHE && /^sof-edit-/.test(k); }).map(function (k) { return caches.delete(k); }));
+  }));
+});
+
+function cached(c, req, url) {
+  var alt = /\/index\.html$/.test(url.pathname) ? url.pathname.replace(/index\.html$/, '') : /\/$/.test(url.pathname) ? url.pathname + 'index.html' : url.pathname + '.html';
+  return c.match(req, { ignoreSearch: true }).then(function (r) {
+    return r || c.match(alt, { ignoreSearch: true });
+  });
+}
+function networkFirst(req, url) {
+  return caches.open(CACHE).then(function (c) {
+    return cached(c, req, url).then(function (had) {
+      var net = fetch(req).then(function (r) {
+        if (r.ok && r.type === 'basic') c.put(req, r.clone()).catch(function () {});
+        return r;
+      });
+      if (!had) return net;
+      var late = new Promise(function (res) { setTimeout(function () { res(had); }, WAIT); });
+      return Promise.race([net.catch(function () { return had; }), late]);
+    });
+  });
+}
+self.addEventListener('fetch', function (e) {
+  var req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // GitHub and every write go straight to the network
+  if (url.pathname === '/sw.js') return;
+  e.respondWith(networkFirst(req, url));
+});

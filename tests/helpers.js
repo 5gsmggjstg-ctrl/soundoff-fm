@@ -45,8 +45,9 @@ function browser() {
       /* No test may reach the real network: every context created here aborts non-local requests by default
          (page.route handlers, e.g. mockGitHub, take precedence over this context-level one). */
       const newContext = b.newContext.bind(b);
-      b.newContext = async (...a) => {
-        const ctx = await newContext(...a);
+      b.newContext = async (o, ...a) => {
+        /* service workers are blocked unless a test asks for them (tests/e2e/offline.test.js): page.route does not see their requests */
+        const ctx = await newContext(Object.assign({ serviceWorkers: 'block' }, o), ...a);
         await ctx.route((u) => !/^(https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)|data:|blob:|about:)/.test(u.href), (r) => r.abort());
         return ctx;
       };

@@ -70,6 +70,7 @@ function pill() {
   var h = S.ready && frameApi(); h = h && h.history;
   $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
   $('#pubDot').hidden = !isDirty();
+  pubLabel();
 }
 $('#undo').onclick = function () { S.undo(); };
 $('#redo').onclick = function () { S.redo(); };
@@ -156,7 +157,7 @@ function saveSoon() { if (armed && !saveT) saveT = setTimeout(function () { save
 S.flushDraft = function () { return saveDraft(true); };
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveDraft(true); });
 addEventListener('pagehide', function () { saveDraft(true); });
-function arm() { armed = true; S.draftsReady = true; pill(); }
+function arm() { armed = true; S.draftsReady = true; pill(); drain(); }
 function showCard(on) { $('#draftCard').hidden = !on; $('#draftScrim').hidden = !on; }
 function mergeBase(cur, dr) { // the files' shas the person is now working against: main's, else the ones the draft recorded
   var o = {};
@@ -326,50 +327,139 @@ function runJob(job, token, check) {
   });
 }
 var busy = false;
+/* main now holds job's state: the draft is settled, and the editor (if it is showing that page) measures from the files just written */
+function onPublished(job, r, token, snap) {
+  var page = job.page;
+  if (page !== S.page) { // another page is open: only settle that page's draft, if it is exactly what was published
+    if (store) store.getDraft(page).then(function (d) { if (d && JSON.stringify(d.state) === snap) return store.clearDraft(page); }).catch(function () {});
+    toast('Published', r.url); return;
+  }
+  published = true; pubBase = snap; clearTimeout(saveT); saveT = 0;
+  (store ? store.clearDraft(page) : Promise.resolve()).catch(function () {});
+  // main is now what the editor holds: new blocks become the file's own (so deleting them later is published), and the stale check
+  // measures against the files as just written
+  var f2 = frameApi(), same = !!(f2 && f2.rebase && JSON.stringify(f2.state()) === snap);
+  baseM = { page: clone(job.state.page), site: clone(job.state.site) }; // edits made while publishing are measured against these
+  if (same) {
+    f2.rebase(); if (f2.history && f2.history.rebase) f2.history.rebase();
+    pubBase = JSON.stringify(f2.state());
+  }
+  readAll(page, token, r.sha).then(function (n) {
+    if (page !== S.page) return;
+    base = {}; KEYS5.forEach(function (k) { if (n.shas[k] !== undefined) base[k] = n.shas[k]; });
+    // the files just written hold main's changes merged in: show them, and measure from them
+    var pj = parseJ(n.pageJson), sj = parseJ(n.siteJson), g = frameApi();
+    if (pj && !pj.v) pj.v = 1; if (sj && !sj.v) sj.v = 1;
+    if (!pj || !sj) return;
+    var cur = g && g.state && g.state();
+    if (!cur || !(JSON.stringify(cur) === snap || (same && JSON.stringify(cur) === pubBase))) return; // edited since: keep their view
+    if (nz(pj) !== nz(cur.page) || nz(sj) !== nz(cur.site)) {
+      var st = g.state(); st.page = pj; st.site = sj; g.load(st); g.rebase();
+      if (g.history && g.history.rebase) g.history.rebase();
+      pubBase = JSON.stringify(g.state()); pill();
+    }
+    baseM = { page: pj, site: sj };
+  }, function () { /* base stays: the next publish will ask */ });
+  toast('Published', r.url); pill(); saveSoon(); // saveSoon: edits made since are a draft again
+}
 function publish() {
   if (busy || !S.ready || !armed || !G) return;
   var token = getToken(); if (!token) return needToken();
   var f = frameApi(); if (!f) return;
   if (f.flushEdit) f.flushEdit();
   var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: clone(base), basis: clone(baseM) }, snap = JSON.stringify(job.state), page = S.page;
+  var waiting = function () { return queueJob(job).then(function () { toast('No connection. Your edit is waiting and will publish when you are back online.'); }); };
+  if (navigator.onLine === false) return void waiting().catch(function () { toast('Could not save the waiting edit. It is kept as a draft on this device.'); });
   busy = true; $('#publish').disabled = true;
   runJob(job, token, true).then(function (r) {
     if (r.cancelled) return;
     if (r.reload) { saveDraft(true).then(function () { if (page === S.page) loadPage(); }); return; }
     if (r.nothing) { toast('Nothing to publish'); return; }
-    if (page !== S.page) return;
-    published = true; pubBase = snap; clearTimeout(saveT); saveT = 0;
-    (store ? store.clearDraft(page) : Promise.resolve()).catch(function () {});
-    // main is now what the editor holds: new blocks become the file's own (so deleting them later is published), and the stale check
-    // measures against the files as just written
-    var f2 = frameApi(), same = !!(f2 && f2.rebase && JSON.stringify(f2.state()) === snap);
-    baseM = { page: clone(job.state.page), site: clone(job.state.site) }; // edits made while publishing are measured against these
-    if (same) {
-      f2.rebase(); if (f2.history && f2.history.rebase) f2.history.rebase();
-      pubBase = JSON.stringify(f2.state());
-    }
-    readAll(page, token, r.sha).then(function (n) {
-      if (page !== S.page) return;
-      base = {}; KEYS5.forEach(function (k) { if (n.shas[k] !== undefined) base[k] = n.shas[k]; });
-      // the files just written hold main's changes merged in: show them, and measure from them
-      var pj = parseJ(n.pageJson), sj = parseJ(n.siteJson), g = frameApi();
-      if (pj && !pj.v) pj.v = 1; if (sj && !sj.v) sj.v = 1;
-      if (!pj || !sj) return;
-      var cur = g && g.state && g.state();
-      if (!cur || !(JSON.stringify(cur) === snap || (same && JSON.stringify(cur) === pubBase))) return; // edited since: keep their view
-      if (nz(pj) !== nz(cur.page) || nz(sj) !== nz(cur.site)) {
-        var st = g.state(); st.page = pj; st.site = sj; g.load(st); g.rebase();
-        if (g.history && g.history.rebase) g.history.rebase();
-        pubBase = JSON.stringify(g.state()); pill();
-      }
-      baseM = { page: pj, site: sj };
-    }, function () { /* base stays: the next publish will ask */ });
-    toast('Published', r.url); pill();
+    dropQueued(page, null); // a waiting edit of this page is older than what just went out
+    onPublished(job, r, token, snap);
   }).catch(function (e) {
-    toast(e && e.status === 401 ? 'GitHub did not accept the token. Use a token in the ? card.' :
-      e && e.status ? 'Could not publish: ' + e.message : 'No connection. Your edits are kept on this device.');
+    if (e && e.status === 401) return toast('GitHub did not accept the token. Use a token in the ? card.');
+    if (e && e.status) return toast('Could not publish: ' + e.message);
+    return waiting().catch(function () { toast('No connection. Your edits are kept on this device.'); });
   }).then(function () { busy = false; $('#publish').disabled = false; });
 }
+
+/* ---- offline queue: a Publish with no connection is kept as a job {page, state, base, basis} (see runJob), not as files:
+   the files are rebuilt and merged against main when the job is replayed ---- */
+var queuedN = 0, needSignIn = false, deferred = {}, draining = null; // deferred: job ids left alone until the editor is reopened
+function pubLabel() {
+  var t = 'Publish';
+  if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
+  $('#pubLbl').textContent = t;
+}
+S.pubLabel = pubLabel;
+function refreshQueue() {
+  return (store ? store.queue() : Promise.resolve([])).then(function (q) { queuedN = q.length; if (!queuedN) needSignIn = false; pill(); }, function () {});
+}
+function dropQueued(page, keepId) {
+  return !store ? Promise.resolve() : store.queue().then(function (q) {
+    return Promise.all(q.filter(function (j) { return j.page === page && j.id !== keepId; }).map(function (j) { return store.dequeue(j.id); }));
+  }).then(refreshQueue, function () {});
+}
+function queueJob(job) { // one waiting job per page: a newer Publish holds everything the older one did
+  return store.queue().then(function (q) {
+    return Promise.all(q.filter(function (j) { return j.page === job.page; }).map(function (j) { return store.dequeue(j.id); }));
+  }).then(function () { return store.enqueue(job); }).then(function (j) { return refreshQueue().then(function () { return j; }); });
+}
+/* Hook for Task 12 (GitHub App sign-in): resolve a usable token, refreshing the sign-in first if it has run out; null when the person must sign in. */
+function ensureToken() { return Promise.resolve(getToken()); }
+/* Replay waiting jobs, oldest first, through runJob. A job leaves the queue only after its commit (or Cancel on its card); a stale,
+   unknown-baseline or unknown-ids outcome shows runJob's card and keeps the job. */
+function doDrain() {
+  var once = function () {
+    if (navigator.onLine === false) return;
+    return store.queue().then(function (q) {
+      var job = q.filter(function (j) { return !deferred[j.id]; })[0];
+      if (!job) return;
+      var gone = function (then) { return store.dequeue(job.id).then(function (ok) { if (!ok) deferred[job.id] = 1; if (then) then(ok); }); };
+      if (typeof job.page !== 'string' || PAGES.indexOf(job.page) < 0 || !job.state || typeof job.state !== 'object') {
+        return gone(function (ok) { if (ok) toast('Dropped a waiting edit for a page that cannot be edited.'); }).then(once);
+      }
+      return ensureToken().then(function (tk) {
+        if (!tk) { needSignIn = true; pill(); toast('Sign in to publish your waiting edit.'); return; }
+        needSignIn = false; pill();
+        return runJob(job, tk, true).then(function (r) {
+          if (r.cancelled) return gone().then(once); // the person chose to discard it; any draft stays
+          if (r.reload) { // runJob's card said so: keep the job and the draft; the job comes back at the next start
+            deferred[job.id] = 1;
+            return saveDraft(true).then(function () { if (job.page === S.page) loadPage(); }).then(once);
+          }
+          var snap = JSON.stringify(job.state);
+          // dequeue false: still queued; replaying it later merges to no change and clears it, so no second commit
+          return gone(function () { if (r.nothing) { if (job.page === S.page) return; return store.getDraft(job.page).then(function (d) { if (d && JSON.stringify(d.state) === snap) return store.clearDraft(job.page); }).catch(function () {}); } onPublished(job, r, tk, snap); }).then(once);
+        }, function (e) {
+          if (e && e.status === 401) { needSignIn = true; pill(); toast('GitHub did not accept the token. Sign in to publish your waiting edit.'); return; }
+          if (e && e.status) { deferred[job.id] = 1; toast('Could not publish the waiting edit: ' + e.message); return once(); }
+          // no connection: stays queued, the online event tries again
+        });
+      });
+    });
+  };
+  return once();
+}
+function drain() {
+  if (draining) return draining;
+  if (busy || !store || !G) return Promise.resolve();
+  busy = true; $('#publish').disabled = true;
+  var run = function () {
+    return navigator.locks && navigator.locks.request // one drain at a time across tabs too
+      ? navigator.locks.request('sof-edit-drain', { ifAvailable: true }, function (l) { return l ? doDrain() : null; })
+      : doDrain();
+  };
+  draining = refreshQueue().then(run).catch(function () {}).then(function () {
+    draining = null; busy = false; $('#publish').disabled = false; return refreshQueue();
+  });
+  pill();
+  return draining;
+}
+S.drain = drain;
+addEventListener('online', function () { pill(); drain(); });
+addEventListener('offline', pill);
 S.save = publish; S.publishJob = runJob;
 $('#publish').onclick = publish;
 
@@ -386,7 +476,7 @@ function loadPage() {
   var known = PAGES.indexOf(p) >= 0;
   $('#pages').hidden = known;
   S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
-  if (!known) { S.page = ''; return; }
+  if (!known) { S.page = ''; drain(); return; }
   S.page = p;
   var my = ++token;
   var pending = Promise.all([store ? store.getDraft(p).catch(function () { return null; }) : null, baseline(p)]); // while the page loads
@@ -491,4 +581,9 @@ $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').set
 lay();
 window.SOFshell = S;
 loadPage();
+refreshQueue();
+if ('serviceWorker' in navigator) { // offline editor: only /edit/ registers the worker (sw.js, scope /); public pages never do
+  var reg = function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* no worker: online-only */ }); };
+  if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
+}
 })();

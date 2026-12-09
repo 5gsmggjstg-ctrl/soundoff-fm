@@ -3,6 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>soundOFF editor</title>
+<link rel="manifest" href="/edit/edit.webmanifest">
+<meta name="theme-color" content="#161616">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="soundOFF editor">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 /* VOICE: a quiet design-tool shell so the real soundOFF page carries the colour
    IDEA: an art board, the page sitting on a dotted desk you can zoom into
@@ -56,7 +63,7 @@ iframe{display:block;border:0;background:#000}
 @media(max-width:600px){.pad{padding:20px;padding-top:68px}.fl button{min-height:40px;padding:0 10px}.tl{left:8px}.tr{right:8px}.ul{display:none}}
 </style></head><body>
 <div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true">Desktop</button><button id="vPhone" aria-pressed="false">Phone</button></div>
-<div class="fl tr"><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)">Publish<i id="pubDot" class="dot" hidden></i></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
+<div class="fl tr"><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)"><span id="pubLbl">Publish</span><i id="pubDot" class="dot" hidden></i></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
 <div class="card help" id="help" hidden><b>The art board</b>
 <ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li></ul>
 <div><button id="tokUse" class="lnk">Use a token</button> <button id="tokOut" class="lnk" hidden>Sign out</button></div>
