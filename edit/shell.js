@@ -434,6 +434,7 @@ function onPublished(job, r, token, snap) {
     if (!pj || !sj) return;
     var cur = g && g.state && g.state();
     if (!cur || !(JSON.stringify(cur) === snap || (same && JSON.stringify(cur) === pubBase))) return; // edited since: keep their view
+    try { designLinksOff(fr.contentDocument, { page: pj, site: sj }); } catch (e) { /* frame gone */ } // main's models are known now
     if (nz(pj) !== nz(cur.page) || nz(sj) !== nz(cur.site)) {
       var st = g.state(); st.page = pj; st.site = sj; g.load(st); g.rebase();
       if (g.history && g.history.rebase) g.history.rebase();
@@ -584,6 +585,16 @@ function inject(doc, src) {
     doc.body.appendChild(s);
   });
 }
+/* The page links its published design CSS (/design/<page>.css, /design/site.css). When main's model for a file is known the editor
+   shows it through #sof-live, so that file's link goes off: otherwise a rule the editor has since cleared (Reset, un-bold, hover back
+   to Fill) stays in force from the link. A model that is unknown (opened offline) keeps its link, so the published look still shows. */
+function designLinksOff(doc, models) {
+  if (!models) return;
+  [].forEach.call(doc.querySelectorAll('link[rel~=stylesheet][href*="design/"]'), function (l) {
+    var site = /(^|\/)design\/site\.css(\?|#|$)/.test(l.getAttribute('href') || '');
+    if (site ? models.site : models.page) l.disabled = true;
+  });
+}
 function loadPage() {
   var p = decodeURIComponent(location.hash.replace(/^#/, ''));
   var known = PAGES.indexOf(p) >= 0;
@@ -602,6 +613,7 @@ function loadPage() {
       .then(function (r) { // the page starts from design/*.json on main; history's first snapshot is that
         if (my !== token) return;
         var fa = frameApi();
+        designLinksOff(doc, r[1].models);
         if (fa && (r[1].page || r[1].site)) fa.load({ page: r[1].page || undefined, site: r[1].site || undefined });
         return inject(doc, HISTORY);
       })
