@@ -7,6 +7,10 @@
     "desktop": {
       "side": 0,
       "width": 720
+    },
+    "phone": {
+      "side": 24,
+      "top": 65
     }
   },
   "styles": {
