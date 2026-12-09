@@ -207,7 +207,7 @@ test('desktop: shift-click adds and removes; marquee selects three; group, drag 
   const three = await selected(s);
   assert.strictEqual(three.length, 3, JSON.stringify(three));
 
-  const click = (label) => s.fr.evaluate((t) => { const b = Array.from(document.querySelectorAll('#sof-ov .btn')).find((x) => x.textContent === t); if (!b) return false; b.click(); return true; }, label);
+  const click = (label) => s.fr.evaluate((t) => { const b = Array.from(document.querySelectorAll('#sof-tb [data-a]')).find((x) => x.textContent === t); if (!b) return false; b.click(); return true; }, label);
   assert.ok(await click('Group'));
   assert.deepStrictEqual((await model(s)).groups, [three.slice().sort()]);
   await tap(s, await empty(s));

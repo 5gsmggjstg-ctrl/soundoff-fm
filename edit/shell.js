@@ -12,7 +12,7 @@ var LS = 'sof-edit-screen';
 
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
 try { var saved = localStorage.getItem(LS); if (saved === 'desktop' || saved === 'phone') screen = saved; } catch (e) { /* private mode */ }
-var zoom = null, sc = 1, token = 0;
+var zoom = null, sc = 1, token = 0, carry = null;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -26,6 +26,7 @@ function lay() {
   S.zoom = sc;
   fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
   frame.style.transform = 'scale(' + sc + ')';
+  try { var fa = fr.contentWindow.SOFframe; if (fa) fa.redraw(); } catch (e) { /* frame not ready */ }
   scaler.style.width = d[0] * sc + 'px'; scaler.style.height = d[1] * sc + 'px';
   $('#zPct').textContent = Math.round(sc * 100) + '%';
   stage.classList.toggle('phone', S.screen === 'phone');
@@ -99,11 +100,18 @@ function loadPage() {
     if (my !== token) return;
     var doc = fr.contentDocument; if (!doc || !doc.body) return;
     SCRIPTS.reduce(function (pr, src) { return pr.then(function () { return my === token ? inject(doc, src) : null; }); }, Promise.resolve())
-      .then(function () { if (my === token) { S.ready = true; drawStyles(); } });
+      .then(function () {
+        if (my !== token) return;
+        var f = frameApi();
+        if (carry && carry.page === p && f) f.load(carry.state);
+        carry = null; S.ready = true; drawStyles();
+      });
   });
   fr.contentWindow.location.replace(pageUrl(p));
 }
 function setScreen(v) {
+  var f = S.ready && frameApi();
+  carry = f ? { page: S.page, state: f.state() } : null; // unsaved edits survive the reload a screen switch needs
   S.screen = v;
   try { localStorage.setItem(LS, v); } catch (e) { /* ignore */ }
   $('#vDesk').setAttribute('aria-pressed', v === 'desktop'); $('#vPhone').setAttribute('aria-pressed', v === 'phone');
@@ -114,9 +122,42 @@ $('#vPhone').onclick = function () { setScreen('phone'); };
 addEventListener('hashchange', loadPage);
 
 /* ---- cards ---- */
+var KEYS = [['heading', 'Heading'], ['sub', 'Subheading'], ['body', 'Body']];
+var DEF = { heading: 29, sub: 16, body: 16 };
+var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
+function build() {
+  if ($('#tsl').firstChild) return;
+  $('#tsl').innerHTML = KEYS.map(function (k) {
+    return '<div class="r" data-style="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Smaller ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="Bigger ' + k[1] + '">+</button></div>';
+  }).join('');
+  $('#ixl').innerHTML =
+    '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
+    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="glow">Glow</option><option value="none">None</option></select></label>' +
+    '<label class="r"><span>Easing</span><select id="ixEz"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="snappy">Snappy</option><option value="bouncy">Bouncy</option></select></label>';
+  $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>';
+  $('#tsl').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-a]'), f = frameApi(); if (!b || !f) return;
+    var key = b.parentNode.getAttribute('data-style'), st = f.state().site, cur = ((st.styles[S.screen] || {})[key]) || DEF[key];
+    f.setStyle(key, Math.max(8, Math.min(120, cur + (b.getAttribute('data-a') === 'up' ? 1 : -1))));
+  });
+  var ix = function (id, key, conv) {
+    $(id).addEventListener('input', function (e) { var f = frameApi(), p = {}; p[key] = conv ? conv(e.target.value) : e.target.value; if (f) f.setIx(p); });
+  };
+  ix('#ixMs', 'hoverMs', Number); ix('#ixHov', 'hover'); ix('#ixEz', 'ease'); ix('#anFade', 'fadeMs', Number);
+  $('#ixHov').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ hover: this.value }); });
+  $('#ixEz').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ ease: this.value }); });
+  $('#anFade').addEventListener('change', function () { var f = frameApi(); if (f) f.replay(); });
+  $('#anReplay').onclick = function () { var f = frameApi(); if (f) f.replay(); };
+}
 function drawStyles() {
-  if ($('#ts').hidden) return;
-  // Task 7 renders the real controls here from SOFframe.state().
+  if ($('#ts').hidden || !S.ready) return;
+  var f = frameApi(); if (!f) return;
+  build();
+  var site = f.state().site, st = site.styles[S.screen] || {}, ix = site.ix || {};
+  KEYS.forEach(function (k) { $('#tsl [data-style="' + k[0] + '"] output').textContent = (st[k[0]] || DEF[k[0]]) + 'px'; });
+  $('#ixMs').value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = $('#ixMs').value + 'ms';
+  $('#ixHov').value = ix.hover || 'fill'; $('#ixEz').value = ix.ease || 'smooth';
+  $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
 }
 var pops = [['#tsBtn', '#ts'], ['#helpBtn', '#help']];
 pops.forEach(function (pr) {
