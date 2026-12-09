@@ -201,7 +201,7 @@ test('duplicating an edited block gives a new unique data-b with no editing attr
   assert.strictEqual(new Set(ids).size, ids.length);
   const copy = (await s.fr.evaluate(() => SOFframe.selected()))[0];
   assert.notStrictEqual(copy, P);
-  assert.strictEqual(await s.fr.evaluate((id) => document.querySelectorAll('[data-b="' + id + '"]').length, copy), 1);
+  assert.strictEqual(await s.fr.evaluate((id) => [].filter.call(document.querySelectorAll('[data-b="' + id + '"]'), (x) => !x.closest('.cl')).length, copy), 1);
   assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').hasAttribute('contenteditable'), copy), false);
   await s.fr.evaluate((id) => SOFframe.edit(id), copy);
   await pick(s, copy, 'curated'); await act(s, 'b');
@@ -212,7 +212,8 @@ test('duplicating an edited block gives a new unique data-b with no editing attr
 
 test('subheading label editing: Enter blocked, typing lands in state().text', async () => {
   const s = await open(ENVS.desktop);
-  await enter(s, 'step-listen');
+  await s.page.mouse.dblclick(...Object.values(await pointIn(s, 'step-listen', 'summary .lb>span')));
+  await s.fr.waitForFunction(() => SOFframe.editing() === 'step-listen');
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b=step-listen] .lb>span').getAttribute('contenteditable')), 'true');
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b=step-listen]').open), true);
   await s.fr.evaluate(() => { const e = document.querySelector('[data-b=step-listen] .lb>span'); const r = document.createRange(); r.selectNodeContents(e); r.collapse(false); const g = getSelection(); g.removeAllRanges(); g.addRange(r); });
@@ -235,3 +236,80 @@ test('phone (iPhone 13): double-tap enters editing', async () => {
   assert.strictEqual(await editing(s), null);
   await s.ctx.close();
 });
+
+/* dropdown body text (details>p) */
+async function pointIn(s, id, sel) {
+  const r = await s.fr.evaluate(([id, sel]) => {
+    const el = document.querySelector('[data-b="' + id + '"] ' + sel); el.scrollIntoView({ block: 'center' });
+    const b = el.getBoundingClientRect(); return { x: b.left + 20, y: b.top + b.height / 2 };
+  }, [id, sel]);
+  const f = await s.page.evaluate(() => { const b = document.querySelector('#fr').getBoundingClientRect(); return { l: b.left, t: b.top, k: b.width / document.querySelector('#fr').offsetWidth }; });
+  return { x: f.l + r.x * f.k, y: f.t + r.y * f.k };
+}
+async function dbl(s, env, id, sel) {
+  let c = await pointIn(s, id, sel);
+  if (env === 'phone') { await s.page.touchscreen.tap(c.x, c.y); await s.page.waitForTimeout(80); c = await pointIn(s, id, sel); await s.page.touchscreen.tap(c.x, c.y); }
+  else await s.page.mouse.dblclick(c.x, c.y);
+}
+const isOpen = (s, id) => s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').open, id);
+const ceOf = (s, id) => s.fr.evaluate((id) => [].map.call(document.querySelector('[data-b="' + id + '"]').querySelectorAll('[contenteditable=true]'), (x) => x.tagName + (x.parentNode.tagName === 'DETAILS' ? '>' : '')).join(), id);
+
+for (const env of ['desktop', 'phone']) {
+  test(env + ': dropdown body paragraph is editable; open stays open; title still editable', async () => {
+    const s = await open(ENVS[env]);
+    const id = 'step-listen';
+    await s.fr.evaluate((id) => { const d = document.querySelector('[data-b="' + id + '"]'); if (!d.open) d.querySelector('summary').click(); document.querySelector('[data-b="' + id + '"] summary .n').setAttribute('data-keep', '1'); }, id);
+    await s.page.waitForTimeout(300);
+    await dbl(s, env, id, 'p');
+    await s.fr.waitForFunction((id) => SOFframe.editing() === id, id);
+    assert.strictEqual(await ceOf(s, id), 'P>');
+    assert.ok(await isOpen(s, id));
+    await s.page.keyboard.press('End');
+    await s.page.keyboard.press('Enter');
+    await s.page.keyboard.type('second line');
+    let t = await text(s, id);
+    assert.match(t, /existing sound\.<br>second line/);
+    assert.ok(/<summary>|<summary /.test(t) && t.includes('data-t="listen"'));
+    assert.ok(!/contenteditable/.test(t));
+    assert.ok(await isOpen(s, id));
+    await pick(s, id, 'second');
+    assert.ok(await act(s, 'accent'));
+    assert.match(await text(s, id), /<span class="accent">second<\/span>/);
+    await act(s, 'done');
+    // title: default target, summary text only
+    await dbl(s, env, id, 'summary .lb>span');
+    await s.fr.waitForFunction((id) => SOFframe.editing() === id, id);
+    assert.strictEqual(await ceOf(s, id), 'SPAN');
+    await s.page.keyboard.press('End');
+    await s.page.keyboard.type('X');
+    t = await text(s, id);
+    assert.match(t, /<span>listenX<\/span>/);
+    assert.ok(t.includes('data-t="listenX"'));
+    assert.ok(await isOpen(s, id));
+    await act(s, 'done');
+    await s.ctx.close();
+  });
+
+  test(env + ': setlist track list is editable; Enter inserts br; links survive; Edit button targets title', async () => {
+    const s = await open(ENVS[env]);
+    const id = 'setlist-fine-dining';
+    await s.fr.evaluate((id) => { const d = document.querySelector('[data-b="' + id + '"]'); if (!d.open) d.querySelector('summary').click(); }, id);
+    await s.page.waitForTimeout(300);
+    await dbl(s, env, id, 'p');
+    await s.fr.waitForFunction((id) => SOFframe.editing() === id, id);
+    assert.strictEqual(await ceOf(s, id), 'P>');
+    await s.page.keyboard.press('Control+Home');
+    await s.page.keyboard.type('ZZ ');
+    await s.page.keyboard.press('Enter');
+    const t = await text(s, id);
+    assert.match(t, /<p>ZZ <br>Interlude — Saul<br>/);
+    assert.ok(t.includes('<a href="https://open.spotify.com/user/31xl5mr6bu62ktvg2p6vv5uovmdi/playlists" target="_blank" rel="noopener noreferrer">open on spotify</a>'));
+    assert.ok(await isOpen(s, id));
+    await act(s, 'done');
+    await s.fr.evaluate((id) => SOFframe.select([id]), id);
+    await s.fr.waitForSelector('#sof-tb [data-a=edit]');
+    await act(s, 'edit');
+    assert.strictEqual(await ceOf(s, id), 'SPAN');
+    await s.ctx.close();
+  });
+}

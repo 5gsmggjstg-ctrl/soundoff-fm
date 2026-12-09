@@ -32,24 +32,26 @@ function unwrap(n) { while (n.firstChild) n.parentNode.insertBefore(n.firstChild
 function cleaned() {
   var c = el.cloneNode(true);
   [].forEach.call(c.querySelectorAll('[contenteditable],[spellcheck]'), function (x) { x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); });
+  [].forEach.call(c.querySelectorAll('.ph'), function (x) { x.remove(); }); // site.js dropdown animation helper
   return c.innerHTML;
 }
 function commit() {
   if (!editId) return;
+  [].forEach.call(el.querySelectorAll('.lb[data-t]'), function (x) { var f = x.firstElementChild; if (f) x.setAttribute('data-t', f.textContent); });
   U.setText(editId, cleaned());
   clearTimeout(rt);
   rt = setTimeout(function () { dispatchEvent(new Event('resize')); }, 150); // site.js rebuilds the knockout clone on resize
 }
 
-function edit(id) {
+function edit(id, body) {
   var e = editable(id);
   if (!e || editId === id) return;
   if (editId) end();
   if (F.selected().indexOf(id) < 0) F.select([id]);
   el = e;
-  tgt = e.tagName === 'DETAILS' ? (e.querySelector('summary .lb>span') || e.querySelector('summary')) : e;
+  tgt = e.tagName === 'DETAILS' ? ((body && e.querySelector(':scope>p')) || e.querySelector('summary .lb>span') || e.querySelector('summary')) : e;
   if (!tgt) { el = null; return; }
-  [].forEach.call(el.querySelectorAll('button'), function (b) { if (tgt.contains(b)) b.setAttribute('contenteditable', 'false'); });
+  [].forEach.call(tgt.querySelectorAll('button,svg,.n'), function (b) { b.setAttribute('contenteditable', 'false'); });
   tgt.setAttribute('contenteditable', 'true'); tgt.setAttribute('spellcheck', 'false');
   editId = id;
   tgt.focus({ preventScroll: true });
@@ -193,6 +195,9 @@ d.addEventListener('paste', function (e) {
   if (plain()) { d.execCommand('insertText', false, t.replace(/\s*[\r\n]+\s*/g, ' ')); return; }
   t.split(/\r?\n/).forEach(function (line, i) { if (i) d.execCommand('insertLineBreak'); if (line) d.execCommand('insertText', false, line); });
 }, true);
+d.addEventListener('click', function (e) { // site.js closes an open dropdown on a body tap; in the editor a body tap is for editing
+  if (e.target.closest && !e.target.closest('a') && e.target.closest('details[open]>p')) e.stopPropagation();
+}, true);
 d.addEventListener('click', function (e) { // a tap in an editing dropdown title must not toggle it
   if (editId && e.target.closest && e.target.closest('summary') && el.contains(e.target)) e.preventDefault();
 }, true);
@@ -202,7 +207,7 @@ d.addEventListener('pointerdown', function (e) {
   if (editId) { if (!el.contains(e.target)) end(); return; }
   if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) { last = null; return; } // modifier taps are selection gestures
   var b = U.blockOf(e.target);
-  if (b && editable(b.getAttribute('data-b')) && (e.pointerType !== 'mouse' || e.button === 0)) down = { id: b.getAttribute('data-b'), x: e.clientX, y: e.clientY, sum: !!e.target.closest('summary'), el: b };
+  if (b && editable(b.getAttribute('data-b')) && (e.pointerType !== 'mouse' || e.button === 0)) down = { id: b.getAttribute('data-b'), x: e.clientX, y: e.clientY, sum: !!e.target.closest('summary'), body: !!(e.target.closest && e.target.closest('details>p') && b.tagName === 'DETAILS' && b.open), el: b };
 }, true);
 d.addEventListener('pointerup', function (e) {
   var dn = down; down = null;
@@ -211,7 +216,7 @@ d.addEventListener('pointerup', function (e) {
   if (last && last.id === dn.id && now - last.t < 500) {
     last = null;
     if (dn.sum && dn.el.tagName === 'DETAILS') dn.el.open = !dn.el.open; // the first tap already toggled it; the second is swallowed
-    edit(dn.id);
+    edit(dn.id, dn.body);
   } else last = { id: dn.id, t: now };
 }, true);
 F.onChange(function (k) { if (k === 'select' && editId && F.selected().indexOf(editId) < 0) end(); });
