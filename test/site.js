@@ -1,6 +1,6 @@
 (function(){
 var d=document;
-if(/[?&]edit(=|&|$)/.test(location.search)){var es=d.createElement('script');es.src='/edit.js';d.head.appendChild(es);return}
+if(/[?&]edit(=|&|$)/.test(location.search)){var ep=location.pathname.replace(/^\//,'').replace(/\.html$/,'');if(ep===''||/\/$/.test(ep))ep+='index';location.replace('/edit/#'+ep);return}
 var t=d.getElementById('tip'),cl=function(v,a,b){return v<a?a:v>b?b:v};
 if(t){
 var cur,x=0,y=0,w=0,h=0,to,

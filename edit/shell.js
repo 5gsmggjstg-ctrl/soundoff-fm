@@ -1,0 +1,143 @@
+/* Art-board shell: zoom, pan, Desktop/Phone screens, floating pills.
+   The page under edit loads by URL in an iframe; edit/lib/*.js and edit/frame.js are injected after load.
+   Exposes window.SOFshell for frame.js (as parent.SOFshell). */
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
+var SIZE = { desktop: [1280, 800], phone: [390, 844] };
+var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
+var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/frame.js'];
+var LS = 'sof-edit-screen';
+
+var screen = innerWidth < 600 ? 'phone' : 'desktop';
+try { var saved = localStorage.getItem(LS); if (saved === 'desktop' || saved === 'phone') screen = saved; } catch (e) { /* private mode */ }
+var zoom = null, sc = 1, token = 0;
+var S = { screen: screen, page: '', zoom: 1, ready: false };
+
+var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+var fitSc = function () {
+  var p = parseFloat(getComputedStyle($('.pad')).paddingLeft) * 2, d = SIZE[S.screen];
+  return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - p - 96) / d[1]);
+};
+function lay() {
+  var d = SIZE[S.screen];
+  sc = zoom == null ? fitSc() : zoom;
+  S.zoom = sc;
+  fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
+  frame.style.transform = 'scale(' + sc + ')';
+  scaler.style.width = d[0] * sc + 'px'; scaler.style.height = d[1] * sc + 'px';
+  $('#zPct').textContent = Math.round(sc * 100) + '%';
+  stage.classList.toggle('phone', S.screen === 'phone');
+}
+function setZoom(nz, cx, cy) {
+  nz = clamp(nz, 0.2, 4);
+  var r = stage.getBoundingClientRect();
+  if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+  var ox = cx - r.left, oy = cy - r.top;
+  var bx = (stage.scrollLeft + ox - scaler.offsetLeft) / sc, by = (stage.scrollTop + oy - scaler.offsetTop) / sc;
+  zoom = nz; lay();
+  stage.scrollLeft = bx * sc + scaler.offsetLeft - ox;
+  stage.scrollTop = by * sc + scaler.offsetTop - oy;
+}
+var fromFrame = function (x, y) { var r = fr.getBoundingClientRect(); return [r.left + x * sc, r.top + y * sc]; };
+var step = function (dy) { return Math.exp(-clamp(dy, -25, 25) * 0.01); };
+function fit() { zoom = null; lay(); }
+
+S.wheel = function (dy, x, y) { var p = fromFrame(x, y); setZoom(sc * step(dy), p[0], p[1]); };
+S.pinch = function (scale, x, y) { var p = fromFrame(x, y); setZoom(scale, p[0], p[1]); };
+S.key = function (k) { if (k === '0') fit(); else setZoom(k === '-' ? sc / 1.25 : sc * 1.25); };
+S.changed = function () { drawStyles(); };
+
+$('#zIn').onclick = function () { setZoom(sc * 1.25); };
+$('#zOut').onclick = function () { setZoom(sc / 1.25); };
+$('#zFit').onclick = fit;
+stage.addEventListener('wheel', function (e) {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault(); setZoom(sc * step(e.deltaY), e.clientX, e.clientY);
+}, { passive: false });
+var pinch = null, td = function (t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); };
+stage.addEventListener('touchstart', function (e) { if (e.touches.length === 2) pinch = { d: td(e.touches), s: sc }; }, { passive: true });
+stage.addEventListener('touchmove', function (e) {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault(); var t = e.touches;
+  setZoom(pinch.s * td(t) / pinch.d, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
+}, { passive: false });
+stage.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
+var pan = null;
+stage.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'touch' || (e.target !== stage && !e.target.classList.contains('pad'))) return;
+  pan = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop };
+  stage.classList.add('panning'); e.preventDefault();
+});
+addEventListener('pointermove', function (e) { if (!pan) return; stage.scrollLeft = pan.l - (e.clientX - pan.x); stage.scrollTop = pan.t - (e.clientY - pan.y); });
+addEventListener('pointerup', function () { pan = null; stage.classList.remove('panning'); });
+addEventListener('keydown', function (e) {
+  if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '0'].indexOf(e.key) >= 0) { e.preventDefault(); S.key(e.key); }
+});
+
+/* ---- page loading ---- */
+var pageUrl = function (p) { return p === 'index' ? '/' : p === 'test/index' ? '/test/' : '/' + p; };
+function inject(doc, src) {
+  return new Promise(function (res) {
+    var s = doc.createElement('script'); s.src = src; s.onload = s.onerror = function () { res(); };
+    doc.body.appendChild(s);
+  });
+}
+function loadPage() {
+  var p = decodeURIComponent(location.hash.replace(/^#/, ''));
+  var known = PAGES.indexOf(p) >= 0;
+  $('#pages').hidden = known;
+  S.ready = false;
+  if (!known) { S.page = ''; return; }
+  S.page = p;
+  var my = ++token;
+  fr.addEventListener('load', function onload() {
+    fr.removeEventListener('load', onload);
+    if (my !== token) return;
+    var doc = fr.contentDocument; if (!doc || !doc.body) return;
+    SCRIPTS.reduce(function (pr, src) { return pr.then(function () { return my === token ? inject(doc, src) : null; }); }, Promise.resolve())
+      .then(function () { if (my === token) { S.ready = true; drawStyles(); } });
+  });
+  fr.contentWindow.location.replace(pageUrl(p));
+}
+function setScreen(v) {
+  S.screen = v;
+  try { localStorage.setItem(LS, v); } catch (e) { /* ignore */ }
+  $('#vDesk').setAttribute('aria-pressed', v === 'desktop'); $('#vPhone').setAttribute('aria-pressed', v === 'phone');
+  zoom = null; lay(); loadPage();
+}
+$('#vDesk').onclick = function () { setScreen('desktop'); };
+$('#vPhone').onclick = function () { setScreen('phone'); };
+addEventListener('hashchange', loadPage);
+
+/* ---- cards ---- */
+function drawStyles() {
+  if ($('#ts').hidden) return;
+  // Task 7 renders the real controls here from SOFframe.state().
+}
+var pops = [['#tsBtn', '#ts'], ['#helpBtn', '#help']];
+pops.forEach(function (pr) {
+  $(pr[0]).onclick = function () {
+    var open = $(pr[1]).hidden;
+    pops.forEach(function (q) { $(q[1]).hidden = true; $(q[0]).setAttribute('aria-expanded', false); });
+    $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
+    drawStyles();
+  };
+});
+$('#reset').onclick = function () {
+  try {
+    Object.keys(localStorage).filter(function (k) { return k.indexOf('sof-edit') === 0; }).forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) { /* ignore */ }
+  location.reload();
+};
+PAGES.forEach(function (p) {
+  var a = document.createElement('a'); a.href = '#' + p; a.textContent = p; $('#pages').appendChild(a);
+});
+
+new ResizeObserver(lay).observe(stage);
+$('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
+lay();
+window.SOFshell = S;
+loadPage();
+})();

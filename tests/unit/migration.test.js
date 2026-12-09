@@ -51,7 +51,9 @@ test('design links and css files exist', () => {
   }
 });
 
-const strip = (s) => s.replace(/ data-b="[^"]*"/g, '').replace(/<link rel="stylesheet" href="[^"]*\/design\/[^"]*">\n/g, '');
+// Task 5 intentionally replaced the v1 `?edit` loader (/edit.js) with the /edit/ redirect; undo that so the rest still compares.
+const V1_LOADER = "<script>if(/[?&]edit(=|&|$)/.test(location.search))document.head.appendChild(document.createElement('script')).src='/edit.js'</script>";
+const strip = (s) => s.replace(/<script>if\(\/\[\?&\]edit[^\n]*location\.replace\('\/edit\/#'\+ep\)\}<\/script>/, () => V1_LOADER).replace(/ data-b="[^"]*"/g, '').replace(/<link rel="stylesheet" href="[^"]*\/design\/[^"]*">\n/g, '');
 
 test('migration changes nothing but data-b attributes and design links', () => {
   for (const p of PAGES) {
