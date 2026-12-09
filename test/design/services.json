@@ -2,66 +2,66 @@
   "desktop": {
     "a-sound-identity-for": {
       "size": 14,
-      "w": 66.06,
-      "x": 33.94,
-      "y": -82
+      "w": 10,
+      "x": 74.25,
+      "y": -52
     },
     "a-sound-identity-for-copy": {
       "x": 0,
-      "y": -88
+      "y": -79
     },
     "music-curation": {
       "w": 100,
       "x": 0,
-      "y": -48
+      "y": -38
     },
     "process": {
       "x": 0,
-      "y": -76
+      "y": -64
     },
     "public-playlists-of-your": {
       "x": 0,
-      "y": -71
+      "y": -60
     },
     "setlist-autumn-morning-everlasting": {
       "x": 0,
-      "y": -71
+      "y": -60
     },
     "setlist-fine-dining": {
       "x": 0,
-      "y": -71
+      "y": -60
     },
     "setlist-funk-wide-open": {
       "x": 0,
-      "y": -71
+      "y": -60
     },
     "setlist-ready-to-go": {
       "x": 0,
-      "y": -71
+      "y": -60
     },
     "setlist-sunrays-on-cold-skin": {
       "x": 0,
-      "y": -71
+      "y": -60
     },
     "setlists": {
       "x": 0,
-      "y": -71
+      "y": -54
     },
     "step-listen": {
       "x": 0,
-      "y": -76
+      "y": -65
     },
     "step-live": {
       "x": 0,
-      "y": -76
+      "y": -65
     },
     "step-research": {
       "x": 0,
-      "y": -76
+      "y": -65
     },
     "step-rotate": {
       "x": 0,
-      "y": -76
+      "y": -65
     }
   },
   "fmt": {
@@ -69,7 +69,7 @@
       "al": "left"
     },
     "a-sound-identity-for-copy": {
-      "al": "right"
+      "al": "left"
     },
     "public-playlists-of-your": {
       "al": "left"
