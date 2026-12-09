@@ -48,6 +48,7 @@ async function open(opts) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     seen.refresh.push({ method: req.method(), url: req.url(), body: req.postData() });
+    if (opts.refreshAbort) return r.abort('connectionrefused');
     if (opts.refreshStatus) return r.fulfill({ status: opts.refreshStatus, headers: cors, contentType: 'application/json', body: '{"error":"no"}' });
     r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ token: 'ghu_refreshed', expires_at: Date.now() + 8 * 3600e3, refresh_token: 'ghr_refreshed' }) });
   });
@@ -58,6 +59,7 @@ async function open(opts) {
   await mockGitHub(page, { 'services.html': read('services.html'), 'info.html': read('info.html'), 'design/site.json': '{"v":1}\n' });
   await page.goto(srv.url + '/edit/' + (opts.hash || '#services'));
   await page.waitForFunction(() => window.SOFshell, null, { timeout: 8000 });
+  if (opts.armed) await page.waitForFunction(() => SOFshell.ready && SOFshell.draftsReady, null, { timeout: 10000 });
   return { ctx, page, seen, spied };
 }
 const ls = (s, k) => s.page.evaluate((k) => localStorage.getItem(k), k);
@@ -206,5 +208,52 @@ test('Sign out forgets the token and its refresh data', async () => {
   await s.page.click('#tokOut');
   assert.strictEqual(await ls(s, 'sof-edit-token'), null);
   assert.strictEqual(await ls(s, 'sof-edit-auth'), null);
+  await s.ctx.close();
+});
+
+/* A soft refresh failure (no answer / 5xx) must cost exactly one request per Publish or drain, never a loop */
+const EXPIRED = () => { localStorage.setItem('sof-edit-token', 'ghu_old'); localStorage.setItem('sof-edit-auth', JSON.stringify({ expires_at: Date.now() - 1000, refresh_token: 'ghr_old' })); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const queueOf = (s) => s.page.evaluate(() => SOF.store.queue());
+
+test('Publish with an expired token and an unreachable refresh endpoint: one refresh request, the edit is queued, no loop', async () => {
+  const s = await open({ refreshAbort: true, armed: true, initScript: EXPIRED });
+  await s.page.click('#publish');
+  await sleep(2000);
+  assert.strictEqual(s.seen.refresh.length, 1, 'exactly one refresh request');
+  assert.strictEqual((await queueOf(s)).length, 1, 'the job is queued');
+  assert.strictEqual(await ls(s, 'sof-edit-token'), 'ghu_old');
+  await s.ctx.close();
+});
+
+test('Publish with an expired token and a 5xx refresh: one refresh request, queued, no loop', async () => {
+  const s = await open({ refreshStatus: 503, armed: true, initScript: EXPIRED });
+  await s.page.click('#publish');
+  await sleep(2000);
+  assert.strictEqual(s.seen.refresh.length, 1);
+  assert.strictEqual((await queueOf(s)).length, 1);
+  await s.ctx.close();
+});
+
+test('Publish offline with an expired token queues without any refresh attempt', async () => {
+  const s = await open({ armed: true, initScript: EXPIRED });
+  await s.ctx.setOffline(true);
+  await s.page.click('#publish');
+  await s.page.locator('#publish').filter({ hasText: 'Waiting for connection' }).waitFor({ timeout: 5000 });
+  await sleep(1000);
+  assert.strictEqual(s.seen.refresh.length, 0, 'no refresh while offline');
+  assert.strictEqual((await queueOf(s)).length, 1);
+  await s.ctx.close();
+});
+
+test('Drain with an expired token and a 5xx refresh: one attempt, the job stays queued, no loop', async () => {
+  const s = await open({ refreshStatus: 503, armed: true, initScript: EXPIRED });
+  const fr = s.page.frames().find((f) => /services/.test(f.url()) && f !== s.page.mainFrame());
+  const state = await fr.evaluate(() => SOFframe.state());
+  await s.page.evaluate((state) => SOF.store.enqueue({ page: 'services', state, base: {}, basis: {} }), state);
+  await s.page.evaluate(() => SOFshell.drain());
+  await sleep(2000);
+  assert.strictEqual(s.seen.refresh.length, 1, 'one refresh per drain');
+  assert.strictEqual((await queueOf(s)).length, 1, 'still queued');
   await s.ctx.close();
 });

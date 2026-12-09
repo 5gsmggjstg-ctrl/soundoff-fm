@@ -426,30 +426,35 @@ function onPublished(job, r, token, snap) {
   }, function () { /* base stays: the next publish will ask */ });
   toast('Published', r.url); pill(); saveSoon(); // saveSoon: edits made since are a draft again
 }
+function tokenStale() { var a = getAuth(); return !!(a && a.expires_at && a.expires_at <= Date.now() + 60000); } // true after a refresh that failed softly
 function publish() {
   if (busy || !S.ready || !armed || !G) return;
   var token = getToken(); if (!token) return needToken();
-  var a = getAuth();
-  if (a && a.expires_at && a.expires_at <= Date.now() + 60000) { // run out: refresh first, then publish
-    busy = true; $('#publish').disabled = true;
-    return void ensureToken().then(function (tk) { busy = false; $('#publish').disabled = false; if (tk) publish(); else needToken(); });
-  }
   var f = frameApi(); if (!f) return;
   if (f.flushEdit) f.flushEdit();
   var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: clone(base), basis: clone(baseM) }, snap = JSON.stringify(job.state), page = S.page;
-  var waiting = function () { return queueJob(job).then(function () { toast('No connection. Your edit is waiting and will publish when you are back online.'); }); };
+  var waiting = function (msg) { return queueJob(job).then(function () { toast(msg || 'No connection. Your edit is waiting and will publish when you are back online.'); }); };
+  // offline: queue first, never try a refresh
   if (navigator.onLine === false) return void waiting().catch(function () { toast('Could not save the waiting edit. It is kept as a draft on this device.'); });
   busy = true; $('#publish').disabled = true;
-  runJob(job, token, true).then(function (r) {
-    if (r.cancelled) return;
-    if (r.reload) { saveDraft(true).then(function () { if (page === S.page) loadPage(); }); return; }
-    if (r.nothing) { toast('Nothing to publish'); return; }
-    dropQueued(page, null); // a waiting edit of this page is older than what just went out
-    onPublished(job, r, token, snap);
-  }).catch(function (e) {
-    if (e && e.status === 401) return toast('GitHub did not accept the token. Use a token in the ? card.');
-    if (e && e.status) return toast('Could not publish: ' + e.message);
-    return waiting().catch(function () { toast('No connection. Your edits are kept on this device.'); });
+  var go = function (tk) {
+    return runJob(job, tk, true).then(function (r) {
+      if (r.cancelled) return;
+      if (r.reload) { saveDraft(true).then(function () { if (page === S.page) loadPage(); }); return; }
+      if (r.nothing) { toast('Nothing to publish'); return; }
+      dropQueued(page, null); // a waiting edit of this page is older than what just went out
+      onPublished(job, r, tk, snap);
+    }).catch(function (e) {
+      if (e && e.status === 401) return toast('GitHub did not accept the token. Use a token in the ? card.');
+      if (e && e.status) return toast('Could not publish: ' + e.message);
+      return waiting().catch(function () { toast('No connection. Your edits are kept on this device.'); });
+    });
+  };
+  // run out (or within 60 s): ONE refresh attempt, then go on with what it gave; never publish() again from here
+  (tokenStale() ? ensureToken() : Promise.resolve(token)).then(function (tk) {
+    if (!tk) { needToken(); return; }
+    if (tokenStale()) return waiting('Could not refresh your sign-in. Your edit is waiting and will publish when the sign-in can be refreshed.').catch(function () { toast('Could not refresh your sign-in. Your edits are kept on this device.'); });
+    return go(tk);
   }).then(function () { busy = false; $('#publish').disabled = false; });
 }
 
@@ -512,6 +517,7 @@ function doDrain() {
       }
       return ensureToken().then(function (tk) {
         if (!tk) { needSignIn = true; pill(); toast('Sign in to publish your waiting edit.'); return; }
+        if (tokenStale()) { toast('Could not refresh your sign-in. Your waiting edit stays queued and will retry later.'); return; } // one attempt per drain: no loop
         needSignIn = false; pill();
         return runJob(job, tk, true).then(function (r) {
           if (r.cancelled) return gone().then(once); // the person chose to discard it; any draft stays
