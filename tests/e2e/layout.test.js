@@ -123,15 +123,20 @@ for (const name of ['desktop', 'phone']) {
     await send('touchMove', [{ x: a.x + 20, y: a.y + 30, id: 1 }]);
     const moving = await blockRect(s, 'process');
     assert.ok(moving.t - r0.t > 10, 'drag started');
+    // fingers start (100,30) apart (screen px) and spread to (200,60): exactly 2x
     const b = { x: a.x + 120, y: a.y + 60 };
     await send('touchStart', [{ x: a.x + 20, y: a.y + 30, id: 1 }, { x: b.x, y: b.y, id: 2 }]);
-    await send('touchMove', [{ x: a.x, y: a.y + 30, id: 1 }, { x: b.x + 60, y: b.y, id: 2 }]);
-    await send('touchMove', [{ x: a.x - 20, y: a.y + 30, id: 1 }, { x: b.x + 120, y: b.y, id: 2 }]);
+    await send('touchMove', [{ x: a.x, y: a.y + 30, id: 1 }, { x: a.x + 150, y: a.y + 75, id: 2 }]);
+    await send('touchMove', [{ x: a.x - 20, y: a.y + 30, id: 1 }, { x: a.x + 180, y: a.y + 90, id: 2 }]);
+    await send('touchMove', [{ x: a.x - 20, y: a.y + 30, id: 1 }, { x: a.x + 180, y: a.y + 90, id: 2 }]);
+    await s.page.waitForTimeout(250); // touch events are delivered asynchronously
+    const zEnd = await s.page.evaluate(() => SOFshell.zoom);
     await send('touchEnd', []);
     const r1 = await blockRect(s, 'process');
     near(r1.t, r0.t, 0.6, 'top back'); near(r1.l, r0.l, 0.6, 'left back');
     assert.deepStrictEqual((await model(s)).phone, {});
-    assert.ok((await s.page.evaluate(() => SOFshell.zoom)) !== z0, 'zoom changed');
+    assert.ok(z0 * 2 <= 4, 'start zoom leaves room to double');
+    near(zEnd / z0, 2, 0.2, 'pinch zoom ratio for doubled finger distance (z0=' + z0 + ', end=' + zEnd + ')');
     await s.ctx.close();
   });
 }
@@ -274,10 +279,24 @@ test('desktop: zoom gestures over the frame are forwarded to the shell', async (
   await s.ctx.close();
 });
 
-test('desktop: blocks inside the knockout clone are never selected', async () => {
+test('desktop: blocks inside the knockout clone are never selected, listed or dragged', async () => {
   const s = await open(ENVS.desktop);
-  const n = await s.fr.evaluate(() => { SOFframe.select(['process']); return SOFframe.selected().length; });
-  assert.strictEqual(n, 1);
-  assert.strictEqual(await s.fr.evaluate(() => document.querySelectorAll('.cl .sof-sb, .cl #sof-ov').length), 0);
+  const info = await s.fr.evaluate(() => {
+    const ids = SOFframe.blocks();
+    return { ids, uniq: new Set(ids).size, clones: document.querySelectorAll('.cl [data-b]').length, real: document.querySelectorAll('[data-b]').length };
+  });
+  assert.ok(info.clones > 0, 'the knockout clone has data-b elements to exclude');
+  assert.strictEqual(info.uniq, info.ids.length, 'blocks() has no duplicate ids: ' + info.ids);
+  assert.ok(info.ids.length <= info.real - info.clones, 'blocks() excludes clone elements');
+  const before = JSON.stringify(await model(s));
+  const res = await s.fr.evaluate(() => {
+    const el = document.querySelector('.cl [data-b="process"]'), r = el.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, clientX: r.left + 6, clientY: r.top + 6, pointerId: 7, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
+    el.dispatchEvent(new PointerEvent('pointerdown', o));
+    document.dispatchEvent(new PointerEvent('pointerup', o));
+    return SOFframe.selected();
+  });
+  assert.deepStrictEqual(res, [], 'pointerdown on the clone selects nothing');
+  assert.strictEqual(JSON.stringify(await model(s)), before, 'pressing on the clone changes nothing');
   await s.ctx.close();
 });

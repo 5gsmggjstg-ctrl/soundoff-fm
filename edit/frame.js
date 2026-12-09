@@ -270,7 +270,9 @@ d.addEventListener('wheel', function (e) {
   if (!(e.ctrlKey || e.metaKey) || !SH) return;
   e.preventDefault(); SH.wheel(e.deltaY, e.clientX, e.clientY);
 }, { passive: false });
-function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+/* Finger spread in SCREEN px. clientX/Y are frame px (screen / zoom) and lag the shell's zoom by a frame,
+   so zoom-dependent maths on them feeds back; screenX/Y are untouched by the iframe's scale transform. */
+function dist(t) { return Math.hypot(t[0].screenX - t[1].screenX, t[0].screenY - t[1].screenY); }
 d.addEventListener('touchstart', function (e) {
   if (e.touches.length === 2) { endDrag(false); pinch = { d: dist(e.touches) || 1, z: zoom() }; }
 }, { passive: true });
