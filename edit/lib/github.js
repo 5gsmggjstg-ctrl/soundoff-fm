@@ -123,13 +123,28 @@ function build(job, cur, parse) {
   };
   if (src != null) { kindOf.doc = parse(src); ST.apply(kindOf.doc, s.struct); }
 
-  var page = tidyPage(M, s.page), site = tidySite(M, s.site);
-  var oldPage = tidyPage(M, cur.pageJson == null ? null : parseJSON(cur.pageJson)), oldSite = tidySite(M, cur.siteJson == null ? null : parseJSON(cur.siteJson));
-  if (M.stringify(oldPage) !== M.stringify(page)) out.push({ path: P.pageJson, text: M.stringify(page) });
-  if (M.stringify(oldSite) !== M.stringify(site)) out.push({ path: P.siteJson, text: M.stringify(site) });
-  add(P.pageCss, M.pageCSS(s.page, kindOf), cur.pageCss == null ? M.pageCSS(M.emptyPage()) : cur.pageCss);
-  add(P.siteCss, M.siteCSS(s.site), cur.siteCss == null ? M.siteCSS(M.emptySite()) : cur.siteCss);
-  return { files: out, unknown: unknown };
+  /* design: with a known baseline (the models the editor started from) main's copy is merged with the editor's changes (M.merge3),
+     and the CSS is regenerated from the merged model. With an unknown baseline the editor cannot tell what main holds: a design file
+     the editor did not touch is left alone, one it did touch over a non-empty main is not written and is reported in `blind`. */
+  var basis = job.basis || {}, blind = [];
+  function design(kind, mine, base, curJson, curCss, emptyM, jsonPath, cssPath, tidy, css, emptyCss) {
+    var theirs = curJson == null ? null : parseJSON(curJson), model;
+    if (base) model = M.merge3(base, mine || emptyM(), theirs && typeof theirs === 'object' ? theirs : emptyM());
+    else {
+      var empty = M.stringify(tidy(M, emptyM())) === M.stringify(tidy(M, mine));
+      var mainEmpty = !theirs || M.stringify(tidy(M, theirs)) === M.stringify(tidy(M, emptyM()));
+      if (empty) return;                                  // nothing the editor changed
+      if (!mainEmpty && M.stringify(tidy(M, theirs)) !== M.stringify(tidy(M, mine))) { blind.push(kind); return; }
+      model = mine;
+    }
+    if (M.stringify(tidy(M, theirs && typeof theirs === 'object' ? theirs : emptyM())) !== M.stringify(tidy(M, model))) out.push({ path: jsonPath, text: M.stringify(tidy(M, model)) });
+    add(cssPath, css(model), curCss == null ? emptyCss : curCss);
+  }
+  design('page', s.page, basis.page, cur.pageJson, cur.pageCss, M.emptyPage, P.pageJson, P.pageCss, tidyPage,
+    function (m) { return M.pageCSS(m, kindOf); }, M.pageCSS(M.emptyPage()));
+  design('site', s.site, basis.site, cur.siteJson, cur.siteCss, M.emptySite, P.siteJson, P.siteCss, tidySite,
+    function (m) { return M.siteCSS(m); }, M.siteCSS(M.emptySite()));
+  return { files: out, unknown: unknown, blind: blind };
 }
 
 var api = { OWNER: OWNER, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login };

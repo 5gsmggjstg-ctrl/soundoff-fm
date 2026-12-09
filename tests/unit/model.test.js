@@ -105,3 +105,40 @@ test('site operations', () => {
   assert.strictEqual(out.page.phone.a, undefined);
   assert.strictEqual(out.page.phone.b.size, 12);
 });
+
+/* three-way merge of design models: take theirs (main), apply only what the editor changed since it loaded */
+test('merge3: GitHub moved block A, editor moved block B: both kept', () => {
+  const base = { v: 1, desktop: { a: { x: 1, y: 2 }, b: { x: 5 } } };
+  const mine = { v: 1, desktop: { a: { x: 1, y: 2 }, b: { x: 9 } } };
+  const theirs = { v: 1, desktop: { a: { x: 40, y: 2 }, b: { x: 5 } } };
+  assert.deepStrictEqual(M.merge3(base, mine, theirs), { v: 1, desktop: { a: { x: 40, y: 2 }, b: { x: 9 } } });
+});
+test('merge3: both moved the same leaf: the editor wins; other leaves of the block follow their own side', () => {
+  const base = { v: 1, desktop: { a: { x: 1, y: 2 } } };
+  const mine = { v: 1, desktop: { a: { x: 7, y: 2 } } };
+  const theirs = { v: 1, desktop: { a: { x: 40, y: 99 } } };
+  assert.deepStrictEqual(M.merge3(base, mine, theirs), { v: 1, desktop: { a: { x: 7, y: 99 } } });
+});
+test('merge3: the editor cleared a size: it is cleared, GitHub keeps its other change', () => {
+  const base = { v: 1, phone: { a: { size: 20, y: 1 } } };
+  const mine = { v: 1, phone: { a: { y: 1 } } };
+  const theirs = { v: 1, phone: { a: { size: 20, y: 5 }, c: { x: 3 } } };
+  assert.deepStrictEqual(M.merge3(base, mine, theirs), { v: 1, phone: { a: { y: 5 }, c: { x: 3 } } });
+  const m2 = M.merge3(base, { v: 1, phone: { a: { y: 1 } } }, { v: 1, phone: { a: { size: 20, y: 1 } } });
+  assert.deepStrictEqual(m2, { v: 1, phone: { a: { y: 1 } } });
+});
+test('merge3: site styles changed on GitHub, hover changed in the editor: both kept', () => {
+  const base = M.emptySite();
+  const mine = M.setIx(base, { hover: 'glow' });
+  const theirs = M.setStyle(base, 'desktop', 'heading', 33);
+  const m = M.merge3(base, mine, theirs);
+  assert.strictEqual(m.ix.hover, 'glow');
+  assert.strictEqual(m.styles.desktop.heading, 33);
+  const css = M.siteCSS(m);
+  assert.ok(css.includes('font-size:33px') && css.includes('text-shadow'));
+});
+test('merge3: with an unchanged editor model the result is main; an array (groups) changed by the editor wins whole', () => {
+  const b = { v: 1, groups: [['a', 'b']], desktop: { a: { x: 1 } } };
+  assert.deepStrictEqual(M.merge3(b, b, { v: 1, groups: [], desktop: { a: { x: 2 } } }), { v: 1, groups: [], desktop: { a: { x: 2 } } });
+  assert.deepStrictEqual(M.merge3(b, { v: 1, groups: [['a', 'c']], desktop: b.desktop }, { v: 1, groups: [['b']], desktop: { a: { x: 2 } } }).groups, [['a', 'c']]);
+});

@@ -27,6 +27,7 @@ const withDesign = (pre) => ({
 });
 async function open(page0, opts) {
   opts = opts || {};
+  if (opts.allDown) opts.offline = true;
   const pre = page0.indexOf('test/') === 0 ? 'test/' : '';
   const b = await browser();
   const ctx = await b.newContext({ viewport: { width: 1600, height: 1100 } });
@@ -37,6 +38,7 @@ async function open(page0, opts) {
   const original = Object.assign({}, files);
   const down = (r) => r.abort(); // GitHub unreachable while the page opens
   if (opts.offline) await page.route('https://api.github.com/**', down);
+  if (opts.allDown) await page.route('**/design/**', down); // ... and so is this site's copy of the design files
   await page.goto(srv.url + '/edit/#' + page0);
   await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
   const fr = page.frames().find((f) => f.url().endsWith(page0 === 'index' ? '/' : '/' + page0));
@@ -44,6 +46,7 @@ async function open(page0, opts) {
   await page.waitForFunction(() => SOFshell.draftsReady, null, { timeout: 8000 });
   await page.evaluate(() => SOFshell.pinch(1, 640, 400));
   if (opts.offline) await page.unroute('https://api.github.com/**', down);
+  if (opts.allDown) await page.unroute('**/design/**', down);
   return { ctx, page, fr, gh, original, pre };
 }
 const html = (s) => s.pre + 'services.html';
@@ -314,6 +317,7 @@ for (const f of ['design/services.json', 'design/site.css', 'design/site.json', 
   test('stale: ' + f + ' changed on GitHub after opening asks before publishing', async () => {
     const s = await open('services', { design: true });
     await edit(s);
+    if (f.indexOf('site') >= 0) await s.fr.evaluate(() => SOFframe.setStyle('heading', 40)); // site files are only written (and so only conflict) when the editor changed them
     const cur = s.gh.files[f];
     s.gh.advance({ [f]: f.endsWith('.json') ? cur.replace('"v": 1', '"v": 1,\n  "theirs": 1') : cur + '/* theirs */\n' }, 'someone else');
     await s.page.click('#publish');
@@ -393,5 +397,74 @@ test('index: its page links design/index.css; publishing with design on main and
   await toast(s).locator('a').waitFor();
   assert.deepStrictEqual(Object.keys(s.gh.commits[0].files).sort(), ['design/site.css', 'design/site.json']);
   assert.strictEqual(s.gh.files['design/index.css'], HEADER);
+  await s.ctx.close();
+});
+
+test('design changed on GitHub after open: Publish anyway merges: main\'s other change survives and the editor\'s change lands', async () => {
+  const s = await open('services', { design: true });
+  await edit(s); // moves P (and edits its text)
+  const theirs = JSON.parse(s.gh.files['design/services.json']);
+  theirs.desktop['step-rotate'] = { x: 12, y: 3 }; theirs.desktop['step-live'].x = 6; // another device: moved another block, nudged one the editor has not touched
+  const site = JSON.parse(s.gh.files['design/site.json']); site.styles.desktop.heading = 36; site.ix.hoverMs = 250;
+  s.gh.advance({ 'design/services.json': M.stringify(theirs), 'design/site.json': M.stringify(site) }, 'someone else');
+  await s.page.click('#publish');
+  const card = s.page.locator('#pubCard');
+  await card.waitFor();
+  assert.ok((await card.innerText()).includes('Changed on GitHub since you opened it'));
+  await s.page.click('#pubGo');
+  await toast(s).locator('a').waitFor();
+  const out = JSON.parse(s.gh.files['design/services.json']);
+  assert.deepStrictEqual(out.desktop['step-rotate'], { x: 12, y: 3 }, 'main\'s block kept');
+  assert.strictEqual(out.desktop['step-live'].x, 6, 'main\'s nudge kept');
+  assert.ok(out.desktop[P] && out.desktop[P].x, 'editor\'s move landed');
+  const css = s.gh.files['design/services.css'];
+  assert.ok(css.includes('data-b="step-rotate"') && css.includes(P));
+  const sj = JSON.parse(s.gh.files['design/site.json']);
+  assert.strictEqual(sj.styles.desktop.heading, 36); assert.strictEqual(sj.ix.hoverMs, 250);
+  assert.ok(s.gh.files['design/site.css'].includes('font-size:36px'));
+  assert.ok(s.gh.files['services.html'].includes('Edited headline.'));
+  // the editor now shows what is live
+  assert.deepStrictEqual(await s.fr.evaluate(() => SOFframe.state().page.desktop['step-rotate']), { x: 12, y: 3 });
+  assert.strictEqual(await s.fr.evaluate(() => SOFframe.state().site.styles.desktop.heading), 36);
+  assert.strictEqual(await dirty(s), false);
+  await s.ctx.close();
+});
+
+test('nothing readable at open: Publish offers Reload, not Publish anyway, and writes no design file', async () => {
+  const s = await open('services', { design: true, allDown: true });
+  await edit(s);
+  await s.page.click('#publish');
+  const card = s.page.locator('#pubCard');
+  await card.waitFor();
+  const txt = await card.innerText();
+  assert.ok(/layout and styles on GitHub/.test(txt) && /replace/.test(txt), txt);
+  assert.strictEqual(await s.page.locator('#pubGo').innerText(), 'Reload');
+  assert.ok(!/Publish anyway/.test(txt));
+  assert.strictEqual(await s.page.locator('#pubCancel').innerText(), 'Cancel');
+  assert.strictEqual(s.gh.commits.length, 0);
+  assert.deepStrictEqual(s.gh.files, s.original);
+  await s.page.evaluate(() => { window.__oldDoc = document.querySelector('#fr').contentDocument; });
+  await s.page.click('#pubGo');
+  await card.waitFor({ state: 'hidden' });
+  await s.page.waitForFunction(() => document.querySelector('#fr').contentDocument !== window.__oldDoc && SOFshell.ready && SOFshell.draftsReady, null, { timeout: 8000 });
+  assert.strictEqual(await dirty(s), true, 'the draft was kept');
+  assert.strictEqual(s.gh.commits.length, 0);
+  assert.deepStrictEqual(s.gh.files, s.original);
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor({ timeout: 6000 }).catch(async (e) => { throw new Error('no commit; card: ' + await s.page.evaluate(() => [...document.querySelectorAll('.card')].filter((c) => !c.hidden).map((c) => c.innerText).join('|')) + ' toast: ' + await toast(s).innerText()); });
+  const out = JSON.parse(s.gh.files['design/services.json']);
+  assert.deepStrictEqual(out.desktop['step-live'], PAGE_MODEL.desktop['step-live'], 'main\'s layout survived');
+  assert.ok(out.desktop[P]);
+  await s.ctx.close();
+});
+
+test('nothing readable at open: a text-only edit still publishes the HTML and leaves design files alone', async () => {
+  const s = await open('services', { design: true, allDown: true });
+  await setText(s, P, '<span class="accent">Only text.</span>');
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.ok(s.gh.files['services.html'].includes('Only text.'));
+  assert.strictEqual(s.gh.files['design/services.json'], s.original['design/services.json']);
+  assert.strictEqual(s.gh.files['design/site.json'], s.original['design/site.json']);
   await s.ctx.close();
 });

@@ -99,3 +99,42 @@ test('paths: test pages write under test/', () => {
   assert.strictEqual(gh.paths('index').html, 'index.html');
   assert.strictEqual(gh.paths('test/index').pageCss, 'test/design/index.css');
 });
+
+/* build(): design files are merged with main's copy, not written whole */
+{
+  const M = require('../../edit/lib/model.js');
+  const byPath = (r) => Object.fromEntries(r.files.map((f) => [f.path, f.text]));
+  const kind = () => 'heading';
+  test('build: GitHub moved A, editor moved B: the page JSON and CSS carry both', () => {
+    const base = { v: 1, desktop: { a: { x: 1 }, b: { x: 5 } } };
+    const theirs = { v: 1, desktop: { a: { x: 40 }, b: { x: 5 } } };
+    const mine = { v: 1, desktop: { a: { x: 1 }, b: { x: 9 } } };
+    const r = gh.build({ page: 'services', state: { page: mine, site: M.emptySite() }, basis: { page: base, site: M.emptySite() } },
+      { html: null, pageJson: M.stringify(theirs), pageCss: M.pageCSS(theirs, kind), siteJson: null, siteCss: null }, null);
+    const f = byPath(r);
+    assert.deepStrictEqual(JSON.parse(f['design/services.json']).desktop, { a: { x: 40 }, b: { x: 9 } });
+    assert.ok(f['design/services.css'].includes('left:40%') && f['design/services.css'].includes('left:9%'));
+    assert.deepStrictEqual(r.blind, []);
+  });
+  test('build: a site style GitHub changed survives an editor change to hover; site CSS comes from the merged model', () => {
+    const base = M.emptySite(), theirs = M.setStyle(base, 'desktop', 'heading', 33), mine = M.setIx(base, { hover: 'glow' });
+    const r = gh.build({ page: 'services', state: { page: M.emptyPage(), site: mine }, basis: { page: M.emptyPage(), site: base } },
+      { html: null, pageJson: null, pageCss: null, siteJson: M.stringify(theirs), siteCss: M.siteCSS(theirs) }, null);
+    const f = byPath(r), j = JSON.parse(f['design/site.json']);
+    assert.strictEqual(j.styles.desktop.heading, 33); assert.strictEqual(j.ix.hover, 'glow');
+    assert.ok(f['design/site.css'].includes('font-size:33px') && f['design/site.css'].includes('text-shadow'));
+    assert.ok(!('design/services.json' in f));
+  });
+  test('build: unknown baseline: editor design edits over a non-empty main are reported as blind and not written; text-only leaves design alone', () => {
+    const theirs = { v: 1, desktop: { a: { x: 40 } } };
+    const cur = { html: null, pageJson: M.stringify(theirs), pageCss: M.pageCSS(theirs, kind), siteJson: null, siteCss: null };
+    const moved = { v: 1, desktop: { b: { x: 9 } } };
+    const r = gh.build({ page: 'services', state: { page: moved, site: M.emptySite() }, basis: { page: null, site: null } }, cur, null);
+    assert.deepStrictEqual(r.blind, ['page']);
+    assert.strictEqual(r.files.length, 0);
+    const r2 = gh.build({ page: 'services', state: { page: M.emptyPage(), site: M.emptySite() }, basis: { page: null, site: null } }, cur, null);
+    assert.deepStrictEqual(r2.blind, []); assert.strictEqual(r2.files.length, 0);
+    const r3 = gh.build({ page: 'services', state: { page: moved, site: M.emptySite() }, basis: { page: null, site: null } }, Object.assign({}, cur, { pageJson: null, pageCss: null }), null);
+    assert.deepStrictEqual(r3.blind, []); assert.ok(r3.files.some((x) => x.path === 'design/services.json'));
+  });
+}

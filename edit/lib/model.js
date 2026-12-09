@@ -118,6 +118,28 @@ function sortDeep(v) {
 }
 function stringify(m) { return JSON.stringify(sortDeep(m), null, 2) + '\n'; }
 
+/* Three-way merge of a design model (page or site JSON). base = what the editor started from, mine = the editor's model now,
+   theirs = main's copy now. Per leaf (screen > block id > property, or style/ix key): a leaf the editor changed (or cleared) since
+   base takes the editor's value, otherwise main's value stands. Arrays (groups) are leaves. */
+function plain(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+function same(a, b) { return JSON.stringify(sortDeep(a === undefined ? null : a)) === JSON.stringify(sortDeep(b === undefined ? null : b)); }
+function m3(b, m, t) {
+  if (same(m, b)) return t;
+  if (same(t, b) || same(m, t)) return m;
+  var ok = function (v) { return v === undefined || plain(v); };
+  if (ok(b) && ok(m) && ok(t)) {
+    var out = {}, seen = {};
+    [b, m, t].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { seen[k] = 1; }); });
+    Object.keys(seen).forEach(function (k) {
+      var v = m3(b && b[k], m && m[k], t && t[k]);
+      if (v !== undefined && !(plain(v) && isEmpty(v))) out[k] = v;
+    });
+    return out;
+  }
+  return m; // the same leaf changed on both sides (or its shape did): the editor wins
+}
+function merge3(base, mine, theirs) { var r = m3(clone(base || {}), clone(mine || {}), clone(theirs || {})) || {}; r.v = 1; return r; }
+
 function q(id) { return '[data-b="' + id + '"]'; }
 /* doubled attribute + :is(#info,#book) outranks styles.css rules like #book h1 (1,0,1) without !important */
 function hiq(id) { return ':is(#info,#book) ' + q(id) + q(id); }
@@ -188,7 +210,7 @@ function siteCSS(site) {
 var api = {
   STYLES: STYLES, emptyPage: emptyPage, emptySite: emptySite, setBox: setBox, setSize: setSize, clearSize: clearSize,
   setFmt: setFmt, group: group, ungroup: ungroup, groupOf: groupOf, resetBlocks: resetBlocks,
-  setStyle: setStyle, applyToAll: applyToAll, setIx: setIx, pageCSS: pageCSS, siteCSS: siteCSS, stringify: stringify
+  setStyle: setStyle, applyToAll: applyToAll, setIx: setIx, pageCSS: pageCSS, siteCSS: siteCSS, stringify: stringify, merge3: merge3
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else { window.SOF = window.SOF || {}; window.SOF.model = api; }

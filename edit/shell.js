@@ -10,7 +10,17 @@ var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/i
 var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/lib/struct.js', '/edit/frame.js', '/edit/text.js'];
 var HISTORY = '/edit/history.js'; // loads last: its first snapshot is the page as loaded, design from main included
 var KEYS5 = ['html', 'pageJson', 'pageCss', 'siteJson', 'siteCss'];
-var store = window.SOF && window.SOF.store, G = window.SOF && window.SOF.github;
+var store = window.SOF && window.SOF.store, G = window.SOF && window.SOF.github, M = window.SOF && window.SOF.model;
+function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+function nz(o) { // a model without its empty parts, as text, to compare two models by meaning
+  var cut = function (v) {
+    if (Array.isArray(v)) return v.length ? v : undefined;
+    if (!v || typeof v !== 'object') return v;
+    var r = {}; Object.keys(v).forEach(function (k) { var x = cut(v[k]); if (x !== undefined) r[k] = x; });
+    return Object.keys(r).length ? r : undefined;
+  };
+  return M.stringify(cut(o) || {});
+}
 var TOKEN = 'sof-edit-token';
 var LS = 'sof-edit-screen';
 
@@ -71,7 +81,7 @@ addEventListener('keydown', function (e) {
 });
 
 /* ---- drafts: the current state and history position per page, autosaved ---- */
-var base = {}, armed = false, saveT = 0; // base: blob sha of each file the editor started from (see baseline()); undefined = unknown
+var base = {}, baseM = { page: null, site: null }, armed = false, saveT = 0; // base: blob sha of each file the editor started from (see baseline()); undefined = unknown
 var pubBase = null, published = false; // JSON of the state last published (or loaded): the dot shows when the state differs
 function isDirty() {
   var f = S.ready && pubBase != null && frameApi();
@@ -124,6 +134,10 @@ function baseline(p) {
     out.page = pj && typeof pj === 'object' ? pj : null; out.site = sj && typeof sj === 'object' ? sj : null;
     if (out.page && !out.page.v) out.page.v = 1;
     if (out.site && !out.site.v) out.site.v = 1;
+    // the models the editor starts from, for the merge at publish: null when that file could not be read (unknown)
+    var known = function (i, o) { return r[i].sha !== undefined && (r[i].text == null || !!o) ? (o || null) : undefined; };
+    var kp = known(1, out.page), ks = known(3, out.site);
+    out.models = { page: kp === undefined ? null : kp || M.emptyPage(), site: ks === undefined ? null : ks || M.emptySite() };
     return out;
   });
 }
@@ -133,7 +147,7 @@ function saveDraft(sync) { // sync: also write the localStorage copy now (page h
   if (f.flushEdit) f.flushEdit(); // an in-progress text edit counts
   var page = S.page, hist = f.history.export();
   if (hist.stack.length < 2) return Promise.resolve(false);
-  var d = { baseSha: base.html || null, shas: base, state: f.state(), t: Date.now(), hist: hist };
+  var d = { baseSha: base.html || null, shas: base, baseModel: baseM, state: f.state(), t: Date.now(), hist: hist };
   if (published && JSON.stringify(d.state) === pubBase) return store.clearDraft(page).then(function () { return false; }, function () { return false; }); // nothing unpublished
   if (sync === true && store.mirrorDraft) store.mirrorDraft(page, d);
   return store.putDraft(page, d).catch(function () { return false; });
@@ -158,30 +172,36 @@ function draftStale(dr, cur) { // main has moved on since the draft was made, fo
     return was != null && cur[k] != null && was !== cur[k];
   });
 }
-function restoreDraft(dr, cur, p) {
+/* The models a draft's edits are measured against: the ones it started from. A draft made when they were unknown started from empty
+   models (that is what the editor showed), so its edits are merged onto main's design at publish rather than replacing it. */
+function draftModels(dr, open) {
+  var b = dr.baseModel || {}, o = open || {};
+  return { page: b.page || (o.page ? M.emptyPage() : null), site: b.site || (o.site ? M.emptySite() : null) };
+}
+function restoreDraft(dr, cur, p, open) {
   var f = frameApi();
   if (f && f.history && dr.hist) f.history.restore(dr.hist); else if (f) f.load(dr.state);
-  base = mergeBase(cur, dr); arm();
+  base = mergeBase(cur, dr); baseM = draftModels(dr, open); arm();
 }
 function startDraft(p, pending, my) {
   armed = false; S.draftsReady = false; base = {}; clearTimeout(saveT); saveT = 0; showCard(false);
   return pending.then(function (r) {
     if (my !== token) return;
-    var dr = r[0], cur = r[1].sha;
-    if (!dr) { base = mergeBase(cur, null); arm(); return; }
+    var dr = r[0], cur = r[1].sha, open = r[1].models;
+    if (!dr) { base = mergeBase(cur, null); baseM = clone(open); arm(); return; }
     if (draftStale(dr, cur)) {
       showCard(true);
       var done = function (keep) {
         showCard(false);
         if (my !== token) return;
-        if (keep) restoreDraft(dr, cur, p);
-        else { base = mergeBase(cur, null); store.clearDraft(p).then(arm, arm); }
+        if (keep) restoreDraft(dr, cur, p, open);
+        else { base = mergeBase(cur, null); baseM = clone(open); store.clearDraft(p).then(arm, arm); }
       };
       $('#draftRestore').onclick = function () { done(true); };
       $('#draftDiscard').onclick = function () { done(false); };
       return;
     }
-    restoreDraft(dr, cur, p);
+    restoreDraft(dr, cur, p, open);
   });
 }
 
@@ -271,8 +291,10 @@ function emptyish(k, text) {
   if (/Json$/.test(k)) { var j = parseJ(text); return !!j && Object.keys(j).every(function (x) { return x === 'v'; }); }
   return false;
 }
-function movedSince(b, cur) {
+function movedSince(b, cur, files) { // only the files we are about to write count
+  var P = G.paths(files.page), out = {}; files.list.forEach(function (f) { out[f.path] = 1; });
   return KEYS5.some(function (k) {
+    if (!out[P[k]]) return false;
     if (b[k] !== undefined) return (cur.shas[k] || null) !== b[k];
     return k === 'html' ? true : !emptyish(k, cur[k]);
   });
@@ -283,9 +305,13 @@ function runJob(job, token, check) {
   return G.headSha(token).then(function (head) {
     return readAll(job.page, token, head).then(function (cur) {
       var r = G.build(job, cur, parseHTML);
+      if (r.blind && r.blind.length) { // the layout/styles on main were never loaded, and the editor has design changes over them
+        return ask('The layout and styles on GitHub couldn\'t be loaded when you opened this page, so publishing now would replace them with only what is in this editor. Reload to start from what is on GitHub; your changes are kept as a draft.', 'Reload')
+          .then(function (go) { return go ? { reload: true } : { cancelled: true }; });
+      }
       if (!r.files.length) return { nothing: true, htmlSha: cur.htmlSha };
       var why = [];
-      if (check && movedSince(job.base || (job.baseSha ? { html: job.baseSha } : {}), cur)) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
+      if (check && movedSince(job.base || (job.baseSha ? { html: job.baseSha } : {}), cur, { page: job.page, list: r.files })) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
       if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
       return (why.length ? ask(why.join(' ')) : Promise.resolve(true)).then(function (go) {
         if (!go) return { cancelled: true };
@@ -305,24 +331,38 @@ function publish() {
   var token = getToken(); if (!token) return needToken();
   var f = frameApi(); if (!f) return;
   if (f.flushEdit) f.flushEdit();
-  var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: JSON.parse(JSON.stringify(base)) }, snap = JSON.stringify(job.state), page = S.page;
+  var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: clone(base), basis: clone(baseM) }, snap = JSON.stringify(job.state), page = S.page;
   busy = true; $('#publish').disabled = true;
   runJob(job, token, true).then(function (r) {
     if (r.cancelled) return;
+    if (r.reload) { saveDraft(true).then(function () { if (page === S.page) loadPage(); }); return; }
     if (r.nothing) { toast('Nothing to publish'); return; }
     if (page !== S.page) return;
     published = true; pubBase = snap; clearTimeout(saveT); saveT = 0;
     (store ? store.clearDraft(page) : Promise.resolve()).catch(function () {});
     // main is now what the editor holds: new blocks become the file's own (so deleting them later is published), and the stale check
     // measures against the files as just written
-    var f2 = frameApi();
-    if (f2 && f2.rebase && JSON.stringify(f2.state()) === snap) {
+    var f2 = frameApi(), same = !!(f2 && f2.rebase && JSON.stringify(f2.state()) === snap);
+    baseM = { page: clone(job.state.page), site: clone(job.state.site) }; // edits made while publishing are measured against these
+    if (same) {
       f2.rebase(); if (f2.history && f2.history.rebase) f2.history.rebase();
       pubBase = JSON.stringify(f2.state());
     }
     readAll(page, token, r.sha).then(function (n) {
       if (page !== S.page) return;
       base = {}; KEYS5.forEach(function (k) { if (n.shas[k] !== undefined) base[k] = n.shas[k]; });
+      // the files just written hold main's changes merged in: show them, and measure from them
+      var pj = parseJ(n.pageJson), sj = parseJ(n.siteJson), g = frameApi();
+      if (pj && !pj.v) pj.v = 1; if (sj && !sj.v) sj.v = 1;
+      if (!pj || !sj) return;
+      var cur = g && g.state && g.state();
+      if (!cur || !(JSON.stringify(cur) === snap || (same && JSON.stringify(cur) === pubBase))) return; // edited since: keep their view
+      if (nz(pj) !== nz(cur.page) || nz(sj) !== nz(cur.site)) {
+        var st = g.state(); st.page = pj; st.site = sj; g.load(st); g.rebase();
+        if (g.history && g.history.rebase) g.history.rebase();
+        pubBase = JSON.stringify(g.state()); pill();
+      }
+      baseM = { page: pj, site: sj };
     }, function () { /* base stays: the next publish will ask */ });
     toast('Published', r.url); pill();
   }).catch(function (e) {
