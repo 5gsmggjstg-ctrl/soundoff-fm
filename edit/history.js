@@ -43,7 +43,7 @@ d.addEventListener('keydown', function (e) {
   e.preventDefault();
   if (e.shiftKey) redo(); else undo();
 });
-addEventListener('pagehide', commit);
+addEventListener('pagehide', function () { commit(); try { if (parent.SOFshell && parent.SOFshell.flushDraft) parent.SOFshell.flushDraft(); } catch (e) { /* shell gone */ } });
 
 F.history = {
   undo: undo, redo: redo, commit: commit,

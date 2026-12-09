@@ -8,7 +8,7 @@ const { serve, browser } = require('../helpers.js');
 const kind = (id) => (/^setlist-|^step-/.test(id) ? 'sub' : id === 'music-curation' ? 'heading' : null);
 
 test('generated CSS wins over styles.css in a real page', async () => {
-  const srv = await serve(path.join(__dirname, '..', '..'));
+  const srv = await serve(require('../helpers').SITE);
   const ctx = await (await browser()).newContext({ viewport: { width: 1280, height: 800 } });
   try {
     const page = await ctx.newPage();

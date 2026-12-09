@@ -72,9 +72,10 @@ iframe{display:block;border:0;background:#000}
 .card .x{display:flex}
 body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 }
+.sv{align-self:center;padding:0 8px;font-size:12px;opacity:.7}
 </style></head><body>
 <div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true" aria-label="Desktop screen"><span class="lg">Desktop</span><span class="sh">Desk</span></button><button id="vPhone" aria-pressed="false" aria-label="Phone screen">Phone</button></div>
-<div class="fl tr"><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)"><span id="pubLbl">Publish</span><i id="pubDot" class="dot" hidden></i></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
+<div class="fl tr"><span id="savedLbl" class="sv" hidden aria-live="polite"></span><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)"><span id="pubLbl">Publish</span><i id="pubDot" class="dot" hidden></i></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
 <div class="card help" id="help" hidden><button type="button" class="x" aria-label="Close">✕</button><b>The art board</b>
 <ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li></ul>
 <div><button id="ghIn" class="lnk" hidden>Sign in with GitHub</button> <button id="tokUse" class="lnk">Use a token instead</button> <button id="tokOut" class="lnk" hidden>Sign out</button></div>

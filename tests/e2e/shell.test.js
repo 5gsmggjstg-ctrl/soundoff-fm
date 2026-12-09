@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const path = require('path');
 const { serve, browser } = require('../helpers.js');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = require('../helpers').SITE;
 let srv;
 test.before(async () => { srv = await serve(ROOT); });
 test.after(async () => { await srv.close(); });

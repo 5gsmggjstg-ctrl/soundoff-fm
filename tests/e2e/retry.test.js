@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { serve, browser, mockGitHub } = require('../helpers.js');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = require('../helpers').SITE;
 let srv;
 test.before(async () => { srv = await serve(ROOT); });
 test.after(async () => { await srv.close(); });

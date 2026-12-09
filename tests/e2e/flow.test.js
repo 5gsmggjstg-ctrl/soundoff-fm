@@ -1,7 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { serve, browser } = require('../helpers.js');
+const { serve, browser, SITE } = require('../helpers.js');
+process.env.SOF_SITE = SITE;
 const L = require('../../scripts/flow-lib.js');
 
 let srv;

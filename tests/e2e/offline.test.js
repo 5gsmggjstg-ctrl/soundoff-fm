@@ -7,7 +7,7 @@ const path = require('path');
 const { serve, browser, mockGitHub } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = require('../helpers').SITE;
 let srv;
 test.before(async () => { srv = await serve(ROOT); });
 test.after(async () => { await srv.close(); });
@@ -192,7 +192,7 @@ test('with no token a drained job stays queued and says Sign in to publish', asy
   await s.ctx.close();
 });
 
-test('the cache is sof-edit-v6, holds the editor files, and never holds api.github.com', async () => {
+test('the cache is sof-edit-v7, holds the editor files, and never holds api.github.com', async () => {
   const s = await open();
   await queueOffline(s);
   await s.ctx.setOffline(false);
@@ -202,8 +202,8 @@ test('the cache is sof-edit-v6, holds the editor files, and never holds api.gith
     for (const n of names) out[n] = (await (await caches.open(n)).keys()).map((r) => r.url);
     return out;
   });
-  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v6']);
-  const urls = c['sof-edit-v6'];
+  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v7']);
+  const urls = c['sof-edit-v7'];
   assert.ok(urls.some((u) => /\/edit\/shell\.js$/.test(u)) && urls.some((u) => /\/edit\/$/.test(u)));
   assert.ok(!urls.some((u) => /api\.github\.com/.test(u)), 'no GitHub URL cached');
   await s.ctx.close();
