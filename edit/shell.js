@@ -396,8 +396,8 @@ function pageName(p) { return p === 'index' ? 'home' : p === 'test/index' ? 'tes
 function runJob(job, token, check, queued) { // queued: a waiting edit replayed by drain; its cards say which page they are about
   var ask2 = function (msg, go) { return ask((queued ? 'Waiting edit for the ' + pageName(job.page) + ' page: ' : '') + msg, go); };
   return G.headSha(token).then(function (head) {
-    return readAll(job.page, token, head).then(function (cur) {
-      var r = G.build(job, cur, parseHTML);
+    return (job.from ? copyBuild(job, token, head) : readAll(job.page, token, head).then(function (cur) { return { cur: cur, r: G.build(job, cur, parseHTML) }; })).then(function (o) {
+      var cur = o.cur, r = o.r;
       if (r.blind && r.blind.length) { // the layout/styles on main were never loaded, and the editor has design changes over them
         return ask2('The layout and styles on GitHub couldn\'t be loaded when you opened this page, so publishing now would replace them with only what is in this editor. Reload to start from what is on GitHub; your changes are kept as a draft.', 'Reload')
           .then(function (go) { return go ? { reload: true } : { cancelled: true }; });
@@ -408,7 +408,7 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
       if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
       return (why.length ? ask2(why.join(' ')) : Promise.resolve(true)).then(function (go) {
         if (!go) return { cancelled: true };
-        return G.commit({ files: r.files, message: 'Edit ' + job.page + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
+        return G.commit({ files: r.files, message: (job.from ? 'Copy ' + job.from + ' to ' + job.page : 'Edit ' + job.page) + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
           c.htmlSha = cur.htmlSha; return c;
         }, function (e) {
           if (!e.stale) throw e;
@@ -416,6 +416,25 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
         });
       });
     });
+  });
+}
+/* Publish to the other target (job.from = the page open in the editor, job.page = its live or test twin): the twin becomes the page as
+   the editor shows it. The open page's files are built as for a normal publish (its file on main + this session's edits), then copied:
+   the body of its HTML goes into the twin's file (the twin keeps its own <head>), and its four design files replace the twin's. */
+function copyBuild(job, token, head) {
+  var SER = window.SOF.serialize, PS = G.paths(job.from), PD = G.paths(job.page);
+  return Promise.all([readAll(job.from, token, head), readAll(job.page, token, head)]).then(function (x) {
+    var src = x[0], dst = x[1], b = G.build({ page: job.from, state: job.state, basis: job.basis }, src, parseHTML), fin = {};
+    KEYS5.forEach(function (k) { fin[k] = src[k]; });
+    b.files.forEach(function (f) { KEYS5.forEach(function (k) { if (PS[k] === f.path) fin[k] = f.text; }); });
+    var files = [];
+    if (fin.html != null && dst.html != null) {
+      var m = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(fin.html);
+      var out = m ? SER.splice(dst.html, m[1]) : dst.html;
+      if (out !== dst.html) files.push({ path: PD.html, text: out });
+    }
+    ['pageJson', 'pageCss', 'siteJson', 'siteCss'].forEach(function (k) { if (fin[k] != null && fin[k] !== dst[k]) files.push({ path: PD[k], text: fin[k] }); });
+    return { cur: dst, r: { files: files, unknown: b.unknown, blind: b.blind } };
   });
 }
 var busy = false;
