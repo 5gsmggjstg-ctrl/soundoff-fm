@@ -117,7 +117,7 @@ test('going online drains the queue into exactly one commit, with a toast link',
   const f = s.gh.commits[0].files;
   assert.ok('design/services.json' in f && 'design/services.css' in f);
   assert.strictEqual((await queued(s)).length, 0);
-  await label(s).filter({ hasText: /^Publish$/ }).waitFor();
+  await label(s).filter({ hasText: /^Publish live/ }).waitFor();
   assert.strictEqual(await s.page.evaluate(() => document.querySelector('#pubDot').hidden), true);
   await s.ctx.close();
 });
@@ -192,7 +192,7 @@ test('with no token a drained job stays queued and says Sign in to publish', asy
   await s.ctx.close();
 });
 
-test('the cache is sof-edit-v7, holds the editor files, and never holds api.github.com', async () => {
+test('the cache is sof-edit-v8, holds the editor files, and never holds api.github.com', async () => {
   const s = await open();
   await queueOffline(s);
   await s.ctx.setOffline(false);
@@ -202,8 +202,8 @@ test('the cache is sof-edit-v7, holds the editor files, and never holds api.gith
     for (const n of names) out[n] = (await (await caches.open(n)).keys()).map((r) => r.url);
     return out;
   });
-  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v7']);
-  const urls = c['sof-edit-v7'];
+  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v8']);
+  const urls = c['sof-edit-v8'];
   assert.ok(urls.some((u) => /\/edit\/shell\.js$/.test(u)) && urls.some((u) => /\/edit\/$/.test(u)));
   assert.ok(!urls.some((u) => /api\.github\.com/.test(u)), 'no GitHub URL cached');
   await s.ctx.close();
