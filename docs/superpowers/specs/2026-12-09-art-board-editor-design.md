@@ -1,6 +1,6 @@
 # soundOFF.fm art-board editor: design
 
-Date: 2026-12-09. Status: draft for approval.
+Date: 2026-12-09. Status: draft for approval (reviewer check done).
 Prototype everything below was tried on: "Services art board" artifact (claude.ai/artifact/AL9ZcmjH66ZUFupyfAm1CH), source of the sketch kept outside the repo.
 
 ## Why
@@ -11,9 +11,9 @@ The owner wants to change soundoff.fm by tapping on the page itself and changing
 
 1. **Art board.** The real page (real CSS, wordmark, knockout, scroll effects, nav) shown inside a Desktop (1280x800) or Phone (390x844) screen on a dotted desk. Zoom with pinch, Ctrl/Cmd+scroll, Ctrl/Cmd +/-/0 and a floating -, %, +, Fit pill; zoom centres on the fingers/cursor. Pan by dragging the desk or scrolling it; the page scrolls inside its screen as normal.
 2. **Free placement with snapping guides.** Drag any block anywhere. Yellow guide lines appear and snap (threshold 6 screen px) when a block's left/centre/right or top/middle/bottom lines up with another block, the page centre, or the content column's edges. Alt/Option disables snapping. A blue handle on the right edge changes width (snaps too). Height follows content. No column grid.
-3. **Separate phone arrangement.** Desktop and Phone each keep their own positions/widths. Phone starts as the site's own mobile layout; nudging on Phone never moves Desktop and vice versa.
+3. **Separate phone arrangement.** Desktop and Phone each keep their own positions, widths and text sizes (style sizes and per-block size overrides), so headings can be smaller on phones. Bold, italic, alignment, groups and interactions are shared by both. Phone starts as the site's own mobile layout; changing position, width or size on Phone never changes Desktop and vice versa. *Decided by the owner.*
 4. **Selection and batch editing.** Tap to select; Shift/Cmd-click to add or remove; drag a box on empty page area (mouse) to marquee-select; "Select all" selects every block of the same text style (the phone route to batch editing). Every toolbar action applies to the whole selection. Group (Cmd/Ctrl+G, Shift to ungroup) keeps blocks together: selecting one selects the group, and they move together.
-5. **Text styles.** Three site-wide styles: Heading (`#info h1`, `#book h1`), Subheading (dropdown titles `summary .lb`), Body (`.wrap>p`, `details>p`). The Styles card sets each style's size; every block using it follows. Changing size from a block's toolbar overrides that block only; the number shows blue; "Apply to all" turns it into the style's new size. Reset returns a block to its original spot, size and format.
+5. **Text styles.** Three site-wide styles: Heading (`#info h1`, `#book h1`), Subheading (dropdown titles `summary .lb`), Body (`.wrap>p`, `details>p`). The Styles card sets each style's size for the screen being viewed (Desktop or Phone); every block using it on that screen follows. Changing size from a block's toolbar overrides that block only; the number shows blue; "Apply to all" turns it into the style's new size. Reset returns a block to its original spot, size and format.
 6. **Block toolbar (floating, simple).** Style name and size - / +, Bold, Italic, Align left/centre/right, Select all, Group/Ungroup (when relevant), Edit, Reset (only when something changed). No Hide.
 7. **Text toolbar.** On double-tap or Edit: Bold, Italic, Underline, Orange accent (`span.accent`), Link (inline URL field, no prompt()), Clear formatting, Align left/centre/right, Done. Applies to the highlighted words.
 8. **Interactions and animations (Styles card, collapsible sections).** Hover speed (`--in`, 0-600 ms), hover look (Orange fill = current, Underline, Glow, None), easing (`--ez`: Smooth = current, Linear, Snappy, Bouncy), page fade-in length (0-1500 ms, with Replay). No custom CSS box and no spinner control: the owner said they don't need them.
@@ -65,8 +65,8 @@ The owner wants to change soundoff.fm by tapping on the page itself and changing
 - The knockout clone (`.cl`, built by `site.js` from `#info`) carries the same `data-b` ids, so design rules apply to it too and the knockout stays aligned.
 
 ### The design layer (approach A)
-- `design/site.json` + generated `design/site.css`: text style sizes, interactions, fade-in. Linked from every page's `<head>` after `styles.css` (one-time migration adds the `<link>`; *Claude's call* that this one extra small request per page is acceptable).
-- `design/<page>.json` + generated `design/<page>.css` (e.g. `design/services.css`): per-block offsets (`position:relative; left; top`), widths, size overrides, bold/italic/align, groups. Desktop rules inside `@media (min-width:601px)`, Phone rules inside `@media (max-width:600px)`, so the two arrangements never leak into each other.
+- `design/site.json` + generated `design/site.css`: text style sizes (Desktop and Phone sets, in the two media queries), interactions, fade-in. Linked from every page's `<head>` after `styles.css` (one-time migration adds the `<link>`; *Claude's call* that this one extra small request per page is acceptable).
+- `design/<page>.json` + generated `design/<page>.css` (e.g. `design/services.css`): per-block offsets (`position:relative; left; top`), widths and size overrides inside `@media (min-width:601px)` (Desktop) or `@media (max-width:600px)` (Phone), so the two arrangements never leak into each other; bold/italic/align outside any media query (shared); groups in the JSON only.
 - Offsets are relative to each block's natural place, so they move with the centred content column. Horizontal offsets and widths are stored as a fraction of the content column's width (vertical offsets in px), so a layout made at 1280 keeps its proportions at 1440, 1920 or a 700px window, and on 360-430px phones. Widths never exceed the column (`max-width:100%`). Only 1280 and 390 are previewed. *Claude's call.*
 - Files with no rules are not created. A block with no entries gets no CSS. Removing a JSON entry removes its effect.
 - Heading size changes also set `height:auto` and a line-height on headings (the base CSS fixes `h1` at 22px tall), only when the size differs from the original.
