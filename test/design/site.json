@@ -3,6 +3,12 @@
     "fadeMs": 1050,
     "hoverMs": 50
   },
+  "margins": {
+    "desktop": {
+      "side": 48,
+      "width": 760
+    }
+  },
   "styles": {
     "desktop": {
       "heading": 21
