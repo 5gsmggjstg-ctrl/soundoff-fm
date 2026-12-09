@@ -1,1 +1,21 @@
 /* written by the soundOFF editor */
+:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{text-align:right}
+:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{text-align:right}
+:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{text-align:right}
+:is(#info,#book) [data-b="start-here"][data-b="start-here"]{text-align:right}
+@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{position:relative;left:0%;top:-87px;width:70.99%;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{font-size:14px}}
+@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:-88px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-55px;width:100%;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-funk-wide-open"][data-b="setlist-funk-wide-open"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-ready-to-go"][data-b="setlist-ready-to-go"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-sunrays-on-cold-skin"][data-b="setlist-sunrays-on-cold-skin"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlists"][data-b="setlists"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-listen"][data-b="step-listen"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-live"][data-b="step-live"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-research"][data-b="step-research"]{position:relative;left:0%;top:-76px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-rotate"][data-b="step-rotate"]{position:relative;left:0%;top:-76px;max-width:100%}}
