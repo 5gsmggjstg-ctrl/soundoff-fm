@@ -102,11 +102,22 @@ test('queue: a job enqueued while IndexedDB failed is still listed once IndexedD
   assert.ok(a.id && c.id);
 });
 
-test('queue: dequeue removes from both stores even if IndexedDB delete failed once the other succeeded', async () => {
+test('queue: dequeue reports failure and the job stays listed when the IndexedDB delete failed, even though localStorage succeeded', async () => {
   const idb = (store.idb = stubIdb());
   const a = await store.enqueue({ page: 'a' });
-  await store.dequeue(a.id);
+  idb.fail.add('del');
+  assert.strictEqual(await store.dequeue(a.id), false);
+  idb.fail.clear();
+  assert.strictEqual(idb.data.queue.size, 1);
+  assert.deepStrictEqual((await store.queue()).map((j) => j.id), [a.id]);
+});
+
+test('queue: dequeue returns true and removes the job from both stores when both deletes succeed', async () => {
+  const idb = (store.idb = stubIdb());
+  const a = await store.enqueue({ page: 'a' });
+  assert.strictEqual(await store.dequeue(a.id), true);
   assert.strictEqual(idb.data.queue.size, 0);
+  assert.ok(!store.storage.keys().includes('sof-edit:queue') || store.storage.getItem('sof-edit:queue') === '[]');
   assert.deepStrictEqual(await store.queue(), []);
 });
 

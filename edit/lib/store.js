@@ -94,7 +94,9 @@ function queue() {
   });
 }
 function dequeue(id) {
-  return both(function () { return idb().del('queue', id); }, function () { lset(QK, lget(QK, []).filter(function (j) { return j.id !== id; })); }).then(function () { return true; });
+  return both(function () { return idb().del('queue', id); }, function () { lset(QK, lget(QK, []).filter(function (j) { return j.id !== id; })); }).then(function (r) {
+    return (r.ls.ok || !lsys()) && (r.idb.ok || !useIDB());
+  });
 }
 
 var api = { getDraft: getDraft, putDraft: putDraft, mirrorDraft: mirrorDraft, clearDraft: clearDraft, enqueue: enqueue, queue: queue, dequeue: dequeue, storage: null, idb: null };
