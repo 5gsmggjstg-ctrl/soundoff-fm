@@ -17,7 +17,9 @@ function call(method, path, token, body) {
   var h = { Accept: 'application/vnd.github+json' };
   if (token) h.Authorization = 'Bearer ' + token;
   if (body) h['Content-Type'] = 'application/json';
-  return fetch(path.charAt(0) === '@' ? 'https://api.github.com' + path.slice(1) : API + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+  // no-store: GitHub answers authenticated GETs with Cache-Control: private, max-age=60, so a cached head would be up to a minute old
+  // (a second publish within a minute would then see a false "Changed on GitHub" and fail as not a fast forward)
+  return fetch(path.charAt(0) === '@' ? 'https://api.github.com' + path.slice(1) : API + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) {
     return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; });
   });
 }

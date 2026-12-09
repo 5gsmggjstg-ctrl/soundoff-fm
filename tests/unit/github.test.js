@@ -15,7 +15,7 @@ function fake(opts) {
     init = init || {};
     const method = init.method || 'GET', u = new URL(url), p = u.pathname.replace(/^\/repos\/[^/]+\/[^/]+/, '');
     const body = init.body ? JSON.parse(init.body) : null;
-    log.push({ method, p, body, auth: init.headers && init.headers.Authorization });
+    log.push({ method, p, body, auth: init.headers && init.headers.Authorization, cache: init.cache });
     const ok = (j, status) => ({ ok: true, status: status || 200, json: async () => j });
     let r;
     if (p === '/git/ref/heads/main') return ok({ object: { sha: head } });
@@ -91,6 +91,17 @@ test('other failures throw with the status', async () => {
   global.fetch = async () => ({ ok: false, status: 401, json: async () => ({ message: 'Bad credentials' }) });
   await assert.rejects(gh.read('x.html', 't'), (e) => e.status === 401);
   await assert.rejects(gh.headSha('t'), (e) => e.status === 401);
+});
+
+test('every GitHub call bypasses the HTTP cache (cache: no-store): GitHub\'s private max-age=60 must not serve an old head', async () => {
+  const log = fake({ patchFail: 1, contents: { 'services.html': '<p>x</p>' } });
+  await gh.headSha('tok');
+  await gh.read('services.html', 'tok', 'h1');
+  await gh.read('missing.html', 'tok');
+  await gh.login('tok').catch(() => {});
+  await gh.commit({ files: FILES, message: 'm', parentSha: 'h1', token: 'tok' });
+  assert.ok(log.length > 8, 'many calls were made');
+  assert.deepStrictEqual(log.filter((x) => x.cache !== 'no-store').map((x) => x.method + ' ' + x.p), []);
 });
 
 test('paths: test pages write under test/', () => {
