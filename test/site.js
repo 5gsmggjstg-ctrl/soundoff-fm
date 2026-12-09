@@ -30,7 +30,8 @@ setTimeout(function(){location.href=a.href},130);
 addEventListener('pageshow',function(e){if(e.persisted)d.documentElement.className=''});
 }
 if(matchMedia('(max-width:600px)').matches)[].forEach.call(d.querySelectorAll('#info details.pr'),function(x){x.open=false});
-var sy=function(g){var o=d.querySelector('#info details.'+g+'[open]');[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
+var fl=/[?&]flow=([1-3])/.exec(location.search);if(fl)d.body.classList.add('f'+fl[1]); /* step-flow style previews: ?flow=1|2|3 */
+var sy=function(g){var o=d.querySelector('#info details.'+g)&&!d.querySelector('#info details.'+g+':not([open])'); /* − only once every one is open */[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
 var EZ='cubic-bezier(.45,0,.55,1)',IN=90,mo=!!Element.prototype.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches,sx=function(x){return x._s==null?x.open:x._s};
 var rv=function(x,o){var p=x.querySelector('p');(x._a||[]).forEach(function(a){a.cancel()});x._s=o;if(!mo||!p){x.open=o;return}
 if(o)x.open=true;var ps=getComputedStyle(p),H=p.offsetHeight,ph=p.querySelector('.ph');if(!ph){ph=d.createElement('i');ph.className='ph';p.appendChild(ph)}
@@ -38,10 +39,10 @@ var f=function(k){return o?k:k.slice().reverse()},opt={duration:IN,easing:EZ,fil
 x._a=[p.animate(f([{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0 0 0% 0)'}]),opt),ph.animate(f([{top:'-1px'},{top:'calc(100% - 1px)'}]),opt),
 p.animate(f([{marginBottom:-(H+parseFloat(ps.marginTop))+'px'},{marginBottom:ps.marginBottom}]),opt)];
 x._a[0].finished.then(function(){if(x._s!==o)return;x._a.forEach(function(a){a.cancel()});ph.remove();if(!o)x.open=false}).catch(function(){})};
-d.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;var s=t.closest('#info details>summary'),b=t.closest('#info .ca'),q=!t.closest('a')&&t.closest('#info details[open]>p');
+d.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;var s=t.closest('#info details>summary'),b=t.closest('#info .ca'),q=!t.closest('a')&&t.closest('#info details[open]');
 if(s){e.preventDefault();rv(s.parentNode,!sx(s.parentNode));return}
-if(q){if(sx(q.parentNode))rv(q.parentNode,false);return}
-if(!b)return;var g=b.dataset.g,a=[].slice.call(d.getElementById('info').querySelectorAll('details.'+g)),o=!a.some(sx);b.classList.toggle('o',o);a.forEach(function(x,i){setTimeout(function(){if(sx(x)!==o)rv(x,o)},i*30)})});
+if(q){if(sx(q))rv(q,false);return} /* anywhere on an open box closes it */
+if(!b)return;var g=b.dataset.g,a=[].slice.call(d.getElementById('info').querySelectorAll('details.'+g)),o=!a.every(sx);b.classList.toggle('o',o);a.forEach(function(x,i){setTimeout(function(){if(sx(x)!==o)rv(x,o)},i*30)})});
 sy('pr');d.addEventListener('toggle',function(e){var x=e.target;if(x.tagName==='DETAILS'&&x.className)sy(x.className)},true);
 var API='https://guestlist-eta.vercel.app/api/submit',f=d.querySelector('.qf');
 if(f){

@@ -125,3 +125,29 @@ body .navigation a:hover{background:orangered;color:#000}
 @keyframes bk{from{clip-path:inset(17.1875vw 0 0 0)}to{clip-path:inset(0)}}@keyframes bc{from{transform:translateY(8vw)}to{transform:none}}
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){#book{view-timeline:--bk;animation:bk cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}#book>h1,#book>form{animation:bc cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}}}
 @media (max-width:600px){:root{--nh:16px}}
+#info details[open]{cursor:pointer}
+/* Step-flow previews (?flow=1|2|3 on a test page): ways for the four Process steps to read as one sequence */
+/* 1 Rail: one orange line runs through all four steps, the boxes hang off it with no gaps */
+.f1 #info details.pr{margin-bottom:0;padding-bottom:6px}
+.f1 #info details.pr::before{content:"";position:absolute;top:0;bottom:0;right:calc(20ch + 3px);width:2px;background:orangered;pointer-events:none}
+.f1 #info details.pr:first-of-type::before{top:.6em}
+.f1 #info details.pr[data-b="step-rotate"]::before{bottom:calc(100% - .6em)}
+.f1 #info details.pr summary{position:relative}
+/* 2 Ladder: the steps share their edges, a single outlined column; open steps fill in */
+.f2 #info details.pr{margin-bottom:0}
+.f2 #info details.pr summary{border:1px solid orangered;border-bottom:0;padding:3px 6px;box-shadow:none!important}
+.f2 #info details.pr[data-b="step-rotate"] summary{border-bottom:1px solid orangered}
+.f2 #info details.pr p{margin-top:calc(-1.2em - 9px)}
+.f2 #info details.pr[open]+details.pr[open] p{border-top-color:transparent}
+/* 3 Build-up: each step is a little more orange than the last, with an arrow down to the next */
+.f3 #info details.pr{margin-bottom:0}
+.f3 #info details.pr:not([data-b="step-rotate"])::after{content:"";display:block;width:2px;height:10px;margin:0 calc(10ch - 1px) 0 auto;background:orangered}
+.f3 #info details.pr[data-b="step-listen"]:not([open]) summary{background:#ff450026}
+.f3 #info details.pr[data-b="step-research"]:not([open]) summary{background:#ff45004d}
+.f3 #info details.pr[data-b="step-live"]:not([open]) summary{background:#ff450080}
+.f3 #info details.pr[data-b="step-rotate"]:not([open]) summary{background:#ff4500b3;color:#000}
+@media (max-width:600px){
+.f1 #info details.pr{padding-left:14px}.f1 #info details.pr::before{right:auto;left:0}
+.f2 #info details.pr p{margin-top:0;border-top:0!important}
+.f3 #info details.pr:not([data-b="step-rotate"])::after{margin:0 auto}
+}
