@@ -12,7 +12,7 @@ var LS = 'sof-edit-screen';
 
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
 try { var saved = localStorage.getItem(LS); if (saved === 'desktop' || saved === 'phone') screen = saved; } catch (e) { /* private mode */ }
-var zoom = null, sc = 1, token = 0, carry = null;
+var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -102,20 +102,21 @@ function loadPage() {
     SCRIPTS.reduce(function (pr, src) { return pr.then(function () { return my === token ? inject(doc, src) : null; }); }, Promise.resolve())
       .then(function () {
         if (my !== token) return;
-        var f = frameApi();
-        if (carry && carry.page === p && f) f.load(carry.state);
-        carry = null; S.ready = true; drawStyles();
+        S.ready = true; drawStyles();
       });
   });
   fr.contentWindow.location.replace(pageUrl(p));
 }
 function setScreen(v) {
-  var f = S.ready && frameApi();
-  carry = f ? { page: S.page, state: f.state() } : null; // unsaved edits survive the reload a screen switch needs
+  // No reload: Desktop/Phone is only the iframe's width, and the design CSS media queries follow it live,
+  // so the DOM and the model are never torn down (duplicates, deletes and Open by default survive).
   S.screen = v;
   try { localStorage.setItem(LS, v); } catch (e) { /* ignore */ }
   $('#vDesk').setAttribute('aria-pressed', v === 'desktop'); $('#vPhone').setAttribute('aria-pressed', v === 'phone');
-  zoom = null; lay(); loadPage();
+  zoom = null; lay();
+  try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* frame not ready */ }
+  var f = S.ready && frameApi(); if (f) { f.render(); }
+  drawStyles();
 }
 $('#vDesk').onclick = function () { setScreen('desktop'); };
 $('#vPhone').onclick = function () { setScreen('phone'); };
