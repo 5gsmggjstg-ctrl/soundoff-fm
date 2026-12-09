@@ -127,3 +127,21 @@ test('everything failing rejects', async () => {
   store.storage = { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem: () => {} };
   await assert.rejects(store.putDraft('p', { state: {} }));
 });
+
+test('clearQueue empties the queue in both IndexedDB and localStorage (Reset everything)', async () => {
+  store.idb = stubIdb();
+  await store.enqueue({ page: 'a' }); await store.enqueue({ page: 'b' });
+  assert.strictEqual(store.idb.data.queue.size, 2);
+  assert.strictEqual(JSON.parse(store.storage.getItem('sof-edit:queue')).length, 2);
+  assert.strictEqual(await store.clearQueue(), true);
+  assert.deepStrictEqual(await store.queue(), []);
+  assert.strictEqual(store.idb.data.queue.size, 0);
+  assert.strictEqual(store.storage.getItem('sof-edit:queue'), null);
+});
+
+test('clearQueue reports failure when the IndexedDB side could not be cleared', async () => {
+  store.idb = stubIdb();
+  await store.enqueue({ page: 'a' });
+  store.idb.fail.add('del');
+  assert.strictEqual(await store.clearQueue(), false);
+});

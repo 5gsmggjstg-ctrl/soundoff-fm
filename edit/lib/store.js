@@ -99,7 +99,16 @@ function dequeue(id) {
   });
 }
 
-var api = { getDraft: getDraft, putDraft: putDraft, mirrorDraft: mirrorDraft, clearDraft: clearDraft, enqueue: enqueue, queue: queue, dequeue: dequeue, storage: null, idb: null };
+/* every waiting job, in both stores (Reset everything): true only when both were cleared */
+function clearQueue() {
+  return both(function () {
+    return idb().all('queue').then(function (q) { return Promise.all((q || []).map(function (j) { return idb().del('queue', j.id); })); });
+  }, function () { var s = lsys(); if (s) s.removeItem(QK); }).then(function (r) {
+    return (r.ls.ok || !lsys()) && (r.idb.ok || !useIDB());
+  });
+}
+
+var api = { clearQueue: clearQueue, getDraft: getDraft, putDraft: putDraft, mirrorDraft: mirrorDraft, clearDraft: clearDraft, enqueue: enqueue, queue: queue, dequeue: dequeue, storage: null, idb: null };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else { window.SOF = window.SOF || {}; window.SOF.store = api; }
 })();

@@ -48,7 +48,7 @@ iframe{display:block;border:0;background:#000}
 .help ul{margin:8px 0;padding-left:18px;color:#bbb}.help li{margin:4px 0}.help .y{color:#ffd400}
 .scrim{position:fixed;inset:0;z-index:8}
 .card.draft{z-index:9;top:50%;right:auto;left:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 24px))}
-.card.draft p{margin:10px 0}.card .btn{flex:1;font-size:14px;padding:0 12px}#draftRestore,#pubGo{background:var(--o);color:#000;border-color:var(--o)}
+.card.draft p{margin:10px 0}.card .btn{flex:1;font-size:14px;padding:0 12px}#draftRestore,#pubGo,#resetGo{background:var(--o);color:#000;border-color:var(--o)}
 .pub{position:relative;color:#000!important;background:var(--o)!important}.dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ffd400;border:1px solid #000}
 .toast{position:fixed;z-index:10;left:50%;bottom:78px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:10px 16px;background:rgba(0,0,0,.92);border:1px solid var(--o);border-radius:999px;box-shadow:0 8px 24px #000a}.toast a{color:var(--o);margin-left:8px}
 .tok{display:flex;gap:6px;margin:6px 0}.tok input{flex:1;font:inherit;font-size:16px;background:#111;color:#eee;border:1px solid #333;border-radius:8px;min-height:40px;padding:0 8px}.tok button{min-height:40px;font:inherit;color:#000;background:var(--o);border:0;border-radius:10px;padding:0 12px;cursor:pointer}.card .msg{margin:4px 0;color:#ffd400}
@@ -93,6 +93,9 @@ body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 <div class="scrim" id="pubScrim" hidden></div>
 <div class="card draft" id="pubCard" role="alertdialog" aria-labelledby="pubMsg" hidden><p id="pubMsg"></p>
 <div class="r"><button type="button" id="pubGo" class="btn">Publish anyway</button><button type="button" id="pubCancel" class="btn">Cancel</button></div></div>
+<div class="scrim" id="resetScrim" hidden></div>
+<div class="card draft" id="resetCard" role="alertdialog" aria-labelledby="resetMsg" hidden><p id="resetMsg">Reset everything? This deletes every unpublished draft and every waiting edit on this device, and signs you out. It cannot be undone.</p>
+<div class="r"><button type="button" id="resetGo" class="btn">Reset everything</button><button type="button" id="resetCancel" class="btn">Cancel</button></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <nav class="pages" id="pages" aria-label="Pages" hidden><h1>Pick a page to edit</h1></nav>
 <script src="lib/store.js"></script>

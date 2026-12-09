@@ -263,6 +263,41 @@ test('? card: Use a token (inline, checked against the owner) and Sign out; Rese
   await s.ctx.close();
 });
 
+test('Reset everything asks first; Cancel keeps drafts, the waiting queue and the sign-in; confirming clears all three in both stores', async () => {
+  const s = await open('services');
+  await edit(s);
+  await s.page.evaluate(() => SOFshell.flushDraft());
+  await s.page.evaluate(() => SOF.store.enqueue({ page: 'info', state: { page: {}, site: {} }, base: {}, basis: {} }));
+  const idbQueue = () => s.page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open('sof-edit', 1);
+    r.onsuccess = () => { const q = r.result.transaction('queue').objectStore('queue').getAll(); q.onsuccess = () => { res(q.result.length); r.result.close(); }; };
+  }));
+  const kept = async () => ({
+    draft: !!(await s.page.evaluate(() => SOF.store.getDraft('services'))),
+    queue: (await s.page.evaluate(() => SOF.store.queue())).length,
+    lsQueue: await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit:queue') || '[]').length),
+    idbQueue: await idbQueue(),
+    token: await s.page.evaluate(() => localStorage.getItem('sof-edit-token')),
+  });
+  assert.deepStrictEqual(await kept(), { draft: true, queue: 1, lsQueue: 1, idbQueue: 1, token: 'tok' });
+  await s.page.click('#helpBtn');
+  await s.page.click('#reset');
+  await s.page.locator('#resetCard').waitFor();
+  assert.match(await s.page.locator('#resetMsg').innerText(), /draft/i);
+  await s.page.click('#resetCancel');
+  assert.strictEqual(await s.page.locator('#resetCard').isHidden(), true);
+  assert.deepStrictEqual(await kept(), { draft: true, queue: 1, lsQueue: 1, idbQueue: 1, token: 'tok' });
+  await s.page.click('#reset');
+  // this test's init script signs in again on every load: note the sign-in as the page leaves
+  await s.page.evaluate(() => addEventListener('pagehide', () => sessionStorage.setItem('tokAtExit', String(localStorage.getItem('sof-edit-token')))));
+  await Promise.all([s.page.waitForEvent('load'), s.page.click('#resetGo')]);
+  await s.page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  assert.strictEqual(await s.page.evaluate(() => sessionStorage.getItem('tokAtExit')), 'null');
+  const after = await kept(); delete after.token;
+  assert.deepStrictEqual(after, { draft: false, queue: 0, lsQueue: 0, idbQueue: 0 });
+  await s.ctx.close();
+});
+
 test('Publish without a token asks for one and writes nothing', async () => {
   const s = await open('services', { token: false });
   await edit(s);

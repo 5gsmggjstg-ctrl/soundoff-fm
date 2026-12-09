@@ -696,9 +696,14 @@ pops.forEach(function (pr) {
     drawStyles(); sheetSync();
   };
 });
-$('#reset').onclick = function () {
-  var gone = store ? Promise.all(PAGES.map(function (p) { return store.clearDraft(p); })) : Promise.resolve();
-  armed = false;
+/* Reset everything: asks first (it cannot be undone), then clears every draft and the waiting queue in both stores, and the sign-in */
+function resetCard(on) { $('#resetCard').hidden = !on; $('#resetScrim').hidden = !on; }
+$('#reset').onclick = function () { resetCard(true); $('#resetCancel').focus(); };
+$('#resetCancel').onclick = $('#resetScrim').onclick = function () { resetCard(false); };
+$('#resetGo').onclick = function () {
+  resetCard(false);
+  armed = false; clearTimeout(saveT); saveT = 0;
+  var gone = store ? Promise.all(PAGES.map(function (p) { return store.clearDraft(p); }).concat([store.clearQueue ? store.clearQueue() : null])) : Promise.resolve();
   gone.catch(function () {}).then(function () { try {
     Object.keys(localStorage).filter(function (k) { return k.indexOf('sof-edit') === 0; }).forEach(function (k) { localStorage.removeItem(k); });
   } catch (e) { /* ignore */ }
