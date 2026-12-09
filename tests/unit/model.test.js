@@ -12,7 +12,7 @@ test('empty models compile to the header only', () => {
 
 test('box rule', () => {
   const css = M.pageCSS({ desktop: { process: { x: 12.5, y: -8, w: 50 } } }, kind);
-  assert.ok(css.includes('@media (min-width:601px){[data-b="process"]{position:relative;left:12.5%;top:-8px;width:50%;max-width:100%}}'));
+  assert.ok(css.includes('@media (min-width:601px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:12.5%;top:-8px;width:50%;max-width:100%}}'));
   assert.ok(!css.includes('max-width:600px'));
 });
 
@@ -28,8 +28,17 @@ test('size overrides by kind', () => {
 
 test('fmt is outside media queries', () => {
   const css = M.pageCSS({ fmt: { id: { b: true, al: 'center' } } }, kind);
-  assert.ok(css.includes('\n[data-b="id"]{font-weight:700;text-align:center}\n'));
+  assert.ok(css.includes('\n:is(#info,#book) [data-b="id"][data-b="id"]{font-weight:700;text-align:center}\n'));
   assert.ok(!css.includes('@media'));
+});
+
+test('fmt on sub blocks targets the summary', () => {
+  const css = M.pageCSS({ fmt: { s: { b: true, i: true, al: 'center' } } }, kind);
+  const H = ':is(#info,#book) [data-b="s"][data-b="s"]';
+  assert.ok(css.includes(H + ' summary .lb>span{font-weight:700;font-style:italic}'));
+  assert.ok(css.includes(H + ' summary{margin-left:auto;margin-right:auto}'));
+  assert.ok(M.pageCSS({ fmt: { s: { al: 'left' } } }, kind).includes('summary{margin-left:0;margin-right:auto}'));
+  assert.ok(M.pageCSS({ fmt: { s: { al: 'right' } } }, kind).includes('summary{margin-left:auto;margin-right:0}'));
 });
 
 test('siteCSS interactions', () => {

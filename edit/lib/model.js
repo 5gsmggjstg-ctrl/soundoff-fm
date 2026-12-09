@@ -119,16 +119,27 @@ function sortDeep(v) {
 function stringify(m) { return JSON.stringify(sortDeep(m), null, 2) + '\n'; }
 
 function q(id) { return '[data-b="' + id + '"]'; }
+/* doubled attribute + :is(#info,#book) outranks styles.css rules like #book h1 (1,0,1) without !important */
+function hiq(id) { return ':is(#info,#book) ' + q(id) + q(id); }
+var AL_SUB = { left: 'margin-left:0;margin-right:auto', center: 'margin-left:auto;margin-right:auto', right: 'margin-left:auto;margin-right:0' };
 
 function pageCSS(m, kindOf) {
   m = m || {};
   var out = [];
   keys(m.fmt).forEach(function (id) {
-    var f = m.fmt[id], d = [];
+    var f = m.fmt[id], d = [], sub = kindOf && kindOf(id) === 'sub';
+    if (sub) {
+      var t = [];
+      if (f.b) t.push('font-weight:700');
+      if (f.i) t.push('font-style:italic');
+      if (t.length) out.push(hiq(id) + ' summary .lb>span{' + t.join(';') + '}');
+      if (f.al && AL_SUB[f.al]) out.push(hiq(id) + ' summary{' + AL_SUB[f.al] + '}');
+      return;
+    }
     if (f.b) d.push('font-weight:700');
     if (f.i) d.push('font-style:italic');
     if (f.al) d.push('text-align:' + f.al);
-    if (d.length) out.push(q(id) + '{' + d.join(';') + '}');
+    if (d.length) out.push(hiq(id) + '{' + d.join(';') + '}');
   });
   ['desktop', 'phone'].forEach(function (screen) {
     var scr = m[screen] || {};
@@ -137,11 +148,10 @@ function pageCSS(m, kindOf) {
       if (num(e.x)) d.push('left:' + r2(e.x) + '%');
       if (num(e.y)) d.push('top:' + Math.round(e.y) + 'px');
       if (num(e.w)) d.push('width:' + r2(e.w) + '%');
-      if (d.length) rules.push(q(id) + '{position:relative;' + d.join(';') + ';max-width:100%}');
+      if (d.length) rules.push(hiq(id) + '{position:relative;' + d.join(';') + ';max-width:100%}');
       if (num(e.size)) {
         var k = kindOf ? kindOf(id) : null, px = Math.round(e.size) + 'px';
-        /* doubled attribute + :is(#info,#book) outranks the styles.css rules (1,0,1)/(1,1,1) without !important */
-        var hi = ':is(#info,#book) ' + q(id) + q(id);
+        var hi = hiq(id);
         if (k === 'sub') rules.push(q(id) + ' summary .lb{font-size:' + px + '}');
         else if (k === 'heading') rules.push(hi + '{font-size:' + px + ';height:auto;line-height:1.1}');
         else if (k === 'body') rules.push(hi + '{font-size:' + px + '}');
