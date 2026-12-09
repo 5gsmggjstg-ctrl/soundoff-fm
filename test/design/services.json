@@ -3,7 +3,7 @@
     "a-sound-identity-for": {
       "size": 14,
       "w": 66.06,
-      "x": 30.34,
+      "x": 33.94,
       "y": -82
     },
     "a-sound-identity-for-copy": {
@@ -11,7 +11,7 @@
       "y": -88
     },
     "music-curation": {
-      "w": 30.34,
+      "w": 100,
       "x": 0,
       "y": -48
     },
@@ -70,9 +70,6 @@
     },
     "a-sound-identity-for-copy": {
       "al": "right"
-    },
-    "music-curation": {
-      "al": "left"
     },
     "public-playlists-of-your": {
       "al": "left"

@@ -1,7 +1,6 @@
 /* written by the soundOFF editor */
 :is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{text-align:left}
 :is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{text-align:right}
-:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{text-align:left}
 :is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{text-align:left}
 :is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"] summary{margin-left:auto;margin-right:0}
 :is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"] summary{margin-left:auto;margin-right:0}
@@ -13,10 +12,10 @@
 :is(#info,#book) [data-b="step-live"][data-b="step-live"] summary{margin-left:auto;margin-right:0}
 :is(#info,#book) [data-b="step-research"][data-b="step-research"] summary{margin-left:auto;margin-right:0}
 :is(#info,#book) [data-b="step-rotate"][data-b="step-rotate"] summary{margin-left:auto;margin-right:0}
-@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{position:relative;left:30.34%;top:-82px;width:66.06%;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{position:relative;left:33.94%;top:-82px;width:66.06%;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{font-size:14px}}
 @media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:-88px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-48px;width:30.34%;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-48px;width:100%;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:-76px;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:-71px;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:-71px;max-width:100%}}
