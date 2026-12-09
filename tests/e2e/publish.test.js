@@ -137,6 +137,26 @@ test('a structural edit alone (Delete) publishes the HTML', async () => {
   await s.ctx.close();
 });
 
+test('a deleted block takes its text edit with it: Publish shows no "no longer match" card; Undo brings back block and text', async () => {
+  const s = await open('services');
+  await setText(s, P, '<span class="accent">Gone soon.</span>');
+  await s.fr.evaluate((id) => SOFframe.select([id]), P);
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  assert.deepStrictEqual(await s.fr.evaluate(() => Object.keys(SOFframe.state().text)), []);
+  await s.fr.evaluate(() => SOFframe.history.undo());
+  assert.ok(await s.fr.evaluate((id) => document.querySelector('body>main#info [data-b="' + id + '"]').innerHTML.includes('Gone soon.'), P));
+  assert.ok(await s.fr.evaluate((id) => (SOFframe.state().text[id] || '').includes('Gone soon.'), P));
+  await s.fr.evaluate(() => SOFframe.history.redo());
+  assert.strictEqual(await s.fr.evaluate((id) => !!document.querySelector('body>main#info [data-b="' + id + '"]'), P), false);
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.strictEqual(await s.page.locator('#pubCard').isHidden(), true);
+  assert.strictEqual(s.gh.commits.length, 1);
+  assert.ok(!s.gh.files['services.html'].includes('data-b="' + P + '"'));
+  await s.ctx.close();
+});
+
 test('stale: our page changed on GitHub since opening: asks, Cancel keeps the draft and writes nothing', async () => {
   const s = await open('services');
   await edit(s);

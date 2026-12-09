@@ -193,6 +193,7 @@ function uniq(base) {
 function dropId(id) {
   ['desktop', 'phone'].forEach(function (s) { delete st.page[s][id]; });
   delete st.page.fmt[id];
+  delete st.text[id]; // its text edit goes with it (Undo brings both back from the snapshot)
   st.page.groups = st.page.groups.map(function (g) { return g.filter(function (j) { return j !== id; }); }).filter(function (g) { return g.length > 1; });
 }
 function act(a) {
