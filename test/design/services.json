@@ -2,18 +2,18 @@
   "desktop": {
     "a-sound-identity-for": {
       "size": 14,
-      "w": 70.99,
-      "x": 0,
-      "y": -87
+      "w": 66.06,
+      "x": 1.8,
+      "y": -85
     },
     "a-sound-identity-for-copy": {
       "x": 0,
       "y": -88
     },
     "music-curation": {
-      "w": 100,
-      "x": 0,
-      "y": -55
+      "w": 30.34,
+      "x": 69.66,
+      "y": -51
     },
     "process": {
       "x": 0,
