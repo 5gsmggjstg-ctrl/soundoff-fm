@@ -3,8 +3,8 @@
     "a-sound-identity-for": {
       "size": 14,
       "w": 66.06,
-      "x": 1.8,
-      "y": -85
+      "x": 30.34,
+      "y": -82
     },
     "a-sound-identity-for-copy": {
       "x": 0,
@@ -12,8 +12,8 @@
     },
     "music-curation": {
       "w": 30.34,
-      "x": 69.66,
-      "y": -51
+      "x": 0,
+      "y": -48
     },
     "process": {
       "x": 0,
@@ -66,13 +66,13 @@
   },
   "fmt": {
     "a-sound-identity-for": {
-      "al": "right"
+      "al": "left"
     },
     "a-sound-identity-for-copy": {
       "al": "right"
     },
     "music-curation": {
-      "al": "right"
+      "al": "left"
     },
     "public-playlists-of-your": {
       "al": "left"
@@ -108,27 +108,20 @@
       "al": "right"
     }
   },
-  "groups": [
-    [
-      "public-playlists-of-your",
-      "setlist-autumn-morning-everlasting",
-      "setlist-fine-dining",
-      "setlist-funk-wide-open",
-      "setlist-ready-to-go",
-      "setlist-sunrays-on-cold-skin",
-      "setlists"
-    ]
-  ],
   "phone": {
     "a-sound-identity-for": {
       "w": 100,
       "x": 0,
-      "y": -13
+      "y": -8
     },
     "a-sound-identity-for-copy": {
       "w": 100,
       "x": 0,
-      "y": -23
+      "y": -11
+    },
+    "music-curation": {
+      "x": 0,
+      "y": 1
     },
     "public-playlists-of-your": {
       "x": 0,
