@@ -8,60 +8,60 @@
     },
     "a-sound-identity-for-copy": {
       "x": 0,
-      "y": -88
+      "y": -42
     },
     "music-curation": {
       "w": 100,
       "x": 0,
-      "y": -55
+      "y": -36
     },
     "process": {
       "x": 0,
-      "y": -76
+      "y": -30
     },
     "public-playlists-of-your": {
       "x": 0,
-      "y": -76
+      "y": -26
     },
     "setlist-autumn-morning-everlasting": {
       "x": 0,
-      "y": -76
+      "y": -26
     },
     "setlist-fine-dining": {
       "x": 0,
-      "y": -76
+      "y": -26
     },
     "setlist-funk-wide-open": {
       "x": 0,
-      "y": -76
+      "y": -26
     },
     "setlist-ready-to-go": {
       "x": 0,
-      "y": -76
+      "y": -26
     },
     "setlist-sunrays-on-cold-skin": {
       "x": 0,
-      "y": -76
+      "y": -26
     },
     "setlists": {
       "x": 0,
-      "y": -76
+      "y": -20
     },
     "step-listen": {
       "x": 0,
-      "y": -76
+      "y": -31
     },
     "step-live": {
       "x": 0,
-      "y": -76
+      "y": -31
     },
     "step-research": {
       "x": 0,
-      "y": -76
+      "y": -31
     },
     "step-rotate": {
       "x": 0,
-      "y": -76
+      "y": -31
     }
   },
   "fmt": {
