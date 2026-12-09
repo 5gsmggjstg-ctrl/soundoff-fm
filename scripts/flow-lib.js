@@ -6,7 +6,7 @@ const path = require('path');
 const { devices } = require('playwright');
 const { browser, mockGitHub } = require('../tests/helpers.js');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = process.env.SOF_SITE || path.join(__dirname, '..'); /* tests point this at their frozen fixture site */
 const HEAD_ID = 'process', P = 'a-sound-identity-for';
 const ENVS = {
   phone: { name: 'phone', opts: Object.assign({}, devices['iPhone 13']) },

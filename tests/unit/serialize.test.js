@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { browser } = require('../helpers');
 
-const ROOT = path.resolve(__dirname, '../..');
+const ROOT = require('../helpers').SITE;
 const PAGES = ['index.html', 'services.html', 'info.html', 'test/index.html', 'test/services.html', 'test/info.html'];
 const LIB = path.join(ROOT, 'edit/lib/serialize.js');
 

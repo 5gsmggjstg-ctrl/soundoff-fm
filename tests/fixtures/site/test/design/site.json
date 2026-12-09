@@ -1,0 +1,12 @@
+{
+  "ix": {
+    "fadeMs": 1050,
+    "hoverMs": 50
+  },
+  "styles": {
+    "desktop": {
+      "heading": 19
+    }
+  },
+  "v": 1
+}
