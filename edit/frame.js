@@ -414,15 +414,24 @@ function restoreDom(s) {
   });
 }
 
+/* After a successful publish the file on main is what the page now is: new blocks become the file's own, so a later Delete removes them. */
+function rebase() {
+  orig = blocks().map(idOf); origOuter = {}; origInner = {};
+  blocks().forEach(function (e) { origOuter[idOf(e)] = ST.cleanOuter(e); origInner[idOf(e)] = ST.cleanInner(e); });
+}
+
 window.SOFframe = {
+  rebase: rebase,
   /* page, site, text (innerHTML of edited blocks) and struct (see lib/struct.js: block order, added blocks, open-by-default) */
   state: function () { var o = clone(st); o.struct = ST.capture(d, orig); return o; },
   load: function (s) {
     s = s || {};
     if (window.SOFframe.endEdit) window.SOFframe.endEdit();
-    st = { page: clone(s.page && s.page.desktop ? s.page : M.emptyPage()), site: clone(s.site && s.site.v ? s.site : M.emptySite()), text: clone(s.text || {}) };
+    st = { page: clone(s.page && s.page.v ? s.page : M.emptyPage()), site: clone(s.site && s.site.v ? s.site : M.emptySite()), text: clone(s.text || {}) };
     ['desktop', 'phone', 'fmt'].forEach(function (k) { st.page[k] = st.page[k] || {}; });
     st.page.groups = st.page.groups || [];
+    st.site.styles = st.site.styles || {}; st.site.styles.desktop = st.site.styles.desktop || {}; st.site.styles.phone = st.site.styles.phone || {};
+    st.site.ix = st.site.ix || {};
     if (s.struct) restoreDom(s.struct);
     sel = []; render(); dispatchEvent(new Event('resize')); emit('select');
     if (SH && SH.changed) SH.changed();

@@ -40,11 +40,12 @@ test('design links and css files exist', () => {
     const site = `<link rel="stylesheet" href="${pre}/design/site.css">`;
     assert.ok(html.includes('<link rel="stylesheet" href="styles.css">\n' + site + '\n'), p + ' site link after styles.css');
     const pageLink = `<link rel="stylesheet" href="${pre}/design/${stem(p)}.css">`;
-    assert.strictEqual(html.includes(pageLink), !p.endsWith('index.html'), p + ' page link');
+    assert.ok(html.includes(site + '\n' + pageLink + '\n'), p + ' page link right after the site link');
   }
   for (const d of ['design', 'test/design']) {
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(ROOT, d, 'site.json'), 'utf8')), { v: 1 });
-    for (const f of ['site', 'services', 'info']) {
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(ROOT, d, 'index.json'), 'utf8')), { v: 1 });
+    for (const f of ['site', 'index', 'services', 'info']) {
       const css = path.join(ROOT, d, f + '.css');
       assert.strictEqual(fs.readFileSync(css, 'utf8').trim(), '/* written by the soundOFF editor */');
     }

@@ -7,8 +7,9 @@ var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
 var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
-var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/lib/struct.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js'];
-var REPO = 'https://api.github.com/repos/5gsmggjstg-ctrl/soundoff-fm/contents/';
+var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/lib/struct.js', '/edit/frame.js', '/edit/text.js'];
+var HISTORY = '/edit/history.js'; // loads last: its first snapshot is the page as loaded, design from main included
+var KEYS5 = ['html', 'pageJson', 'pageCss', 'siteJson', 'siteCss'];
 var store = window.SOF && window.SOF.store, G = window.SOF && window.SOF.github;
 var TOKEN = 'sof-edit-token';
 var LS = 'sof-edit-screen';
@@ -70,30 +71,69 @@ addEventListener('keydown', function (e) {
 });
 
 /* ---- drafts: the current state and history position per page, autosaved ---- */
-var base = null, armed = false, saveT = 0;
+var base = {}, armed = false, saveT = 0; // base: blob sha of each file the editor started from (see baseline()); undefined = unknown
 var pubBase = null, published = false; // JSON of the state last published (or loaded): the dot shows when the state differs
 function isDirty() {
   var f = S.ready && pubBase != null && frameApi();
   return !!(f && f.state && JSON.stringify(f.state()) !== pubBase);
 }
 var filePath = function (p) { return p + '.html'; };
-function currentSha(p) { // sha of the page's file on main; null when unknown (offline, rate limit)
-  var h = { Accept: 'application/vnd.github+json' }, tk = null, ac = window.AbortController ? new AbortController() : null;
-  try { tk = localStorage.getItem('sof-edit-token'); } catch (e) { /* private mode */ }
-  if (tk) h.Authorization = 'Bearer ' + tk;
-  var to = setTimeout(function () { if (ac) ac.abort(); }, 4000);
-  return fetch(REPO + encodeURI(filePath(p)) + '?ref=main', { headers: h, signal: ac && ac.signal })
-    .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return (j && j.sha) || null; }, function () { return null; })
-    .then(function (v) { clearTimeout(to); return v; });
+function timed(pr, ms) {
+  return new Promise(function (res, rej) {
+    var t = setTimeout(function () { rej(new Error('timeout')); }, ms);
+    pr.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+  });
 }
-S.currentSha = currentSha;
+function blobSha(text) { // the sha GitHub gives a file with this text
+  try {
+    var b = new TextEncoder().encode(text), h = new TextEncoder().encode('blob ' + b.length + '\0'), all = new Uint8Array(h.length + b.length);
+    all.set(h); all.set(b, h.length);
+    return crypto.subtle.digest('SHA-1', all).then(function (d) {
+      return Array.prototype.map.call(new Uint8Array(d), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  } catch (e) { return Promise.resolve(undefined); }
+}
+function parseJ(t) { try { return t == null ? null : JSON.parse(t); } catch (e) { return null; } }
+/* What the editor starts from: design/<page>.json and design/site.json at main's head (so earlier published layout and site-wide styles
+   are part of the model, and publishing writes on top of them), and the blob sha of each of the five files. When GitHub cannot be reached
+   the same files are read from this site and their shas computed; a file that cannot be read either way stays unknown (undefined). */
+function baseline(p) {
+  var P = G.paths(p), tk = getToken();
+  var viaSite = function () {
+    var urls = { html: pageUrl(p), pageJson: '/' + P.pageJson, pageCss: '/' + P.pageCss, siteJson: '/' + P.siteJson, siteCss: '/' + P.siteCss };
+    return Promise.all(KEYS5.map(function (k) {
+      return timed(fetch(urls[k], { cache: 'no-store' }), 4000).then(function (r) {
+        if (r.status === 404) return { text: null };
+        if (!r.ok) return {};
+        return r.text().then(function (t) { return { text: t }; });
+      }).catch(function () { return {}; }).then(function (o) {
+        if (o.text == null) return { text: o.text, sha: o.text === null ? null : undefined };
+        return blobSha(o.text).then(function (sh) { return { text: o.text, sha: sh }; });
+      });
+    }));
+  };
+  var viaGitHub = function () {
+    return timed(G.headSha(tk).then(function (head) { return readAll(p, tk, head); }), 5000).then(function (cur) {
+      return KEYS5.map(function (k) { return { text: cur[k], sha: cur.shas[k] || null }; });
+    });
+  };
+  return viaGitHub().catch(viaSite).then(function (r) {
+    var sha = {}, out = { sha: sha };
+    KEYS5.forEach(function (k, i) { if (r[i].sha !== undefined) sha[k] = r[i].sha; });
+    var pj = parseJ(r[1].text), sj = parseJ(r[3].text);
+    out.page = pj && typeof pj === 'object' ? pj : null; out.site = sj && typeof sj === 'object' ? sj : null;
+    if (out.page && !out.page.v) out.page.v = 1;
+    if (out.site && !out.site.v) out.site.v = 1;
+    return out;
+  });
+}
 function saveDraft(sync) { // sync: also write the localStorage copy now (page hide), as IndexedDB may not finish
   clearTimeout(saveT); saveT = 0;
   var f = armed && S.ready && frameApi(); if (!f || !f.history || !store) return Promise.resolve(false);
   if (f.flushEdit) f.flushEdit(); // an in-progress text edit counts
   var page = S.page, hist = f.history.export();
   if (hist.stack.length < 2) return Promise.resolve(false);
-  var d = { baseSha: base, state: f.state(), t: Date.now(), hist: hist };
+  var d = { baseSha: base.html || null, shas: base, state: f.state(), t: Date.now(), hist: hist };
   if (published && JSON.stringify(d.state) === pubBase) return store.clearDraft(page).then(function () { return false; }, function () { return false; }); // nothing unpublished
   if (sync === true && store.mirrorDraft) store.mirrorDraft(page, d);
   return store.putDraft(page, d).catch(function () { return false; });
@@ -104,30 +144,44 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 addEventListener('pagehide', function () { saveDraft(true); });
 function arm() { armed = true; S.draftsReady = true; pill(); }
 function showCard(on) { $('#draftCard').hidden = !on; $('#draftScrim').hidden = !on; }
-function restoreDraft(dr, sha, p) {
+function mergeBase(cur, dr) { // the files' shas the person is now working against: main's, else the ones the draft recorded
+  var o = {};
+  KEYS5.forEach(function (k) {
+    var v = cur[k] !== undefined ? cur[k] : dr && dr.shas && dr.shas[k] !== undefined ? dr.shas[k] : (k === 'html' && dr && dr.baseSha) || undefined;
+    if (v !== undefined) o[k] = v;
+  });
+  return o;
+}
+function draftStale(dr, cur) { // main has moved on since the draft was made, for any file we know both shas of
+  return KEYS5.some(function (k) {
+    var was = dr.shas && dr.shas[k] !== undefined ? dr.shas[k] : (k === 'html' ? dr.baseSha : undefined);
+    return was != null && cur[k] != null && was !== cur[k];
+  });
+}
+function restoreDraft(dr, cur, p) {
   var f = frameApi();
   if (f && f.history && dr.hist) f.history.restore(dr.hist); else if (f) f.load(dr.state);
-  base = sha || dr.baseSha || null; arm();
+  base = mergeBase(cur, dr); arm();
 }
 function startDraft(p, pending, my) {
-  armed = false; S.draftsReady = false; base = null; clearTimeout(saveT); saveT = 0; showCard(false);
+  armed = false; S.draftsReady = false; base = {}; clearTimeout(saveT); saveT = 0; showCard(false);
   return pending.then(function (r) {
     if (my !== token) return;
-    var dr = r[0], sha = r[1];
-    if (!dr) { base = sha; arm(); return; }
-    if (sha && dr.baseSha && sha !== dr.baseSha) {
+    var dr = r[0], cur = r[1].sha;
+    if (!dr) { base = mergeBase(cur, null); arm(); return; }
+    if (draftStale(dr, cur)) {
       showCard(true);
       var done = function (keep) {
         showCard(false);
         if (my !== token) return;
-        if (keep) restoreDraft(dr, sha, p);
-        else { base = sha; store.clearDraft(p).then(arm, arm); }
+        if (keep) restoreDraft(dr, cur, p);
+        else { base = mergeBase(cur, null); store.clearDraft(p).then(arm, arm); }
       };
       $('#draftRestore').onclick = function () { done(true); };
       $('#draftDiscard').onclick = function () { done(false); };
       return;
     }
-    restoreDraft(dr, sha, p);
+    restoreDraft(dr, cur, p);
   });
 }
 
@@ -203,9 +257,24 @@ function parseHTML(t) { return new DOMParser().parseFromString(t, 'text/html'); 
 function readAll(page, token, ref) {
   var P = G.paths(page), ks = ['html', 'pageJson', 'pageCss', 'siteJson', 'siteCss'];
   return Promise.all(ks.map(function (k) { return G.read(P[k], token, ref); })).then(function (r) {
-    var cur = { htmlSha: r[0] && r[0].sha };
-    ks.forEach(function (k, i) { cur[k] = r[i] ? r[i].text : null; });
+    var cur = { htmlSha: r[0] && r[0].sha, shas: {} };
+    ks.forEach(function (k, i) { cur[k] = r[i] ? r[i].text : null; cur.shas[k] = r[i] ? r[i].sha : null; });
     return cur;
+  });
+}
+/* Has any file we may write changed on main since the editor started from it? An unknown start (offline or rate-limited at open)
+   counts as changed unless the file now holds nothing the editor could have missed (absent, or an empty design file). */
+var EMPTY_CSS = '/* written by the soundOFF editor */';
+function emptyish(k, text) {
+  if (text == null) return true;
+  if (/Css$/.test(k)) return text.trim() === EMPTY_CSS;
+  if (/Json$/.test(k)) { var j = parseJ(text); return !!j && Object.keys(j).every(function (x) { return x === 'v'; }); }
+  return false;
+}
+function movedSince(b, cur) {
+  return KEYS5.some(function (k) {
+    if (b[k] !== undefined) return (cur.shas[k] || null) !== b[k];
+    return k === 'html' ? true : !emptyish(k, cur[k]);
   });
 }
 /* Build and commit job {page, state, baseSha} on the current head of main. check: compare baseSha with the file now (false after
@@ -216,7 +285,7 @@ function runJob(job, token, check) {
       var r = G.build(job, cur, parseHTML);
       if (!r.files.length) return { nothing: true, htmlSha: cur.htmlSha };
       var why = [];
-      if (check && job.baseSha && cur.htmlSha && cur.htmlSha !== job.baseSha) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
+      if (check && movedSince(job.base || (job.baseSha ? { html: job.baseSha } : {}), cur)) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
       if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
       return (why.length ? ask(why.join(' ')) : Promise.resolve(true)).then(function (go) {
         if (!go) return { cancelled: true };
@@ -236,7 +305,7 @@ function publish() {
   var token = getToken(); if (!token) return needToken();
   var f = frameApi(); if (!f) return;
   if (f.flushEdit) f.flushEdit();
-  var job = { page: S.page, state: f.state(), baseSha: base }, snap = JSON.stringify(job.state), page = S.page;
+  var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: JSON.parse(JSON.stringify(base)) }, snap = JSON.stringify(job.state), page = S.page;
   busy = true; $('#publish').disabled = true;
   runJob(job, token, true).then(function (r) {
     if (r.cancelled) return;
@@ -244,7 +313,17 @@ function publish() {
     if (page !== S.page) return;
     published = true; pubBase = snap; clearTimeout(saveT); saveT = 0;
     (store ? store.clearDraft(page) : Promise.resolve()).catch(function () {});
-    G.read(G.paths(page).html, token, r.sha).then(function (n) { if (n && page === S.page) base = n.sha; }, function () { /* base stays */ });
+    // main is now what the editor holds: new blocks become the file's own (so deleting them later is published), and the stale check
+    // measures against the files as just written
+    var f2 = frameApi();
+    if (f2 && f2.rebase && JSON.stringify(f2.state()) === snap) {
+      f2.rebase(); if (f2.history && f2.history.rebase) f2.history.rebase();
+      pubBase = JSON.stringify(f2.state());
+    }
+    readAll(page, token, r.sha).then(function (n) {
+      if (page !== S.page) return;
+      base = {}; KEYS5.forEach(function (k) { if (n.shas[k] !== undefined) base[k] = n.shas[k]; });
+    }, function () { /* base stays: the next publish will ask */ });
     toast('Published', r.url); pill();
   }).catch(function (e) {
     toast(e && e.status === 401 ? 'GitHub did not accept the token. Use a token in the ? card.' :
@@ -270,12 +349,19 @@ function loadPage() {
   if (!known) { S.page = ''; return; }
   S.page = p;
   var my = ++token;
-  var pending = Promise.all([store ? store.getDraft(p).catch(function () { return null; }) : null, currentSha(p)]); // while the page loads
+  var pending = Promise.all([store ? store.getDraft(p).catch(function () { return null; }) : null, baseline(p)]); // while the page loads
   fr.addEventListener('load', function onload() {
     fr.removeEventListener('load', onload);
     if (my !== token) return;
     var doc = fr.contentDocument; if (!doc || !doc.body) return;
     SCRIPTS.reduce(function (pr, src) { return pr.then(function () { return my === token ? inject(doc, src) : null; }); }, Promise.resolve())
+      .then(function () { return pending; })
+      .then(function (r) { // the page starts from design/*.json on main; history's first snapshot is that
+        if (my !== token) return;
+        var fa = frameApi();
+        if (fa && (r[1].page || r[1].site)) fa.load({ page: r[1].page || undefined, site: r[1].site || undefined });
+        return inject(doc, HISTORY);
+      })
       .then(function () {
         if (my !== token) return;
         S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null;

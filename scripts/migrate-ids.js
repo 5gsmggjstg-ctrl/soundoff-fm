@@ -56,10 +56,12 @@ function migrate(rel) {
     blocks++;
   }
   html = lines.join('\n');
-  const links = ['<link rel="stylesheet" href="' + pre + '/design/site.css">'];
-  if (stem !== 'index') links.push('<link rel="stylesheet" href="' + pre + '/design/' + stem + '.css">');
-  const anchor = '<link rel="stylesheet" href="styles.css">\n';
-  for (let k = links.length - 1; k >= 0; k--) if (!html.includes(links[k])) html = html.replace(anchor, anchor + links[k] + '\n');
+  const links = ['<link rel="stylesheet" href="' + pre + '/design/site.css">', '<link rel="stylesheet" href="' + pre + '/design/' + stem + '.css">'];
+  let anchor = '<link rel="stylesheet" href="styles.css">\n';
+  for (const l of links) { // each link goes right after the one before it: styles.css, site.css, <page>.css
+    if (!html.includes(l)) html = html.replace(anchor, anchor + l + '\n');
+    anchor = l + '\n';
+  }
   fs.writeFileSync(file, html);
   return blocks;
 }
@@ -68,7 +70,9 @@ function ensureDesignFiles(dir) {
   fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
   const j = path.join(ROOT, dir, 'site.json');
   if (!fs.existsSync(j)) fs.writeFileSync(j, '{"v":1}\n');
-  for (const f of ['site', 'services', 'info']) {
+  const ij = path.join(ROOT, dir, 'index.json'); // the home page's own layout file (it has no blocks yet, so it stays empty)
+  if (!fs.existsSync(ij)) fs.writeFileSync(ij, '{"v":1}\n');
+  for (const f of ['site', 'index', 'services', 'info']) {
     const c = path.join(ROOT, dir, f + '.css');
     if (!fs.existsSync(c)) fs.writeFileSync(c, COMMENT);
   }

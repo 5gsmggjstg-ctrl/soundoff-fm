@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { serve, browser, mockGitHub } = require('../helpers.js');
+const M = require('../../edit/lib/model.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 let srv;
@@ -14,8 +15,15 @@ const P = 'a-sound-identity-for';
 const HEADER = '/* written by the soundOFF editor */\n';
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const repo = (pre) => ({
-  [pre + 'services.html']: read(pre + 'services.html'),
+  [pre + 'services.html']: read(pre + 'services.html'), [pre + 'info.html']: read(pre + 'info.html'),
   [pre + 'design/services.css']: HEADER, [pre + 'design/site.css']: HEADER, [pre + 'design/site.json']: '{"v":1}\n',
+});
+/* Design files already on main, as a real earlier publish would have left them */
+const PAGE_MODEL = { v: 1, desktop: { 'step-live': { x: 5, y: 30, w: 40 } }, phone: { 'step-live': { y: 10 } } };
+const SITE_MODEL = { v: 1, styles: { desktop: { heading: 33 } }, ix: { hoverMs: 200, fadeMs: 500 } };
+const withDesign = (pre) => ({
+  [pre + 'design/services.json']: M.stringify(PAGE_MODEL), [pre + 'design/services.css']: M.pageCSS(PAGE_MODEL, () => 'heading'),
+  [pre + 'design/site.json']: M.stringify(SITE_MODEL), [pre + 'design/site.css']: M.siteCSS(SITE_MODEL),
 });
 async function open(page0, opts) {
   opts = opts || {};
@@ -24,15 +32,18 @@ async function open(page0, opts) {
   const ctx = await b.newContext({ viewport: { width: 1600, height: 1100 } });
   if (opts.token !== false) await ctx.addInitScript(() => { try { localStorage.setItem('sof-edit-token', 'tok'); } catch (e) { /* ignore */ } });
   const page = await ctx.newPage();
-  const files = repo(pre);
+  const files = Object.assign(repo(pre), opts.design ? withDesign(pre) : {}, opts.files || {});
   const gh = await mockGitHub(page, files);
   const original = Object.assign({}, files);
+  const down = (r) => r.abort(); // GitHub unreachable while the page opens
+  if (opts.offline) await page.route('https://api.github.com/**', down);
   await page.goto(srv.url + '/edit/#' + page0);
   await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
-  const fr = page.frames().find((f) => f.url().endsWith('/' + page0));
-  await fr.waitForFunction(() => window.SOFframe && window.SOFframe.history && document.querySelector('[data-b=process]'));
+  const fr = page.frames().find((f) => f.url().endsWith(page0 === 'index' ? '/' : '/' + page0));
+  await fr.waitForFunction((w) => window.SOFframe && window.SOFframe.history && document.querySelector(w), opts.wait || '[data-b=process]');
   await page.waitForFunction(() => SOFshell.draftsReady, null, { timeout: 8000 });
   await page.evaluate(() => SOFshell.pinch(1, 640, 400));
+  if (opts.offline) await page.unroute('https://api.github.com/**', down);
   return { ctx, page, fr, gh, original, pre };
 }
 const html = (s) => s.pre + 'services.html';
@@ -235,5 +246,152 @@ test('Publish without a token asks for one and writes nothing', async () => {
   await s.page.click('#publish');
   await s.page.locator('#tokField').waitFor();
   assert.strictEqual(s.gh.commits.length, 0);
+  await s.ctx.close();
+});
+
+/* ---- Fix round 1: the editor starts from what is on main ---- */
+const PUBLISHED_COMMITS = (s) => s.gh.commits.filter((c) => c.message.startsWith('Edit '));
+
+test('design files already on main: a no-edit Publish makes no commit and leaves them alone', async () => {
+  const s = await open('services', { design: true });
+  assert.strictEqual(await dirty(s), false);
+  await s.page.click('#publish');
+  await toast(s).filter({ hasText: 'Nothing to publish' }).waitFor();
+  assert.strictEqual(s.gh.commits.length, 0);
+  assert.deepStrictEqual(s.gh.files, s.original);
+  await s.ctx.close();
+});
+
+test('design files on main: a text-only edit keeps the earlier layout and site styles', async () => {
+  const s = await open('services', { design: true });
+  assert.deepStrictEqual(await s.fr.evaluate(() => SOFframe.state().page.desktop), PAGE_MODEL.desktop);
+  await setText(s, P, '<span class="accent">Only the words.</span>');
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.strictEqual(s.gh.commits.length, 1);
+  assert.deepStrictEqual(Object.keys(s.gh.commits[0].files), ['services.html']);
+  for (const f of Object.keys(withDesign(''))) assert.strictEqual(s.gh.files[f], s.original[f], f);
+  await s.ctx.close();
+});
+
+test('a move on top of earlier layout adds to it; site styles are untouched', async () => {
+  const s = await open('services', { design: true });
+  await drag(s, P, 60, 40);
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  const pj = JSON.parse(s.gh.files['design/services.json']);
+  assert.ok(pj.desktop[P] && pj.desktop['step-live'] && pj.phone['step-live']);
+  assert.strictEqual(s.gh.files['design/site.json'], s.original['design/site.json']);
+  assert.strictEqual(s.gh.files['design/site.css'], s.original['design/site.css']);
+  await s.ctx.close();
+});
+
+test('site styles published on one page carry over to the next page opened in the same session', async () => {
+  const s = await open('services');
+  await s.fr.evaluate(() => { SOFframe.setStyle('heading', 34); SOFframe.setIx({ hoverMs: 250 }); });
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  const site = JSON.parse(s.gh.files['design/site.json']);
+  assert.strictEqual(site.styles.desktop.heading, 34);
+  await s.page.evaluate(() => { location.hash = '#info'; });
+  await s.page.waitForFunction(() => SOFshell.page === 'info' && SOFshell.ready && SOFshell.draftsReady, null, { timeout: 8000 });
+  const fr = s.page.frames().find((f) => f.url().endsWith('/info'));
+  await fr.waitForFunction(() => window.SOFframe && window.SOFframe.history && document.querySelector('[data-b=about]'));
+  assert.strictEqual(await fr.evaluate(() => SOFframe.state().site.styles.desktop.heading), 34);
+  const info = Object.assign({}, s, { fr });
+  await drag(info, 'about', 40, 30);
+  await s.page.click('#publish');
+  for (let n = 0; n < 100 && s.gh.commits.length < 2; n++) await new Promise((r) => setTimeout(r, 100));
+  assert.strictEqual(s.gh.commits.length, 2);
+  assert.ok('design/info.json' in s.gh.commits[1].files);
+  assert.ok(!('design/site.json' in s.gh.commits[1].files), 'site files not rewritten');
+  assert.strictEqual(JSON.parse(s.gh.files['design/site.json']).styles.desktop.heading, 34);
+  assert.strictEqual(JSON.parse(s.gh.files['design/site.json']).ix.hoverMs, 250);
+  await s.ctx.close();
+});
+
+for (const f of ['design/services.json', 'design/site.css', 'design/site.json', 'design/services.css']) {
+  test('stale: ' + f + ' changed on GitHub after opening asks before publishing', async () => {
+    const s = await open('services', { design: true });
+    await edit(s);
+    const cur = s.gh.files[f];
+    s.gh.advance({ [f]: f.endsWith('.json') ? cur.replace('"v": 1', '"v": 1,\n  "theirs": 1') : cur + '/* theirs */\n' }, 'someone else');
+    await s.page.click('#publish');
+    const card = s.page.locator('#pubCard');
+    await card.waitFor();
+    assert.ok((await card.innerText()).includes('Changed on GitHub since you opened it'));
+    assert.strictEqual(PUBLISHED_COMMITS(s).length, 0);
+    await s.page.click('#pubCancel');
+    assert.strictEqual(s.gh.commits.length, 1);
+    await s.ctx.close();
+  });
+}
+
+test('GitHub unreachable at open: Publish compares with main, and asks when main holds design the editor never saw', async () => {
+  const s = await open('services', { design: true, offline: true });
+  await edit(s);
+  await s.page.click('#publish');
+  const card = s.page.locator('#pubCard');
+  await card.waitFor();
+  assert.ok((await card.innerText()).includes('Changed on GitHub since you opened it'));
+  await s.page.click('#pubCancel');
+  assert.strictEqual(s.gh.commits.length, 0);
+  assert.deepStrictEqual(s.gh.files, s.original);
+  await s.ctx.close();
+});
+
+test('GitHub unreachable at open, nothing on main to miss: Publish goes straight through', async () => {
+  const s = await open('services', { offline: true });
+  await edit(s);
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.strictEqual(s.gh.commits.length, 1);
+  await s.ctx.close();
+});
+
+test('add a block, publish, delete it, publish: it is gone from the file', async () => {
+  const s = await open('services');
+  const ids = () => s.fr.evaluate(() => SOFframe.blocks());
+  const before = await ids();
+  await s.fr.evaluate(() => SOFframe.select(['step-live']));
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="dup"]').click());
+  const added = (await ids()).filter((i) => before.indexOf(i) < 0);
+  assert.strictEqual(added.length, 1);
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.ok(s.gh.files['services.html'].includes('data-b="' + added[0] + '"'));
+  await s.page.waitForFunction(() => document.querySelector('#pubDot').hidden);
+  await s.fr.evaluate((id) => SOFframe.select([id]), added[0]);
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  assert.strictEqual(await dirty(s), true);
+  await s.page.click('#publish');
+  await s.page.waitForFunction(() => document.querySelector('#pubDot').hidden);
+  assert.strictEqual(s.gh.commits.length, 2);
+  assert.ok(!s.gh.files['services.html'].includes('data-b="' + added[0] + '"'));
+  assert.ok(s.gh.files['services.html'].includes('data-b="step-live"'));
+  await s.ctx.close();
+});
+
+test('index: its page links design/index.css; publishing with design on main and no edits changes nothing; a style edit writes site files only', async () => {
+  for (const f of ['index.html', 'test/index.html']) {
+    const pre = f.startsWith('test/') ? '/test' : '';
+    assert.ok(read(f).includes('<link rel="stylesheet" href="' + pre + '/design/site.css">\n<link rel="stylesheet" href="' + pre + '/design/index.css">\n'), f);
+  }
+  for (const d of ['design', 'test/design']) {
+    assert.strictEqual(read(d + '/index.css'), HEADER);
+    assert.deepStrictEqual(JSON.parse(read(d + '/index.json')), { v: 1 });
+  }
+  const files = { 'index.html': read('index.html'), 'design/index.json': read('design/index.json'), 'design/index.css': read('design/index.css') };
+  const s = await open('index', { files, wait: 'body' });
+  await s.page.click('#publish');
+  await toast(s).filter({ hasText: 'Nothing to publish' }).waitFor();
+  assert.strictEqual(s.gh.commits.length, 0);
+  await s.fr.evaluate(() => SOFframe.setStyle('heading', 31));
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.deepStrictEqual(Object.keys(s.gh.commits[0].files).sort(), ['design/site.css', 'design/site.json']);
+  assert.strictEqual(s.gh.files['design/index.css'], HEADER);
   await s.ctx.close();
 });

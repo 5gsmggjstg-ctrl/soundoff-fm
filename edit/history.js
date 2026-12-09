@@ -50,6 +50,10 @@ F.history = {
   canUndo: function () { return i > 0 || !!pend; },
   canRedo: function () { return i < stack.length - 1; },
   export: function () { commit(); return { stack: JSON.parse(JSON.stringify(stack)), i: i }; },
+  rebase: function () { // the editor's baseline moved (a publish): older snapshots measure deletes against the new baseline
+    var b = F.state().struct.base;
+    stack.forEach(function (x) { if (x.struct) x.struct.base = b.slice(); });
+  },
   restore: function (h) {
     if (!h || !h.stack || !h.stack.length) return false;
     if (F.editing && F.editing()) F.endEdit();

@@ -220,7 +220,7 @@ test('draft with a different baseSha: card offers Restore anyway / Discard and a
   await act(s, 'b');
   const edited = norm(await st(s));
   await waitDraft(s, 2);
-  files['services.html'] += '\n<!-- changed on GitHub -->';
+  s.gh.advance({ 'services.html': files['services.html'] + '\n<!-- changed on GitHub -->' }); // a real commit: the editor reads main's head
   await s.page.reload();
   await s.page.waitForSelector('#draftCard:not([hidden])', { timeout: 8000 });
   const fr = frameOf(s.page); s.fr = fr;
@@ -246,7 +246,7 @@ test('Discard drops the stale draft', async () => {
   await s.fr.evaluate(() => SOFframe.select(['process']));
   await act(s, 'b');
   await waitDraft(s, 2);
-  files['services.html'] += '\n';
+  s.gh.advance({ 'services.html': files['services.html'] + '\n' });
   await s.page.reload();
   await s.page.waitForSelector('#draftCard:not([hidden])', { timeout: 8000 });
   await s.page.click('#draftDiscard');
