@@ -1,11 +1,5 @@
 {
   "desktop": {
-    "a-sound-identity-for": {
-      "size": 14,
-      "w": 70.99,
-      "x": 0,
-      "y": -87
-    },
     "a-sound-identity-for-copy": {
       "x": 0,
       "y": -42
@@ -65,17 +59,14 @@
     }
   },
   "fmt": {
-    "a-sound-identity-for": {
-      "al": "right"
-    },
     "a-sound-identity-for-copy": {
-      "al": "right"
+      "al": "left"
     },
     "music-curation": {
-      "al": "right"
+      "al": "left"
     },
     "start-here": {
-      "al": "right"
+      "al": "center"
     }
   },
   "v": 1

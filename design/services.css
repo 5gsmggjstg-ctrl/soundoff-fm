@@ -1,10 +1,7 @@
 /* written by the soundOFF editor */
-:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{text-align:right}
-:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{text-align:right}
-:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{text-align:right}
-:is(#info,#book) [data-b="start-here"][data-b="start-here"]{text-align:right}
-@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{position:relative;left:0%;top:-87px;width:70.99%;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for"][data-b="a-sound-identity-for"]{font-size:14px}}
+:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{text-align:left}
+:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{text-align:left}
+:is(#info,#book) [data-b="start-here"][data-b="start-here"]{text-align:center}
 @media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:-42px;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-36px;width:100%;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:-30px;max-width:100%}}
