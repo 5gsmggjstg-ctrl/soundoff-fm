@@ -9,7 +9,8 @@ var SIZE = { desktop: [1280, 800], phone: [390, 844] };
 var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
 var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/lib/struct.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js'];
 var REPO = 'https://api.github.com/repos/5gsmggjstg-ctrl/soundoff-fm/contents/';
-var store = window.SOF && window.SOF.store;
+var store = window.SOF && window.SOF.store, G = window.SOF && window.SOF.github;
+var TOKEN = 'sof-edit-token';
 var LS = 'sof-edit-screen';
 
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
@@ -57,6 +58,7 @@ S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.hist
 function pill() {
   var h = S.ready && frameApi(); h = h && h.history;
   $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
+  $('#pubDot').hidden = !isDirty();
 }
 $('#undo').onclick = function () { S.undo(); };
 $('#redo').onclick = function () { S.redo(); };
@@ -69,6 +71,11 @@ addEventListener('keydown', function (e) {
 
 /* ---- drafts: the current state and history position per page, autosaved ---- */
 var base = null, armed = false, saveT = 0;
+var pubBase = null, published = false; // JSON of the state last published (or loaded): the dot shows when the state differs
+function isDirty() {
+  var f = S.ready && pubBase != null && frameApi();
+  return !!(f && f.state && JSON.stringify(f.state()) !== pubBase);
+}
 var filePath = function (p) { return p + '.html'; };
 function currentSha(p) { // sha of the page's file on main; null when unknown (offline, rate limit)
   var h = { Accept: 'application/vnd.github+json' }, tk = null, ac = window.AbortController ? new AbortController() : null;
@@ -87,6 +94,7 @@ function saveDraft(sync) { // sync: also write the localStorage copy now (page h
   var page = S.page, hist = f.history.export();
   if (hist.stack.length < 2) return Promise.resolve(false);
   var d = { baseSha: base, state: f.state(), t: Date.now(), hist: hist };
+  if (published && JSON.stringify(d.state) === pubBase) return store.clearDraft(page).then(function () { return false; }, function () { return false; }); // nothing unpublished
   if (sync === true && store.mirrorDraft) store.mirrorDraft(page, d);
   return store.putDraft(page, d).catch(function () { return false; });
 }
@@ -149,8 +157,102 @@ function endPan() { pan = null; stage.classList.remove('panning'); }
 stage.addEventListener('pointermove', function (e) { if (!pan) return; stage.scrollLeft = pan.l - (e.clientX - pan.x); stage.scrollTop = pan.t - (e.clientY - pan.y); });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { stage.addEventListener(n, endPan); });
 addEventListener('keydown', function (e) {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key || '').toLowerCase() === 's') { e.preventDefault(); S.save(); }
+});
+addEventListener('keydown', function (e) {
   if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '0'].indexOf(e.key) >= 0) { e.preventDefault(); S.key(e.key); }
 });
+
+/* ---- publish: one commit to main with every changed file (see lib/github.js) ---- */
+var toastT = 0;
+function toast(msg, href) {
+  var t = $('#toast'); t.textContent = msg; t.hidden = false;
+  if (href) { var a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View commit'; t.appendChild(a); }
+  clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, href ? 10000 : 5000);
+}
+function ask(msg, go) { // the conflict card: resolves true for "Publish anyway"
+  return new Promise(function (res) {
+    $('#pubMsg').textContent = msg; $('#pubGo').textContent = go || 'Publish anyway';
+    $('#pubCard').hidden = false; $('#pubScrim').hidden = false;
+    var fin = function (v) { $('#pubCard').hidden = true; $('#pubScrim').hidden = true; res(v); };
+    $('#pubGo').onclick = function () { fin(true); };
+    $('#pubCancel').onclick = function () { fin(false); };
+  });
+}
+var getToken = function () { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } };
+function refreshToken() { $('#tokOut').hidden = !getToken(); }
+function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
+function needToken() {
+  if ($('#help').hidden) $('#helpBtn').click();
+  $('#tokRow').hidden = false; tokMsg('Paste a GitHub token for ' + G.OWNER + ' to publish.'); $('#tokField').focus();
+}
+$('#tokUse').onclick = function () { $('#tokRow').hidden = !$('#tokRow').hidden; tokMsg(''); if (!$('#tokRow').hidden) $('#tokField').focus(); };
+$('#tokSave').onclick = function () {
+  var v = $('#tokField').value.trim(); if (!v) return;
+  tokMsg('Checking…');
+  G.login(v).then(function (who) {
+    if (who !== G.OWNER) return tokMsg('That token belongs to ' + who + '. Only ' + G.OWNER + ' can publish.');
+    try { localStorage.setItem(TOKEN, v); } catch (e) { /* private mode */ }
+    $('#tokField').value = ''; $('#tokRow').hidden = true; refreshToken(); tokMsg('Signed in as ' + who + '.');
+  }, function () { tokMsg('Could not check that token. Is it right, and are you online?'); });
+};
+$('#tokOut').onclick = function () { try { localStorage.removeItem(TOKEN); } catch (e) { /* ignore */ } refreshToken(); tokMsg('Signed out.'); };
+refreshToken();
+
+function parseHTML(t) { return new DOMParser().parseFromString(t, 'text/html'); }
+function readAll(page, token, ref) {
+  var P = G.paths(page), ks = ['html', 'pageJson', 'pageCss', 'siteJson', 'siteCss'];
+  return Promise.all(ks.map(function (k) { return G.read(P[k], token, ref); })).then(function (r) {
+    var cur = { htmlSha: r[0] && r[0].sha };
+    ks.forEach(function (k, i) { cur[k] = r[i] ? r[i].text : null; });
+    return cur;
+  });
+}
+/* Build and commit job {page, state, baseSha} on the current head of main. check: compare baseSha with the file now (false after
+   "Publish anyway"). Resolves {nothing:true}, {cancelled:true} or {sha, url, htmlSha}. A queued job (Task 11) replays through here. */
+function runJob(job, token, check) {
+  return G.headSha(token).then(function (head) {
+    return readAll(job.page, token, head).then(function (cur) {
+      var r = G.build(job, cur, parseHTML);
+      if (!r.files.length) return { nothing: true, htmlSha: cur.htmlSha };
+      var why = [];
+      if (check && job.baseSha && cur.htmlSha && cur.htmlSha !== job.baseSha) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
+      if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
+      return (why.length ? ask(why.join(' ')) : Promise.resolve(true)).then(function (go) {
+        if (!go) return { cancelled: true };
+        return G.commit({ files: r.files, message: 'Edit ' + job.page + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
+          c.htmlSha = cur.htmlSha; return c;
+        }, function (e) {
+          if (!e.stale) throw e;
+          return ask('Changed on GitHub since you opened it. Your edits will go on top of the new version.').then(function (g) { return g ? runJob(job, token, false) : { cancelled: true }; });
+        });
+      });
+    });
+  });
+}
+var busy = false;
+function publish() {
+  if (busy || !S.ready || !armed || !G) return;
+  var token = getToken(); if (!token) return needToken();
+  var f = frameApi(); if (!f) return;
+  if (f.flushEdit) f.flushEdit();
+  var job = { page: S.page, state: f.state(), baseSha: base }, snap = JSON.stringify(job.state), page = S.page;
+  busy = true; $('#publish').disabled = true;
+  runJob(job, token, true).then(function (r) {
+    if (r.cancelled) return;
+    if (r.nothing) { toast('Nothing to publish'); return; }
+    if (page !== S.page) return;
+    published = true; pubBase = snap; clearTimeout(saveT); saveT = 0;
+    (store ? store.clearDraft(page) : Promise.resolve()).catch(function () {});
+    G.read(G.paths(page).html, token, r.sha).then(function (n) { if (n && page === S.page) base = n.sha; }, function () { /* base stays */ });
+    toast('Published', r.url); pill();
+  }).catch(function (e) {
+    toast(e && e.status === 401 ? 'GitHub did not accept the token. Use a token in the ? card.' :
+      e && e.status ? 'Could not publish: ' + e.message : 'No connection. Your edits are kept on this device.');
+  }).then(function () { busy = false; $('#publish').disabled = false; });
+}
+S.save = publish; S.publishJob = runJob;
+$('#publish').onclick = publish;
 
 /* ---- page loading ---- */
 var pageUrl = function (p) { return p === 'index' ? '/' : p === 'test/index' ? '/test/' : '/' + p; };
@@ -176,7 +278,8 @@ function loadPage() {
     SCRIPTS.reduce(function (pr, src) { return pr.then(function () { return my === token ? inject(doc, src) : null; }); }, Promise.resolve())
       .then(function () {
         if (my !== token) return;
-        S.ready = true; drawStyles(); pill();
+        S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null;
+        drawStyles(); pill();
         startDraft(p, pending, my);
       });
   });

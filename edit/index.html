@@ -41,7 +41,10 @@ iframe{display:block;border:0;background:#000}
 .help ul{margin:8px 0;padding-left:18px;color:#bbb}.help li{margin:4px 0}.help .y{color:#ffd400}
 .scrim{position:fixed;inset:0;z-index:8}
 .card.draft{z-index:9;top:50%;right:auto;left:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 24px))}
-.card.draft p{margin:10px 0}.card .btn{flex:1;font-size:14px;padding:0 12px}#draftRestore{background:var(--o);color:#000;border-color:var(--o)}
+.card.draft p{margin:10px 0}.card .btn{flex:1;font-size:14px;padding:0 12px}#draftRestore,#pubGo{background:var(--o);color:#000;border-color:var(--o)}
+.pub{position:relative;color:#000!important;background:var(--o)!important}.dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ffd400;border:1px solid #000}
+.toast{position:fixed;z-index:10;left:50%;bottom:78px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:10px 16px;background:rgba(0,0,0,.92);border:1px solid var(--o);border-radius:999px;box-shadow:0 8px 24px #000a}.toast a{color:var(--o);margin-left:8px}
+.tok{display:flex;gap:6px;margin:6px 0}.tok input{flex:1;font:inherit;font-size:16px;background:#111;color:#eee;border:1px solid #333;border-radius:8px;min-height:40px;padding:0 8px}.tok button{min-height:40px;font:inherit;color:#000;background:var(--o);border:0;border-radius:10px;padding:0 12px;cursor:pointer}.card .msg{margin:4px 0;color:#ffd400}
 .lnk{font:inherit;color:var(--o);background:none;border:0;padding:6px 0;cursor:pointer;min-height:40px}
 .zm{position:fixed;right:14px;bottom:14px;z-index:5;display:flex;align-items:center;border-radius:999px;overflow:hidden;background:rgba(0,0,0,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--o)}
 .zm button{min-width:44px;min-height:44px;font:inherit;font-size:18px;color:var(--o);background:none;border:0;cursor:pointer}
@@ -53,10 +56,12 @@ iframe{display:block;border:0;background:#000}
 @media(max-width:600px){.pad{padding:20px;padding-top:68px}.fl button{min-height:40px;padding:0 10px}.tl{left:8px}.tr{right:8px}.ul{display:none}}
 </style></head><body>
 <div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true">Desktop</button><button id="vPhone" aria-pressed="false">Phone</button></div>
-<div class="fl tr"><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
+<div class="fl tr"><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)">Publish<i id="pubDot" class="dot" hidden></i></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
 <div class="card help" id="help" hidden><b>The art board</b>
 <ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li></ul>
-<button id="reset" class="lnk">Reset everything</button></div>
+<div><button id="tokUse" class="lnk">Use a token</button> <button id="tokOut" class="lnk" hidden>Sign out</button></div>
+<div class="tok" id="tokRow" hidden><input id="tokField" type="password" autocomplete="off" aria-label="GitHub token" placeholder="GitHub token"><button type="button" id="tokSave">Save</button></div><p class="msg" id="tokMsg" hidden></p>
+<button id="reset" class="lnk">Reset everything and sign out</button></div>
 <div class="card ts" id="ts" hidden>
 <details open><summary>Text sizes</summary><div id="tsl"></div></details>
 <details><summary>Interactions</summary><div id="ixl"></div></details>
@@ -67,7 +72,15 @@ iframe{display:block;border:0;background:#000}
 <div class="scrim" id="draftScrim" hidden></div>
 <div class="card draft" id="draftCard" role="alertdialog" aria-labelledby="draftMsg" hidden><p id="draftMsg">This page changed on GitHub since you started these edits. Restore them over the new version?</p>
 <div class="r"><button type="button" id="draftRestore" class="btn">Restore anyway</button><button type="button" id="draftDiscard" class="btn">Discard</button></div></div>
+<div class="scrim" id="pubScrim" hidden></div>
+<div class="card draft" id="pubCard" role="alertdialog" aria-labelledby="pubMsg" hidden><p id="pubMsg"></p>
+<div class="r"><button type="button" id="pubGo" class="btn">Publish anyway</button><button type="button" id="pubCancel" class="btn">Cancel</button></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
 <nav class="pages" id="pages" aria-label="Pages" hidden><h1>Pick a page to edit</h1></nav>
 <script src="lib/store.js"></script>
+<script src="lib/model.js"></script>
+<script src="lib/serialize.js"></script>
+<script src="lib/struct.js"></script>
+<script src="lib/github.js"></script>
 <script src="shell.js"></script>
 </body></html>

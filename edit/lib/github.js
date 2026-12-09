@@ -1,0 +1,137 @@
+/* GitHub access and the publish builder. Only the owner's repo, branch main (production).
+   read/headSha/commit talk to the REST API with a token; build() turns an editor state into the files to commit and is pure
+   (DOM parsing is injected), so a queued job {page, state, baseSha} can be rebuilt and replayed later (Task 11).
+   Browser: window.SOF.github. Node: module.exports. */
+(function () {
+'use strict';
+var API = 'https://api.github.com/repos/5gsmggjstg-ctrl/soundoff-fm';
+var OWNER = '5gsmggjstg-ctrl';
+var node = typeof module !== 'undefined' && module.exports;
+function dep(n) { return node ? require('./' + n + '.js') : window.SOF[n]; }
+
+function fail(r, j) {
+  var e = new Error((j && j.message) || ('GitHub answered ' + r.status));
+  e.status = r.status; return e;
+}
+function call(method, path, token, body) {
+  var h = { Accept: 'application/vnd.github+json' };
+  if (token) h.Authorization = 'Bearer ' + token;
+  if (body) h['Content-Type'] = 'application/json';
+  return fetch(path.charAt(0) === '@' ? 'https://api.github.com' + path.slice(1) : API + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; });
+  });
+}
+function ok(x) { if (!x.r.ok) throw fail(x.r, x.j); return x.j; }
+function enc(s) { var b = new TextEncoder().encode(s), o = ''; for (var i = 0; i < b.length; i++) o += String.fromCharCode(b[i]); return btoa(o); }
+function dec(b) { var o = atob(String(b).replace(/\s/g, '')), u = new Uint8Array(o.length); for (var i = 0; i < o.length; i++) u[i] = o.charCodeAt(i); return new TextDecoder().decode(u); }
+function stale() { var e = new Error('Changed on GitHub since you opened it'); e.stale = true; return e; }
+
+/* {text, sha} of a file at ref (default main); null when it does not exist */
+function read(path, token, ref) {
+  return call('GET', '/contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(ref || 'main'), token).then(function (x) {
+    if (x.r.status === 404) return null;
+    var j = ok(x); return { text: dec(j.content || ''), sha: j.sha };
+  });
+}
+function headSha(token) { return call('GET', '/git/ref/heads/main', token).then(function (x) { return ok(x).object.sha; }); }
+/* login of the account a token belongs to */
+function login(token) { return call('GET', '@/user', token).then(function (x) { return ok(x).login; }); }
+
+/* One commit on main with every file, on top of parentSha. A 422 on the ref update means main moved: if the move touched none of
+   our paths, build the same commit on the new head; otherwise throw {stale:true}. */
+function commit(o) {
+  var token = o.token, files = o.files;
+  var blobs = Promise.all(files.map(function (f) {
+    return call('POST', '/git/blobs', token, { content: enc(f.text), encoding: 'base64' }).then(function (x) { return { path: f.path, sha: ok(x).sha }; });
+  }));
+  function attempt(parent, left) {
+    return blobs.then(function (bl) {
+      return call('GET', '/git/commits/' + parent, token).then(function (x) {
+        return call('POST', '/git/trees', token, {
+          base_tree: ok(x).tree.sha,
+          tree: bl.map(function (b) { return { path: b.path, mode: '100644', type: 'blob', sha: b.sha }; })
+        });
+      }).then(function (x) {
+        return call('POST', '/git/commits', token, { message: o.message, tree: ok(x).sha, parents: [parent] });
+      }).then(function (x) {
+        var c = ok(x);
+        return call('PATCH', '/git/refs/heads/main', token, { sha: c.sha, force: false }).then(function (u) {
+          if (u.r.ok) return { sha: c.sha, url: c.html_url || ('https://github.com/' + OWNER + '/soundoff-fm/commit/' + c.sha) };
+          if (u.r.status !== 422 || left <= 0) throw fail(u.r, u.j);
+          return headSha(token).then(function (nh) {
+            if (nh === parent) throw fail(u.r, u.j);
+            return call('GET', '/compare/' + parent + '...' + nh, token).then(function (cx) {
+              var changed = ok(cx).files || [];
+              if (changed.length >= 300 || changed.some(function (f) { return files.some(function (g) { return g.path === f.filename; }); })) throw stale();
+              return attempt(nh, left - 1);
+            });
+          });
+        });
+      });
+    });
+  }
+  return o.parentSha ? attempt(o.parentSha, 3) : headSha(token).then(function (h) { return attempt(h, 3); });
+}
+
+/* repo paths of a page's five files; test pages stay under test/ */
+function paths(page) {
+  var t = page.indexOf('test/') === 0, pre = t ? 'test/' : '', name = t ? page.slice(5) : page;
+  return {
+    html: page + '.html', pageJson: pre + 'design/' + name + '.json', pageCss: pre + 'design/' + name + '.css',
+    siteJson: pre + 'design/site.json', siteCss: pre + 'design/site.css'
+  };
+}
+
+function isEmpty(o) { return !o || Object.keys(o).length === 0; }
+function tidyPage(M, m) {
+  m = JSON.parse(JSON.stringify(m || M.emptyPage())); m.v = 1;
+  ['desktop', 'phone', 'fmt'].forEach(function (k) { if (isEmpty(m[k])) delete m[k]; });
+  if (!m.groups || !m.groups.length) delete m.groups;
+  return m;
+}
+function tidySite(M, s) {
+  s = JSON.parse(JSON.stringify(s || M.emptySite())); s.v = 1;
+  if (s.styles) ['desktop', 'phone'].forEach(function (k) { if (isEmpty(s.styles[k])) delete s.styles[k]; });
+  if (isEmpty(s.styles)) delete s.styles;
+  if (isEmpty(s.ix)) delete s.ix;
+  return s;
+}
+function parseJSON(t) { try { return JSON.parse(t); } catch (e) { return null; } }
+
+/* job {page, state}; cur {html, pageJson, pageCss, siteJson, siteCss}: each file's text on main, null when absent;
+   parse(htmlText) -> Document. Returns {files:[{path, text}] (changed only), unknown:[text-edit ids not in the page]}.
+   JSON files compare by meaning (so `{"v":1}` equals an empty model); CSS compares as text, an absent file counts as empty. */
+function build(job, cur, parse) {
+  var M = dep('model'), SER = dep('serialize'), ST = dep('struct'), P = paths(job.page), s = job.state || {}, out = [], unknown = [];
+  function add(path, text, old) { if (text !== old) out.push({ path: path, text: text }); }
+
+  var src = cur.html, edits = {};
+  if (src != null) {
+    var probe = parse(src), ids = {};
+    ST.apply(probe, s.struct);
+    [].forEach.call(probe.querySelectorAll('[data-b]'), function (e) { ids[e.getAttribute('data-b')] = 1; });
+    Object.keys(s.text || {}).forEach(function (id) { if (ids[id]) edits[id] = s.text[id]; else unknown.push(id); });
+    var plain = parse(src), moved = SER.cleanBodyHTML(probe) !== SER.cleanBodyHTML(plain); // did the structure change anything?
+    if (Object.keys(edits).length || moved) {
+      var html = SER.applyTextEdits(src, edits, function (t) { var d = parse(t); ST.apply(d, s.struct); return d; });
+      add(P.html, html, src);
+    }
+  }
+  var kindOf = function (id) {
+    var d = kindOf.doc, e = d && d.querySelector('[data-b="' + String(id).replace(/["\\]/g, '\\$&') + '"]'), t = e && e.tagName;
+    return t === 'H1' ? 'heading' : t === 'DETAILS' ? 'sub' : t === 'P' ? 'body' : null;
+  };
+  if (src != null) { kindOf.doc = parse(src); ST.apply(kindOf.doc, s.struct); }
+
+  var page = tidyPage(M, s.page), site = tidySite(M, s.site);
+  var oldPage = tidyPage(M, cur.pageJson == null ? null : parseJSON(cur.pageJson)), oldSite = tidySite(M, cur.siteJson == null ? null : parseJSON(cur.siteJson));
+  if (M.stringify(oldPage) !== M.stringify(page)) out.push({ path: P.pageJson, text: M.stringify(page) });
+  if (M.stringify(oldSite) !== M.stringify(site)) out.push({ path: P.siteJson, text: M.stringify(site) });
+  add(P.pageCss, M.pageCSS(s.page, kindOf), cur.pageCss == null ? M.pageCSS(M.emptyPage()) : cur.pageCss);
+  add(P.siteCss, M.siteCSS(s.site), cur.siteCss == null ? M.siteCSS(M.emptySite()) : cur.siteCss);
+  return { files: out, unknown: unknown };
+}
+
+var api = { OWNER: OWNER, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login };
+if (node) module.exports = api; else { window.SOF = window.SOF || {}; window.SOF.github = api; }
+})();

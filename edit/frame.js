@@ -392,6 +392,7 @@ d.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = 
 d.addEventListener('keydown', function (e) {
   var k = e.key;
   if ((e.ctrlKey || e.metaKey) && ['=', '+', '-', '0'].indexOf(k) >= 0 && SH) { e.preventDefault(); SH.key(k === '+' ? '=' : k); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (k || '').toLowerCase() === 's' && SH && SH.save) { e.preventDefault(); SH.save(); return; }
   if (k === 'Escape' && sel.length) select([]);
 });
 
