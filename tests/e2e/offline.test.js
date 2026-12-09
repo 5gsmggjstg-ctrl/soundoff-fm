@@ -226,18 +226,23 @@ function slowProxy() {
 
 test('a slow online network still returns the fresh response, never the cached copy', async () => {
   const px = await slowProxy();
-  const ctx = await ctxOf();
-  const page = await ctx.newPage();
-  await page.goto(px.url + '/edit/#services');
-  assert.strictEqual(await swReady(page), true);
-  await page.reload(); // now controlled by the worker
-  assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page is controlled');
-  px.path = '/design/index.json'; px.body = '{"fresh":true}'; px.delay = 6500;
-  const t = Date.now();
-  const got = await page.evaluate(() => fetch('/design/index.json').then((r) => r.text()));
-  assert.ok(Date.now() - t >= 6000, 'the request really was slow');
-  assert.strictEqual(got, '{"fresh":true}', 'network answer, not the cache');
-  await ctx.close(); await px.close();
+  let ctx = null;
+  try {
+    ctx = await ctxOf();
+    const page = await ctx.newPage();
+    await page.goto(px.url + '/edit/#services');
+    assert.strictEqual(await swReady(page), true);
+    await page.reload(); // now controlled by the worker
+    assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page is controlled');
+    px.path = '/design/index.json'; px.body = '{"fresh":true}'; px.delay = 6500;
+    const t = Date.now();
+    const got = await page.evaluate(() => fetch('/design/index.json').then((r) => r.text()));
+    assert.ok(Date.now() - t >= 6000, 'the request really was slow');
+    assert.strictEqual(got, '{"fresh":true}', 'network answer, not the cache');
+  } finally {
+    if (ctx) await ctx.close();
+    await px.close();
+  }
 });
 
 test('an HTTP error response passes through; only a network failure falls back to the cache', async () => {
@@ -249,10 +254,34 @@ test('an HTTP error response passes through; only a network failure falls back t
 
 test('a cache:no-store fetch is never answered from the cache, even offline', async () => {
   /* Playwright turns the browser cache off while any route is active, which makes every request look like cache:'reload' to the
-     worker. So this context has no routes (and no token, so the editor sends nothing to GitHub); it only talks to the local server. */
+     worker. So this context drops the helper's abort route (unrouteAll) and blocks non-local requests in the page instead: an init
+     script wraps fetch and XMLHttpRequest.open in every page and frame, records each non-local URL in window.__blocked and refuses it.
+     The context has no token, but baseline() still makes one unauthenticated GitHub read on each load (github.js call() sends it
+     without a token), so that GET is the only non-local attempt allowed. Anything else, or any write, fails the test. */
+  const LOCAL = /^(https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)|data:|blob:|about:)/;
+  const GH_READ = 'GET https://api.github.com/repos/5gsmggjstg-ctrl/soundoff-fm/git/ref/heads/main';
   const b = await browser();
   const ctx = await b.newContext({ serviceWorkers: 'allow' });
   await ctx.unrouteAll();
+  await ctx.addInitScript((local) => {
+    const LOCAL = new RegExp(local);
+    window.__blocked = [];
+    const abs = (u) => { try { return new URL(String(u), location.href).href; } catch (e) { return String(u); } };
+    const refuse = (method, u) => { window.__blocked.push(method + ' ' + u); return new TypeError('blocked by test: ' + u); };
+    const realFetch = window.fetch;
+    window.fetch = function (input, init) {
+      const u = abs(input && input.url !== undefined ? input.url : input);
+      const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      if (!LOCAL.test(u)) return Promise.reject(refuse(method, u));
+      return realFetch.apply(this, arguments);
+    };
+    const realOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, u) {
+      const a = abs(u);
+      if (!LOCAL.test(a)) throw refuse(String(method).toUpperCase(), a);
+      return realOpen.apply(this, arguments);
+    };
+  }, LOCAL.source);
   const page = await ctx.newPage();
   await page.goto(srv.url + '/edit/#services');
   assert.strictEqual(await swReady(page), true);
@@ -264,6 +293,12 @@ test('a cache:no-store fetch is never answered from the cache, even offline', as
   for (const u of ['/design/index.json', '/design/services.json']) {
     const ns = await page.evaluate((u) => fetch(u, { cache: 'no-store' }).then(() => 'served', () => 'failed'), u);
     assert.strictEqual(ns, 'failed', u + ' with no-store must not come from the cache');
+  }
+  /* window.__blocked resets on each navigation, so this checks the last load of the shell and of every frame */
+  for (const f of page.frames()) {
+    const blocked = await f.evaluate(() => window.__blocked);
+    assert.ok(Array.isArray(blocked), 'the block stub is installed in ' + f.url());
+    for (const x of blocked) assert.strictEqual(x, GH_READ, 'no non-local request besides the unauthenticated read (' + f.url() + ')');
   }
   await ctx.close();
 });
