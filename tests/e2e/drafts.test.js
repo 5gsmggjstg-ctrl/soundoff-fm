@@ -1,0 +1,273 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { serve, browser, mockGitHub } = require('../helpers.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+let srv;
+test.before(async () => { srv = await serve(ROOT); });
+test.after(async () => { await srv.close(); });
+
+const P = 'a-sound-identity-for';
+const frameOf = (page) => page.frames().find((f) => f.url().endsWith('/services'));
+async function ready(page) {
+  await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  const fr = frameOf(page);
+  await fr.waitForFunction(() => window.SOFframe && window.SOFframe.history && document.querySelector('[data-b=process]'));
+  await page.waitForFunction(() => SOFshell.draftsReady, null, { timeout: 8000 });
+  return fr;
+}
+async function open(files) {
+  const b = await browser();
+  const ctx = await b.newContext({ viewport: { width: 1600, height: 1100 } });
+  const page = await ctx.newPage();
+  const gh = await mockGitHub(page, files || { 'services.html': fs.readFileSync(path.join(ROOT, 'services.html'), 'utf8') });
+  await page.goto(srv.url + '/edit/#services');
+  const fr = await ready(page);
+  await page.evaluate(() => SOFshell.pinch(1, 640, 400));
+  return { ctx, page, fr, gh };
+}
+const st = (s) => s.fr.evaluate(() => SOFframe.state());
+const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
+const ids = (s) => s.fr.evaluate(() => SOFframe.blocks());
+async function toScreen(s, x, y) {
+  const o = await s.page.evaluate(() => { const r = document.querySelector('#fr').getBoundingClientRect(); return { l: r.left, t: r.top, z: SOFshell.zoom }; });
+  return { x: o.l + x * o.z, y: o.t + y * o.z };
+}
+async function centre(s, id) {
+  const r = await s.fr.evaluate((id) => {
+    const el = document.querySelector('[data-b="' + id + '"]'); el.scrollIntoView({ block: 'center' });
+    const b = el.getBoundingClientRect(); return { x: b.left + Math.min(b.width, 200) / 2, y: b.top + b.height / 2 };
+  }, id);
+  return toScreen(s, r.x, r.y);
+}
+async function drag(s, id, dx, dy) {
+  const c = await centre(s, id);
+  await s.page.mouse.move(c.x, c.y); await s.page.mouse.down();
+  await s.page.mouse.move(c.x + dx, c.y + dy, { steps: 8 }); await s.page.mouse.up();
+}
+async function resizeBy(s, dx) {
+  const h = await s.fr.evaluate(() => { const r = document.querySelector('#sof-ov .rz').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const c = await toScreen(s, h.x, h.y);
+  await s.page.mouse.move(c.x, c.y); await s.page.mouse.down();
+  await s.page.mouse.move(c.x - dx, c.y, { steps: 8 }); await s.page.mouse.up();
+}
+const undo = (s) => s.page.click('#undo');
+const redo = (s) => s.page.click('#redo');
+const pos = (s) => s.fr.evaluate(() => { const x = SOFframe.history.export(); return [x.i, x.stack.length]; });
+const draft = (s) => s.page.evaluate(() => SOF.store.getDraft('services'));
+const waitDraft = (s, n, at) => s.page.evaluate(async ([n, at]) => {
+  for (let k = 0; k < 120; k++) { const d = await SOF.store.getDraft('services'); if (d && d.hist.stack.length >= n && (at == null || d.hist.i === at)) return true; await new Promise((r) => setTimeout(r, 50)); }
+  throw new Error('no draft saved');
+}, [n, at]);
+const norm = (x) => JSON.stringify(x);
+
+test('move, resize, bold: Undo x3 returns to the original, Redo x3 restores it', async () => {
+  const s = await open();
+  const orig = norm(await st(s));
+  await drag(s, P, 60, 40);
+  await resizeBy(s, 80);
+  assert.ok(await act(s, 'b'));
+  const final = norm(await st(s));
+  assert.notStrictEqual(final, orig);
+  assert.deepStrictEqual(await pos(s), [3, 4]);
+  await undo(s); await undo(s); await undo(s);
+  assert.strictEqual(norm(await st(s)), orig);
+  assert.strictEqual(await s.page.$eval('#undo', (b) => b.disabled), true);
+  await redo(s); await redo(s); await redo(s);
+  assert.strictEqual(norm(await st(s)), final);
+  assert.strictEqual(await s.page.$eval('#redo', (b) => b.disabled), true);
+  await s.ctx.close();
+});
+
+test('a new action after Undo drops the redo branch; history is capped at 80', async () => {
+  const s = await open();
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  for (let i = 0; i < 90; i++) await act(s, i % 2 ? 'dn' : 'up').then(() => s.fr.evaluate(() => SOFframe.select(['process'])));
+  assert.strictEqual((await pos(s))[1], 80);
+  await undo(s);
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await act(s, 'i');
+  assert.strictEqual(await s.page.$eval('#redo', (b) => b.disabled), true);
+  await s.ctx.close();
+});
+
+test('Undo restores a Delete and a Duplicate (structure, not just layout)', async () => {
+  const s = await open();
+  const before = await ids(s);
+  await s.fr.evaluate(() => SOFframe.select(['step-live']));
+  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'dup'));
+  const afterDup = await ids(s);
+  assert.strictEqual(afterDup.length, before.length + 1);
+  const copy = afterDup.find((i) => before.indexOf(i) < 0);
+  assert.strictEqual(afterDup.indexOf(copy), afterDup.indexOf('step-live') + 1);
+  await s.fr.evaluate(() => SOFframe.select(['step-research']));
+  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'del'));
+  assert.strictEqual((await ids(s)).includes('step-research'), false);
+  await undo(s);
+  assert.deepStrictEqual(await ids(s), afterDup, 'delete undone, in place');
+  await undo(s);
+  assert.deepStrictEqual(await ids(s), before, 'duplicate undone');
+  await redo(s);
+  assert.deepStrictEqual(await ids(s), afterDup);
+  // the knockout clone was rebuilt to match
+  await s.fr.waitForFunction((c) => !!document.querySelector('.cl [data-b="' + c + '"]'), copy);
+  // a restored block still toggles (site.js delegation intact)
+  await s.fr.evaluate(() => document.querySelector('[data-b="step-live"] summary').click());
+  await s.ctx.close();
+});
+
+test('Open by default is undoable', async () => {
+  const s = await open();
+  await s.fr.evaluate(() => SOFframe.select(['step-live']));
+  await act(s, 'more'); await act(s, 'open');
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="step-live"]').getAttribute('data-ed-open')), '0');
+  await undo(s);
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="step-live"]').hasAttribute('data-ed-open')), false);
+  await redo(s);
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="step-live"]').getAttribute('data-ed-open')), '0');
+  await s.ctx.close();
+});
+
+test('Undo restores text (and Redo reapplies it)', async () => {
+  const s = await open();
+  const original = await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').innerHTML, P);
+  const c = await centre(s, P);
+  await s.page.mouse.dblclick(c.x, c.y);
+  await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
+  await s.page.keyboard.type(' HELLO');
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="done"]').click());
+  await s.page.waitForFunction(() => !document.querySelector('#undo').disabled);
+  const edited = await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').innerHTML, P);
+  assert.ok(edited.includes('HELLO'));
+  await undo(s);
+  assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').innerHTML.replace(/ contenteditable="[^"]*"| spellcheck="[^"]*"/g, ''), P), original);
+  assert.strictEqual((await st(s)).text[P], undefined);
+  await redo(s);
+  assert.ok((await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').innerHTML, P)).includes('HELLO'));
+  assert.ok((await st(s)).text[P].includes('HELLO'));
+  await s.ctx.close();
+});
+
+test('slider drags are one history step', async () => {
+  const s = await open();
+  await s.page.click('#tsBtn');
+  await s.page.click('#ts details:nth-of-type(2) summary');
+  await s.page.waitForSelector('#ixMs');
+  await s.page.evaluate(() => { const r = document.querySelector('#ixMs'); [100, 200, 300, 400].forEach((v) => { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.strictEqual((await st(s)).site.ix.hoverMs, 400);
+  assert.deepStrictEqual(await pos(s), [1, 2]);
+  await undo(s);
+  assert.strictEqual(((await st(s)).site.ix || {}).hoverMs, undefined);
+  await s.ctx.close();
+});
+
+test('Ctrl+Z in the frame undoes a move; Ctrl+Z while typing in a text block does not trigger editor undo', async () => {
+  const s = await open();
+  const orig = norm((await st(s)).page);
+  await drag(s, P, 50, 30);
+  assert.notStrictEqual(norm((await st(s)).page), orig);
+  await s.fr.evaluate(() => document.body.focus());
+  await s.page.keyboard.press('Control+z');
+  assert.strictEqual(norm((await st(s)).page), orig);
+  await s.page.keyboard.press('Control+Shift+z');
+  assert.notStrictEqual(norm((await st(s)).page), orig);
+  // typing: native text undo, editor history untouched
+  const c = await centre(s, P);
+  await s.page.mouse.dblclick(c.x, c.y);
+  await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
+  const moved = norm((await st(s)).page), before = await pos(s);
+  await s.page.keyboard.type('zzz');
+  await s.page.keyboard.press('Control+z');
+  assert.strictEqual(norm((await st(s)).page), moved, 'layout not undone');
+  assert.strictEqual(await s.fr.evaluate(() => SOFframe.editing()), P, 'still editing');
+  assert.ok(!(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').textContent, P)).includes('zzz'), 'native undo removed typing');
+  assert.ok((await pos(s))[0] <= before[0] + 1);
+  await s.ctx.close();
+});
+
+test('reload keeps a duplicated block, the edits and the history position', async () => {
+  const s = await open();
+  await s.fr.evaluate(() => SOFframe.select(['step-live']));
+  await act(s, 'more'); await act(s, 'dup');
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await act(s, 'b');
+  await s.fr.evaluate(() => SOFframe.select([]));
+  await drag(s, P, 40, 20);
+  await undo(s);
+  const want = { state: norm(await st(s)), ids: await ids(s), p: await pos(s) };
+  assert.deepStrictEqual(want.p, [2, 4]);
+  await waitDraft(s, 4, 2);
+  const d = await draft(s);
+  assert.strictEqual(d.baseSha.length, 40);
+  await s.page.reload();
+  const fr = await ready(s.page);
+  s.fr = fr;
+  assert.deepStrictEqual(await ids(s), want.ids);
+  assert.strictEqual(norm(await st(s)), want.state);
+  assert.deepStrictEqual(await pos(s), want.p);
+  await redo(s);
+  assert.notStrictEqual(norm(await st(s)), want.state);
+  await s.ctx.close();
+});
+
+test('draft with a different baseSha: card offers Restore anyway / Discard and applies nothing until chosen', async () => {
+  const files = { 'services.html': fs.readFileSync(path.join(ROOT, 'services.html'), 'utf8') };
+  const s = await open(files);
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await act(s, 'b');
+  const edited = norm(await st(s));
+  await waitDraft(s, 2);
+  files['services.html'] += '\n<!-- changed on GitHub -->';
+  await s.page.reload();
+  await s.page.waitForSelector('#draftCard:not([hidden])', { timeout: 8000 });
+  const fr = frameOf(s.page); s.fr = fr;
+  await fr.waitForFunction(() => window.SOFframe && window.SOFframe.history);
+  assert.ok((await s.page.textContent('#draftCard')).includes('Restore anyway'));
+  assert.ok((await s.page.textContent('#draftCard')).includes('Discard'));
+  assert.deepStrictEqual((await st(s)).page.desktop, {}, 'nothing applied yet');
+  assert.deepStrictEqual(await pos(s), [0, 1]);
+  assert.ok(await draft(s), 'draft kept while the card is open');
+  await s.page.click('#draftRestore');
+  await s.page.waitForSelector('#draftCard', { state: 'hidden' });
+  assert.strictEqual(norm(await st(s)), edited);
+  // the draft now belongs to the new version: no card on the next reload
+  await s.page.evaluate(() => SOFshell.flushDraft());
+  await s.page.reload(); await ready(s.page);
+  assert.strictEqual(await s.page.$eval('#draftCard', (e) => e.hidden), true);
+  await s.ctx.close();
+});
+
+test('Discard drops the stale draft', async () => {
+  const files = { 'services.html': fs.readFileSync(path.join(ROOT, 'services.html'), 'utf8') };
+  const s = await open(files);
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await act(s, 'b');
+  await waitDraft(s, 2);
+  files['services.html'] += '\n';
+  await s.page.reload();
+  await s.page.waitForSelector('#draftCard:not([hidden])', { timeout: 8000 });
+  await s.page.click('#draftDiscard');
+  await s.page.waitForSelector('#draftCard', { state: 'hidden' });
+  s.fr = frameOf(s.page);
+  assert.deepStrictEqual((await st(s)).page.fmt, {});
+  assert.strictEqual(await draft(s), null);
+  await s.ctx.close();
+});
+
+test('unknown sha (offline): the draft restores silently', async () => {
+  const s = await open();
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await act(s, 'b');
+  await waitDraft(s, 2);
+  const edited = norm(await st(s));
+  await s.page.unroute('https://api.github.com/**');
+  await s.page.route('https://api.github.com/**', (r) => r.abort());
+  await s.page.reload();
+  s.fr = await ready(s.page);
+  assert.strictEqual(norm(await st(s)), edited);
+  assert.strictEqual(await s.page.$eval('#draftCard', (e) => e.hidden), true);
+  await s.ctx.close();
+});

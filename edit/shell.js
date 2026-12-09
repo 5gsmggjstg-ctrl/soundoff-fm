@@ -7,7 +7,9 @@ var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
 var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
-var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/frame.js', '/edit/text.js'];
+var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/lib/struct.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js'];
+var REPO = 'https://api.github.com/repos/5gsmggjstg-ctrl/soundoff-fm/contents/';
+var store = window.SOF && window.SOF.store;
 var LS = 'sof-edit-screen';
 
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
@@ -48,7 +50,73 @@ function fit() { zoom = null; lay(); }
 S.wheel = function (dy, x, y) { var p = fromFrame(x, y); setZoom(sc * step(dy), p[0], p[1]); };
 S.pinch = function (scale, x, y) { var p = fromFrame(x, y); setZoom(scale, p[0], p[1]); };
 S.key = function (k) { if (k === '0') fit(); else setZoom(k === '-' ? sc / 1.25 : sc * 1.25); };
-S.changed = function () { drawStyles(); };
+S.changed = function () { drawStyles(); pill(); saveSoon(); };
+S.histChanged = function () { pill(); saveSoon(); };
+S.undo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.undo(); };
+S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.redo(); };
+function pill() {
+  var h = S.ready && frameApi(); h = h && h.history;
+  $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
+}
+$('#undo').onclick = function () { S.undo(); };
+$('#redo').onclick = function () { S.redo(); };
+addEventListener('keydown', function (e) {
+  var t = e.target;
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || (e.key || '').toLowerCase() !== 'z') return;
+  if (t && (t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
+  e.preventDefault(); if (e.shiftKey) S.redo(); else S.undo();
+});
+
+/* ---- drafts: the current state and history position per page, autosaved ---- */
+var base = null, armed = false, saveT = 0;
+var filePath = function (p) { return p + '.html'; };
+function currentSha(p) { // sha of the page's file on main; null when unknown (offline, rate limit)
+  var h = { Accept: 'application/vnd.github+json' }, tk = null, ac = window.AbortController ? new AbortController() : null;
+  try { tk = localStorage.getItem('sof-edit-token'); } catch (e) { /* private mode */ }
+  if (tk) h.Authorization = 'Bearer ' + tk;
+  var to = setTimeout(function () { if (ac) ac.abort(); }, 4000);
+  return fetch(REPO + encodeURI(filePath(p)) + '?ref=main', { headers: h, signal: ac && ac.signal })
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return (j && j.sha) || null; }, function () { return null; })
+    .then(function (v) { clearTimeout(to); return v; });
+}
+S.currentSha = currentSha;
+function saveDraft() {
+  clearTimeout(saveT); saveT = 0;
+  var f = armed && S.ready && frameApi(); if (!f || !f.history || !store) return Promise.resolve(false);
+  var page = S.page, hist = f.history.export();
+  if (hist.stack.length < 2) return Promise.resolve(false);
+  return store.putDraft(page, { baseSha: base, state: f.state(), t: Date.now(), hist: hist }).catch(function () { return false; });
+}
+function saveSoon() { if (armed && !saveT) saveT = setTimeout(saveDraft, 400); }
+S.flushDraft = saveDraft;
+function arm() { armed = true; S.draftsReady = true; pill(); }
+function showCard(on) { $('#draftCard').hidden = !on; $('#draftScrim').hidden = !on; }
+function restoreDraft(dr, sha, p) {
+  var f = frameApi();
+  if (f && f.history && dr.hist) f.history.restore(dr.hist); else if (f) f.load(dr.state);
+  base = sha || dr.baseSha || null; arm();
+}
+function startDraft(p, pending, my) {
+  armed = false; S.draftsReady = false; base = null; clearTimeout(saveT); saveT = 0; showCard(false);
+  return pending.then(function (r) {
+    if (my !== token) return;
+    var dr = r[0], sha = r[1];
+    if (!dr) { base = sha; arm(); return; }
+    if (sha && dr.baseSha && sha !== dr.baseSha) {
+      showCard(true);
+      var done = function (keep) {
+        showCard(false);
+        if (my !== token) return;
+        if (keep) restoreDraft(dr, sha, p);
+        else { base = sha; store.clearDraft(p).then(arm, arm); }
+      };
+      $('#draftRestore').onclick = function () { done(true); };
+      $('#draftDiscard').onclick = function () { done(false); };
+      return;
+    }
+    restoreDraft(dr, sha, p);
+  });
+}
 
 $('#zIn').onclick = function () { setZoom(sc * 1.25); };
 $('#zOut').onclick = function () { setZoom(sc / 1.25); };
@@ -91,10 +159,11 @@ function loadPage() {
   var p = decodeURIComponent(location.hash.replace(/^#/, ''));
   var known = PAGES.indexOf(p) >= 0;
   $('#pages').hidden = known;
-  S.ready = false;
+  S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
   if (!known) { S.page = ''; return; }
   S.page = p;
   var my = ++token;
+  var pending = Promise.all([store ? store.getDraft(p).catch(function () { return null; }) : null, currentSha(p)]); // while the page loads
   fr.addEventListener('load', function onload() {
     fr.removeEventListener('load', onload);
     if (my !== token) return;
@@ -102,7 +171,8 @@ function loadPage() {
     SCRIPTS.reduce(function (pr, src) { return pr.then(function () { return my === token ? inject(doc, src) : null; }); }, Promise.resolve())
       .then(function () {
         if (my !== token) return;
-        S.ready = true; drawStyles();
+        S.ready = true; drawStyles(); pill();
+        startDraft(p, pending, my);
       });
   });
   fr.contentWindow.location.replace(pageUrl(p));
@@ -116,7 +186,7 @@ function setScreen(v) {
   zoom = null; lay();
   try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* frame not ready */ }
   var f = S.ready && frameApi(); if (f) { f.render(); }
-  drawStyles();
+  drawStyles(); pill();
 }
 $('#vDesk').onclick = function () { setScreen('desktop'); };
 $('#vPhone').onclick = function () { setScreen('phone'); };
@@ -141,10 +211,11 @@ function build() {
     var key = b.parentNode.getAttribute('data-style'), st = f.state().site, cur = ((st.styles[S.screen] || {})[key]) || DEF[key];
     f.setStyle(key, Math.max(8, Math.min(120, cur + (b.getAttribute('data-a') === 'up' ? 1 : -1))));
   });
-  var ix = function (id, key, conv) {
-    $(id).addEventListener('input', function (e) { var f = frameApi(), p = {}; p[key] = conv ? conv(e.target.value) : e.target.value; if (f) f.setIx(p); });
+  var ix = function (id, key, conv, live) { // sliders are live while dragging; their release ('change') is the history step
+    $(id).addEventListener('input', function (e) { var f = frameApi(), p = {}; p[key] = conv ? conv(e.target.value) : e.target.value; if (f) f.setIx(p, live); });
+    if (live) $(id).addEventListener('change', function () { var f = frameApi(); if (f && f.history) f.history.commit(); });
   };
-  ix('#ixMs', 'hoverMs', Number); ix('#ixHov', 'hover'); ix('#ixEz', 'ease'); ix('#anFade', 'fadeMs', Number);
+  ix('#ixMs', 'hoverMs', Number, true); ix('#ixHov', 'hover'); ix('#ixEz', 'ease'); ix('#anFade', 'fadeMs', Number, true);
   $('#ixHov').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ hover: this.value }); });
   $('#ixEz').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ ease: this.value }); });
   $('#anFade').addEventListener('change', function () { var f = frameApi(); if (f) f.replay(); });
@@ -170,10 +241,12 @@ pops.forEach(function (pr) {
   };
 });
 $('#reset').onclick = function () {
-  try {
+  var gone = store ? Promise.all(PAGES.map(function (p) { return store.clearDraft(p); })) : Promise.resolve();
+  armed = false;
+  gone.catch(function () {}).then(function () { try {
     Object.keys(localStorage).filter(function (k) { return k.indexOf('sof-edit') === 0; }).forEach(function (k) { localStorage.removeItem(k); });
   } catch (e) { /* ignore */ }
-  location.reload();
+  location.reload(); });
 };
 PAGES.forEach(function (p) {
   var a = document.createElement('a'); a.href = '#' + p; a.textContent = p; $('#pages').appendChild(a);

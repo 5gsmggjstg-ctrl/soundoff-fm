@@ -222,6 +222,7 @@ d.addEventListener('pointerup', function (e) {
 F.onChange(function (k) { if (k === 'select' && editId && F.selected().indexOf(editId) < 0) end(); });
 
 F.edit = edit;
+F.endEdit = end;
 F.editing = function () { return editId; };
 F.textBar = textBar;
 })();

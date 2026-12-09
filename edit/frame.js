@@ -3,11 +3,12 @@
    Positions are written to the page model (x,w in % of the column, y in px) and compiled to #sof-live. */
 (function () {
 'use strict';
-var d = document, M = window.SOF.model, SN = window.SOF.snap, SH = parent.SOFshell;
+var d = document, M = window.SOF.model, SN = window.SOF.snap, ST = window.SOF.struct, SH = parent.SOFshell;
 var BLOCKS = 'body>main#info .wrap>*,#book>h1,#book>form';
 var BLUE = '#3d8bff', YELLOW = '#ffd400', MIN_W = 10, KEEP = 40, STEP = 4;
 
 var st = { page: M.emptyPage(), site: M.emptySite(), text: {} };
+var orig = [], origOuter = {}, origInner = {}; // the file's own blocks: ids, and their HTML to bring back after a Delete or text change
 var sel = [], listeners = [], drag = null, mq = null, blockClick = false;
 var touches = {}, nTouch = 0, pinch = null, raf = 0, menuOpen = false;
 var NAMES = { heading: 'Heading', sub: 'Subheading', body: 'Body' };
@@ -74,14 +75,14 @@ function render() {
   if (d.head.lastElementChild !== live) d.head.appendChild(live);
   draw();
 }
-function emit(kind) {
+function emit(kind, live) { // live: an in-progress gesture (slider drag) that history waits to see settle
   if (kind === 'text') { if (SH && SH.changed) SH.changed(); }
   if (kind === 'model') {
     render();
     dispatchEvent(new Event('resize'));
     if (SH && SH.changed) SH.changed();
   }
-  listeners.slice().forEach(function (fn) { try { fn(kind); } catch (e) { /* listener errors must not break editing */ } });
+  listeners.slice().forEach(function (fn) { try { fn(kind, live); } catch (e) { /* listener errors must not break editing */ } });
 }
 
 /* ---- selection ---- */
@@ -398,14 +399,31 @@ addEventListener('resize', schedule);
 d.addEventListener('toggle', schedule, true);
 if (window.ResizeObserver) new ResizeObserver(schedule).observe(d.body);
 
+/* ---- structure and text back into the DOM (Undo, Redo, draft restore) ---- */
+orig = blocks().map(idOf);
+blocks().forEach(function (e) { origOuter[idOf(e)] = ST.cleanOuter(e); origInner[idOf(e)] = ST.cleanInner(e); });
+function innerOf(html) { var t = d.createElement('template'); t.innerHTML = html; return t.content.firstElementChild ? ST.cleanInner(t.content.firstElementChild) : ''; }
+function restoreDom(s) {
+  ST.apply(d, s, origOuter);
+  blocks().forEach(function (e) {
+    var id = idOf(e), want = st.text[id];
+    if (want == null) want = s.added && s.added[id] != null ? innerOf(s.added[id]) : origInner[id];
+    if (want != null && ST.cleanInner(e) !== want) e.innerHTML = want;
+  });
+}
+
 window.SOFframe = {
-  state: function () { return clone(st); },
+  /* page, site, text (innerHTML of edited blocks) and struct (see lib/struct.js: block order, added blocks, open-by-default) */
+  state: function () { var o = clone(st); o.struct = ST.capture(d, orig); return o; },
   load: function (s) {
     s = s || {};
+    if (window.SOFframe.endEdit) window.SOFframe.endEdit();
     st = { page: clone(s.page && s.page.desktop ? s.page : M.emptyPage()), site: clone(s.site && s.site.v ? s.site : M.emptySite()), text: clone(s.text || {}) };
     ['desktop', 'phone', 'fmt'].forEach(function (k) { st.page[k] = st.page[k] || {}; });
     st.page.groups = st.page.groups || [];
+    if (s.struct) restoreDom(s.struct);
     sel = []; render(); dispatchEvent(new Event('resize')); emit('select');
+    if (SH && SH.changed) SH.changed();
   },
   select: select,
   selected: function () { return sel.slice(); },
@@ -415,13 +433,14 @@ window.SOFframe = {
   blocks: function () { return blocks().map(idOf); },
   render: render,
   redraw: draw,
+  dragging: function () { return !!(drag && drag.moved); },
   ui: {
     ov: ov, byId: byId, kindOf: kindOf, docRect: docRect, zoom: zoom, btn: btn, fmtOf: fmtOf, place: placeTb, blockOf: blockOf, host: SH,
     setFmt: function (ids, patch) { st.page = M.setFmt(st.page, ids, patch); emit('model'); },
     setText: function (id, html) { st.text[id] = html; emit('text'); }
   },
   setStyle: function (key, px) { st.site = M.setStyle(st.site, scr(), key, px); emit('model'); },
-  setIx: function (patch) { st.site = M.setIx(st.site, patch); emit('model'); },
+  setIx: function (patch, live) { st.site = M.setIx(st.site, patch); emit('model', live); },
   replay: function () {
     [].forEach.call(d.querySelectorAll('#info .wrap,#book h1,.qf'), function (x) { x.style.animationName = 'none'; void x.offsetWidth; x.style.animationName = ''; });
   }
