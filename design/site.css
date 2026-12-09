@@ -2,3 +2,4 @@
 :root{--in:50ms}
 #info .wrap,#book h1,.qf{animation-duration:1050ms}
 @media (min-width:601px){#info h1,#book h1{font-size:19px;height:auto;line-height:1.1}}
+@media (min-width:601px){#info .wrap.wrap{padding-left:0px;padding-right:0px;max-width:720px}}
