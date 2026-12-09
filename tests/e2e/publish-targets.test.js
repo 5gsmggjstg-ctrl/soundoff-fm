@@ -109,3 +109,21 @@ test('test page: Publish live sends its edit to the live page; live button comes
   assert.strictEqual(await dirty(s), true);
   await s.ctx.close();
 });
+
+test('Publish live from a test page that differs from live: live becomes the test page as shown (body and design), live keeps its head', async () => {
+  const live = read('services.html');
+  const testHtml = read('test/services.html').replace(/<p data-b="a-sound-identity-for"[\s\S]*?<\/p>/, '');
+  const PM = { v: 1, fmt: { setlists: { al: 'right' } } };
+  const s = await open('test/services', { files: Object.assign({}, repo(''), repo('test/'), {
+    'test/services.html': testHtml, 'test/design/services.json': M.stringify(PM), 'test/design/services.css': M.pageCSS(PM, () => 'heading'),
+  }), wait: '[data-b=process]' });
+  await s.page.click('#publishX'); // no edits this session: still copies what the test page shows
+  await toast(s).filter({ hasText: 'Published to the live site' }).waitFor();
+  const body = (t) => /<body\b[^>]*>([\s\S]*)<\/body>/.exec(t)[1];
+  const head = (t) => t.slice(0, t.indexOf('<body'));
+  assert.strictEqual(body(s.gh.files['services.html']), body(testHtml));
+  assert.strictEqual(head(s.gh.files['services.html']), head(live));
+  assert.strictEqual(s.gh.files['design/services.json'], M.stringify(PM));
+  assert.strictEqual(s.gh.commits[0].message, 'Copy test/services to services from the art-board editor');
+  await s.ctx.close();
+});
