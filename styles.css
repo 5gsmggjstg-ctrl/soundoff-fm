@@ -19,7 +19,8 @@ body .navigation a:hover{background:orangered;color:#000}
 .p .navigation{font-size:32px}
 #info{min-height:100vh;min-height:100svh;font:16px/1.2 'Courier Prime',Courier,monospace}
 #info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 16px}
-#info .wrap{position:sticky;top:0;margin-bottom:var(--wb,0px)} /* text holds still until the footer reaches it, then both scroll up together; --wb (site.js) puts that meeting point at the last visible line */
+#info{margin-bottom:var(--wb,0px)} /* --wb (site.js): the footer meets the last visible line, not the layout's bottom edge */
+#info .wrap{position:sticky;top:0} /* text holds still until the footer reaches it, then both scroll up together; text taller than #info's min-height has no room to hold, so it scrolls normally */
 #info h1{height:22px;font-size:20px;letter-spacing:5px;text-transform:uppercase}
 #info p{margin:0 0 10px}
 #info .aside{font-size:13px}
