@@ -1,5 +1,6 @@
 /* written by the soundOFF editor */
 :is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{text-align:left}
+:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{text-align:left}
 :is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{text-align:left}
 :is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"] summary{margin-left:auto;margin-right:0}
 :is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"] summary{margin-left:auto;margin-right:0}
@@ -11,26 +12,31 @@
 :is(#info,#book) [data-b="step-live"][data-b="step-live"] summary{margin-left:auto;margin-right:0}
 :is(#info,#book) [data-b="step-research"][data-b="step-research"] summary{margin-left:auto;margin-right:0}
 :is(#info,#book) [data-b="step-rotate"][data-b="step-rotate"] summary{margin-left:auto;margin-right:0}
-@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:-66px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-60px;width:100%;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:-55px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:-51px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:-51px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"]{position:relative;left:0%;top:-51px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="setlist-funk-wide-open"][data-b="setlist-funk-wide-open"]{position:relative;left:0%;top:-51px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="setlist-ready-to-go"][data-b="setlist-ready-to-go"]{position:relative;left:0%;top:-51px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="setlist-sunrays-on-cold-skin"][data-b="setlist-sunrays-on-cold-skin"]{position:relative;left:0%;top:-51px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="setlists"][data-b="setlists"]{position:relative;left:0%;top:-45px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="step-listen"][data-b="step-listen"]{position:relative;left:0%;top:-56px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="step-live"][data-b="step-live"]{position:relative;left:0%;top:-56px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="step-research"][data-b="step-research"]{position:relative;left:0%;top:-56px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="step-rotate"][data-b="step-rotate"]{position:relative;left:0%;top:-56px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:-11px;width:100%;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:1px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:10px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:28px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"]{position:relative;left:0%;top:14px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="setlist-funk-wide-open"][data-b="setlist-funk-wide-open"]{position:relative;left:0%;top:38px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="setlist-ready-to-go"][data-b="setlist-ready-to-go"]{position:relative;left:0%;top:22px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="setlist-sunrays-on-cold-skin"][data-b="setlist-sunrays-on-cold-skin"]{position:relative;left:0%;top:9px;max-width:100%}}
-@media (max-width:600px){:is(#info,#book) [data-b="setlists"][data-b="setlists"]{position:relative;left:0%;top:19px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:-62px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-56px;width:100%;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:-50px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:-46px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:-46px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"]{position:relative;left:0%;top:-46px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-funk-wide-open"][data-b="setlist-funk-wide-open"]{position:relative;left:0%;top:-46px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-ready-to-go"][data-b="setlist-ready-to-go"]{position:relative;left:0%;top:-46px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlist-sunrays-on-cold-skin"][data-b="setlist-sunrays-on-cold-skin"]{position:relative;left:0%;top:-46px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="setlists"][data-b="setlists"]{position:relative;left:0%;top:-40px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-listen"][data-b="step-listen"]{position:relative;left:0%;top:-51px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-live"][data-b="step-live"]{position:relative;left:0%;top:-51px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-research"][data-b="step-research"]{position:relative;left:0%;top:-51px;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="step-rotate"][data-b="step-rotate"]{position:relative;left:0%;top:-51px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:60px;width:100%;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:22px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:71px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:81px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:99px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"]{position:relative;left:0%;top:85px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="setlist-funk-wide-open"][data-b="setlist-funk-wide-open"]{position:relative;left:0%;top:109px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="setlist-ready-to-go"][data-b="setlist-ready-to-go"]{position:relative;left:0%;top:93px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="setlist-sunrays-on-cold-skin"][data-b="setlist-sunrays-on-cold-skin"]{position:relative;left:0%;top:80px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="setlists"][data-b="setlists"]{position:relative;left:0%;top:90px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="step-listen"][data-b="step-listen"]{position:relative;left:0%;top:71px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="step-live"][data-b="step-live"]{position:relative;left:0%;top:71px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="step-research"][data-b="step-research"]{position:relative;left:0%;top:71px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="step-rotate"][data-b="step-rotate"]{position:relative;left:0%;top:71px;max-width:100%}}
