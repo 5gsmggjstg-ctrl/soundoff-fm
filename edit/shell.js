@@ -173,8 +173,9 @@ function saveDraft(sync) { // sync: also write the localStorage copy now (page h
   var d = { baseSha: base.html || null, shas: base, baseModel: baseM, state: f.state(), t: Date.now(), hist: hist };
   if (published && JSON.stringify(d.state) === pubBase) return store.clearDraft(page).then(function () { return false; }, function () { return false; }); // nothing unpublished
   if (sync === true && store.mirrorDraft) store.mirrorDraft(page, d);
-  return store.putDraft(page, d).catch(function () { return false; });
+  return store.putDraft(page, d).then(function (r) { if (page === S.page) savedNote(); return r; }, function () { return false; });
 }
+function savedNote() { var el = $('#savedLbl'); if (!el) return; el.hidden = false; el.textContent = 'Saved'; }
 function saveSoon() { if (armed && !saveT) saveT = setTimeout(function () { saveDraft(); }, 400); }
 S.flushDraft = function () { return saveDraft(true); };
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveDraft(true); });
@@ -624,7 +625,7 @@ function loadPage() {
   var p = decodeURIComponent(location.hash.replace(/^#/, ''));
   var known = PAGES.indexOf(p) >= 0;
   $('#pages').hidden = known;
-  S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
+  $('#savedLbl').hidden = true; S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
   if (!known) { S.page = ''; drain(); return; }
   S.page = p;
   var my = ++token;
@@ -665,6 +666,15 @@ function setScreen(v) {
 $('#vDesk').onclick = function () { setScreen('desktop'); };
 $('#vPhone').onclick = function () { setScreen('phone'); };
 addEventListener('hashchange', loadPage);
+// If the page in the frame ever navigates by itself (a link the editor did not stop, a script), bring the editor back:
+// open that page in the editor if it is one we edit, otherwise reload the page being edited. Drafts are kept.
+fr.addEventListener('load', function () {
+  if (!S.page) return;
+  var path; try { path = fr.contentWindow.location.pathname; } catch (e) { return; }
+  var key = path.replace(/^\//, '').replace(/\.html$/, ''); if (key === '' || /\/$/.test(key)) key += 'index';
+  if (key === S.page) return;
+  if (PAGES.indexOf(key) >= 0) location.hash = '#' + key; else loadPage();
+});
 
 /* ---- cards ---- */
 var KEYS = [['heading', 'Heading'], ['sub', 'Subheading'], ['body', 'Body']];

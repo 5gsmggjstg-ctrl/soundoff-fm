@@ -385,8 +385,10 @@ d.addEventListener('pointercancel', pointerEnd, true);
 
 d.addEventListener('click', function (e) {
   if (e.target.closest && e.target.closest('#sof-ov')) return;
-  if (blockClick || (e.target.closest && e.target.closest('a,form'))) e.preventDefault();
-  if (blockClick) e.stopPropagation();
+  var link = e.target.closest && e.target.closest('a');
+  if (blockClick || link || (e.target.closest && e.target.closest('form'))) e.preventDefault();
+  // the page's own link handlers (site.js page transitions, popups) must never run in the editor: they would leave it
+  if (blockClick || link) e.stopPropagation();
 }, true);
 d.addEventListener('submit', function (e) { e.preventDefault(); }, true);
 

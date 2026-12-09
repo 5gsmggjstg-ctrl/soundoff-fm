@@ -340,3 +340,28 @@ test('Restore anyway keeps a block that is new in the file; struct.apply on the 
   assert.deepStrictEqual(r, [true, false]);
   await s.ctx.close();
 });
+
+test('tapping a page link (INFO) inside the editor does not leave the page being edited', async () => {
+  const s = await open();
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await act(s, 'b');
+  await s.fr.evaluate(() => document.querySelector('header nav a[href="/info"]').click());
+  await s.page.waitForTimeout(600);
+  assert.ok(s.page.frames().some((f) => f.url().endsWith('/services')), 'frame still on services');
+  assert.ok(!s.page.frames().some((f) => f.url().endsWith('/info')), 'frame did not go to info');
+  assert.deepStrictEqual((await st(s)).page.fmt.process, { b: true });
+  await s.page.waitForFunction(() => { const el = document.querySelector('#savedLbl'); return el && !el.hidden && el.textContent === 'Saved'; }, null, { timeout: 5000 });
+  await s.ctx.close();
+});
+
+test('if the framed page navigates by itself, the editor follows and the last edits are kept as a draft', async () => {
+  const s = await open();
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await act(s, 'b'); // no wait: the pagehide flush must save it
+  await s.fr.evaluate(() => { location.href = '/info'; });
+  await s.page.waitForFunction(() => location.hash === '#info', null, { timeout: 5000 });
+  const d = await draft(s);
+  assert.ok(d, 'draft saved');
+  assert.deepStrictEqual(d.state.page.fmt.process, { b: true });
+  await s.ctx.close();
+});
