@@ -91,7 +91,11 @@ function expand(ids) {
   ids.forEach(function (id) { (M.groupOf(st.page, id) || [id]).forEach(function (j) { if (out.indexOf(j) < 0 && byId(j)) out.push(j); }); });
   return out;
 }
-function select(ids) { sel = expand(ids || []); menuOpen = false; draw(); emit('select'); }
+function revealSel() {
+  var rs = sel.map(byId).filter(Boolean).map(docRect);
+  if (rs.length && SH && SH.reveal) { SH.reveal(union(rs)); }
+}
+function select(ids) { sel = expand(ids || []); menuOpen = false; revealSel(); draw(); emit('select'); }
 function isGroupSel() {
   var g = sel.length > 1 && M.groupOf(st.page, sel[0]);
   return !!g && g.length === sel.length && sel.every(function (i) { return g.indexOf(i) >= 0; });
@@ -160,7 +164,21 @@ function toolbar(u) {
   placeTb(t, u);
 }
 function placeTb(t, u) {
-  var z = zoom(), W = d.documentElement.clientWidth;
+  var z = zoom(), W = d.documentElement.clientWidth, v = SH && SH.visible && SH.visible();
+  if (v) { // phone: stay inside the visible part of the board; wrap to its width, and shrink the counter-scale if it is still too tall
+    var vw = (v.r - v.l) * z, vh = (v.b - v.t) * z, k = 1;
+    for (;;) {
+      t.style.maxWidth = Math.max(100, (vw - 16) / k) + 'px'; t.style.transform = 'scale(' + k / z + ')';
+      if (t.offsetHeight * k <= vh - 8 || k <= 0.5) break;
+      k = Math.max(0.5, k - 0.1);
+    }
+    var w = t.offsetWidth * k / z, h = t.offsetHeight * k / z, m = 8 / z;
+    var lf = Math.max(v.l + m, Math.min(u.l, v.r - w - m)), tp = u.t - h - 12 / z;
+    if (tp < v.t + 4 / z) tp = u.b + 12 / z;
+    tp = Math.max(v.t + 4 / z, Math.min(tp, v.b - h - 4 / z));
+    t.style.left = lf + 'px'; t.style.top = tp + 'px';
+    return;
+  }
   t.style.maxWidth = Math.max(160, W * z - 16) + 'px';
   t.style.transform = 'scale(' + 1 / z + ')';
   var left = Math.max(scrollX + 8 / z, Math.min(u.l, scrollX + W - t.offsetWidth / z - 8 / z)), top = u.t - t.offsetHeight / z - 12 / z;
@@ -443,7 +461,7 @@ window.SOFframe = {
   onChange: function (fn) { listeners.push(fn); },
   blocks: function () { return blocks().map(idOf); },
   render: render,
-  redraw: draw,
+  redraw: draw, revealSel: function () { revealSel(); draw(); },
   dragging: function () { return !!(drag && drag.moved); },
   ui: {
     ov: ov, byId: byId, kindOf: kindOf, docRect: docRect, zoom: zoom, btn: btn, fmtOf: fmtOf, place: placeTb, blockOf: blockOf, host: SH,

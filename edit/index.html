@@ -60,16 +60,27 @@ iframe{display:block;border:0;background:#000}
 .pages h1{font-size:18px;margin:0 0 10px}
 .pages a{display:flex;align-items:center;min-height:44px;padding:0 22px;color:#ddd;text-decoration:none;border:1px solid #333;border-radius:999px;min-width:220px}
 .pages a:hover{color:#000;background:var(--o);border-color:var(--o)}
-@media(max-width:600px){.pad{padding:20px;padding-top:68px}.fl button{min-height:40px;padding:0 10px}.tl{left:8px}.tr{right:8px}.ul{display:none}}
+.card .x{display:none;position:sticky;top:0;float:right;z-index:1;width:40px;height:40px;margin:2px -8px 0 6px;align-items:center;justify-content:center;font:inherit;font-size:16px;color:#ddd;background:rgba(0,0,0,.9);border:1px solid #333;border-radius:50%;cursor:pointer}
+.sh{display:none}
+/* phone: pills on two rows, cards become bottom sheets above the zoom pill; the stage shrinks above an open sheet so nothing hides under it */
+@media(max-width:600px){
+.pad{padding:20px;padding-top:112px}
+.fl button{min-width:40px;min-height:40px;padding:0 8px}
+.tl{top:8px;left:8px}.tr{top:60px;left:8px;right:auto}.ul{display:none}
+.lg{display:none}.sh{display:inline}
+.card:not(.draft){left:8px;right:8px;top:auto;bottom:72px;width:auto;max-height:45vh;overflow-y:auto;overscroll-behavior:contain}
+.card .x{display:flex}
+body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
+}
 </style></head><body>
-<div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true">Desktop</button><button id="vPhone" aria-pressed="false">Phone</button></div>
+<div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true" aria-label="Desktop screen"><span class="lg">Desktop</span><span class="sh">Desk</span></button><button id="vPhone" aria-pressed="false" aria-label="Phone screen">Phone</button></div>
 <div class="fl tr"><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)"><span id="pubLbl">Publish</span><i id="pubDot" class="dot" hidden></i></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
-<div class="card help" id="help" hidden><b>The art board</b>
+<div class="card help" id="help" hidden><button type="button" class="x" aria-label="Close">✕</button><b>The art board</b>
 <ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li></ul>
 <div><button id="ghIn" class="lnk" hidden>Sign in with GitHub</button> <button id="tokUse" class="lnk">Use a token instead</button> <button id="tokOut" class="lnk" hidden>Sign out</button></div>
 <div class="tok" id="tokRow" hidden><input id="tokField" type="password" autocomplete="off" aria-label="GitHub token" placeholder="GitHub token"><button type="button" id="tokSave">Save</button></div><p class="msg" id="tokMsg" hidden></p>
 <button id="reset" class="lnk">Reset everything and sign out</button></div>
-<div class="card ts" id="ts" hidden>
+<div class="card ts" id="ts" hidden><button type="button" class="x" aria-label="Close">✕</button>
 <details open><summary>Text sizes</summary><div id="tsl"></div></details>
 <details><summary>Interactions</summary><div id="ixl"></div></details>
 <details><summary>Animations</summary><div id="anl"></div></details>

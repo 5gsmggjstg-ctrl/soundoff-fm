@@ -35,9 +35,26 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+var pops = [['#tsBtn', '#ts'], ['#helpBtn', '#help']];
+var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
-  var p = parseFloat(getComputedStyle($('.pad')).paddingLeft) * 2, d = SIZE[S.screen];
-  return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - p - 96) / d[1]);
+  var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
+  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : p + 96; // phone: a sheet scrolls over the board instead of shrinking the fit
+  return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - v) / d[1]);
+};
+/* The part of the page frame (in frame px) not under a pill or a sheet; phone only (null = no limit). */
+S.visible = function () {
+  if (!narrow()) return null;
+  var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), tr = $('.tr').getBoundingClientRect(), zm = $('.zm').getBoundingClientRect();
+  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
+  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4);
+  return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
+};
+/* Scroll the board so a block (frame px rect) is not left under a pill or sheet. */
+S.reveal = function (u) {
+  var v = S.visible(); if (!v) return;
+  var d = function (lo, hi, vlo, vhi) { return lo < vlo ? lo - vlo : hi > vhi ? Math.min(hi - vhi, lo - vlo) : 0; };
+  stage.scrollTop += d(u.t, u.b, v.t, v.b) * sc; stage.scrollLeft += d(u.l, u.r, v.l, v.r) * sc;
 };
 function lay() {
   var d = SIZE[S.screen];
@@ -651,13 +668,20 @@ function drawStyles() {
   $('#ixHov').value = ix.hover || 'fill'; $('#ixEz').value = ix.ease || 'smooth';
   $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
 }
-var pops = [['#tsBtn', '#ts'], ['#helpBtn', '#help']];
+function sheetSync() { // phone: shrink the board above an open sheet
+  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0];
+  document.body.classList.toggle('sheet', !!open && narrow());
+  document.body.style.setProperty('--sh', open && narrow() ? $(open[1]).offsetHeight + 72 + 'px' : '0px');
+  try { var fa = fr.contentWindow.SOFframe; if (open && narrow() && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
+}
 pops.forEach(function (pr) {
+  new ResizeObserver(sheetSync).observe($(pr[1]));
+  $(pr[1]).querySelector('.x').onclick = function () { $(pr[0]).click(); };
   $(pr[0]).onclick = function () {
     var open = $(pr[1]).hidden;
     pops.forEach(function (q) { $(q[1]).hidden = true; $(q[0]).setAttribute('aria-expanded', false); });
     $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
-    drawStyles();
+    drawStyles(); sheetSync();
   };
 });
 $('#reset').onclick = function () {
