@@ -271,3 +271,72 @@ test('unknown sha (offline): the draft restores silently', async () => {
   assert.strictEqual(await s.page.$eval('#draftCard', (e) => e.hidden), true);
   await s.ctx.close();
 });
+
+test('no test can reach the real network: unmocked api.github.com and other hosts are aborted', async () => {
+  const b = await browser();
+  const ctx = await b.newContext();
+  const page = await ctx.newPage();
+  await page.goto(srv.url + '/edit/#services');
+  const r = await page.evaluate(() => Promise.all([
+    fetch('https://api.github.com/rate_limit').then(() => 'reached', () => 'blocked'),
+    fetch('https://example.com/').then(() => 'reached', () => 'blocked')]));
+  assert.deepStrictEqual(r, ['blocked', 'blocked']);
+  await ctx.close();
+});
+
+test('hide flushes the draft at once: pending text edit, no debounce wait, localStorage mirror, survives reload', async () => {
+  const s = await open();
+  await s.fr.evaluate(() => SOFframe.edit('process'));
+  await drag(s, P, 40, 30); // a committed step so the draft has history
+  await s.fr.evaluate(() => { const e = document.querySelector('[data-b=process]'); SOFframe.edit('process'); const t = document.querySelector('[data-b=process] [contenteditable=true]') || e; t.focus(); document.execCommand('insertText', false, 'FLUSHED'); });
+  // hide immediately, well inside the 400 ms debounce and the 600 ms text pause
+  await s.page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const mirror = await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit:draft:services') || 'null'));
+  assert.ok(mirror, 'localStorage mirror written synchronously');
+  assert.ok(JSON.stringify(mirror.state.text).includes('FLUSHED'), 'in-progress text edit is in the mirror');
+  assert.ok(mirror.hist.stack.length >= 2);
+  // pagehide too, then drop the IndexedDB copy to prove the reload reads the mirror
+  await s.page.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await s.page.evaluate(() => new Promise((res) => { const r = indexedDB.deleteDatabase('sof-edit'); r.onsuccess = r.onerror = r.onblocked = () => res(); setTimeout(res, 500); }));
+  await s.page.reload();
+  const fr = await ready(s.page);
+  const txt = await fr.evaluate(() => SOFframe.state().text);
+  assert.ok(JSON.stringify(txt).includes('FLUSHED'));
+  await s.ctx.close();
+});
+
+test('Restore anyway keeps a block that is new in the file; struct.apply on the newer source keeps it too', async () => {
+  const s = await open();
+  const all = await ids(s);
+  const NEW = all[all.length - 1], GONE = all[0];
+  assert.ok(NEW !== GONE);
+  // a draft made against an older file: it did not know NEW, and the person deleted GONE
+  const dr = await s.fr.evaluate(([NEW, GONE]) => {
+    const st = SOFframe.state();
+    st.struct.base = st.struct.base.filter((i) => i !== NEW);
+    st.struct.order = st.struct.order.map((c) => c.filter((i) => i !== NEW && i !== GONE));
+    return st;
+  }, [NEW, GONE]);
+  const h = await s.fr.evaluate(() => SOFframe.history.export());
+  await s.page.evaluate(([dr, h]) => SOF.store.putDraft('services', { baseSha: 'old-sha', state: dr, hist: { stack: [dr, dr], i: 1 } }), [dr, h]);
+  await s.page.reload();
+  await s.page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  await s.page.waitForSelector('#draftRestore', { state: 'visible', timeout: 8000 });
+  await s.page.click('#draftRestore');
+  await s.page.waitForFunction(() => SOFshell.draftsReady);
+  const fr = frameOf(s.page);
+  const now = await fr.evaluate(() => SOFframe.blocks());
+  assert.ok(now.includes(NEW), 'new block still in the editor');
+  assert.ok(!now.includes(GONE), 'person-deleted block is gone');
+  const r = await fr.evaluate(async ([NEW, GONE]) => {
+    const html = await (await fetch('/services')).text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    SOF.struct.apply(doc, SOFframe.state().struct);
+    return [!!doc.querySelector('[data-b="' + NEW + '"]'), !!doc.querySelector('[data-b="' + GONE + '"]')];
+  }, [NEW, GONE]);
+  assert.deepStrictEqual(r, [true, false]);
+  await s.ctx.close();
+});

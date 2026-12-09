@@ -42,6 +42,14 @@ function browser() {
   if (!_browser) {
     const { chromium } = require('playwright');
     _browser = chromium.launch().then((b) => {
+      /* No test may reach the real network: every context created here aborts non-local requests by default
+         (page.route handlers, e.g. mockGitHub, take precedence over this context-level one). */
+      const newContext = b.newContext.bind(b);
+      b.newContext = async (...a) => {
+        const ctx = await newContext(...a);
+        await ctx.route((u) => !/^(https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)|data:|blob:|about:)/.test(u.href), (r) => r.abort());
+        return ctx;
+      };
       b.on('disconnected', () => { _browser = null; });
       return b;
     });

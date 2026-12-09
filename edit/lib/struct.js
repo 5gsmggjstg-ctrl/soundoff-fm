@@ -1,10 +1,12 @@
 /* Structure of the editable blocks: which blocks exist, in what order, which are new, which dropdowns open by default.
-   struct = { order: [[id,...] per container], added: {id: outerHTML}, open: {id: '0'|'1'} }
+   struct = { order: [[id,...] per container], added: {id: outerHTML}, open: {id: '0'|'1'}, base: [id,...] }
    - order: for each container (document order of `body>main#info .wrap`, `#book`) the ids of its [data-b] children.
    - added: blocks that are not in the original file (Duplicate, Add text below), as cleaned outerHTML.
+   - base: the ids of the file's own blocks the struct was captured against. apply() deletes only blocks that are in base and
+     missing from order (the person deleted them); a block that is in neither (new in the file since) is kept where it is.
    - open: details with an "Open by default" override (data-ed-open), '1' open, '0' closed.
    Editor use: capture(document, originalIds) and apply(document, struct, pool). Publish: apply(parsedSource, struct)
-   before serialize.applyTextEdits (original blocks missing from order are deleted, added ones inserted after their predecessor).
+   before serialize.applyTextEdits (original blocks in base but missing from order are deleted, added ones inserted after their predecessor).
    Browser: window.SOF.struct. Node: module.exports. */
 (function () {
 'use strict';
@@ -30,6 +32,7 @@ function cleanInner(el) { return cleanClone(el).innerHTML; }
 
 function capture(doc, orig) {
   var s = { order: [], added: {}, open: {} };
+  if (orig) s.base = orig.slice();
   containers(doc).forEach(function (c) {
     s.order.push(kids(c).map(function (e) {
       var i = id(e);
@@ -41,12 +44,15 @@ function capture(doc, orig) {
   return s;
 }
 
-/* Make doc's blocks match s. pool: optional {id: outerHTML} for blocks to bring back that are not in s.added. */
-function apply(doc, s, pool) {
+/* Make doc's blocks match s. gone: extra ids to delete when absent from order (the editor's own duplicates). pool: optional {id: outerHTML} for blocks to bring back that are not in s.added. */
+function apply(doc, s, pool, gone) {
   if (!s || !s.order) return;
   containers(doc).forEach(function (c, n) {
     var want = s.order[n]; if (!want) return;
-    kids(c).forEach(function (e) { if (want.indexOf(id(e)) < 0) e.remove(); });
+    kids(c).forEach(function (e) {
+      if (want.indexOf(id(e)) >= 0) return;
+      if (!s.base || s.base.indexOf(id(e)) >= 0 || (gone && gone.indexOf(id(e)) >= 0)) e.remove(); // else: new in the file since the draft, not the person's to delete
+    });
     var prev = null;
     want.forEach(function (i) {
       var e = find(c, i);

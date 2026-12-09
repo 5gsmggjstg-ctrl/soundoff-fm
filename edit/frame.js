@@ -404,7 +404,8 @@ orig = blocks().map(idOf);
 blocks().forEach(function (e) { origOuter[idOf(e)] = ST.cleanOuter(e); origInner[idOf(e)] = ST.cleanInner(e); });
 function innerOf(html) { var t = d.createElement('template'); t.innerHTML = html; return t.content.firstElementChild ? ST.cleanInner(t.content.firstElementChild) : ''; }
 function restoreDom(s) {
-  ST.apply(d, s, origOuter);
+  var mine = blocks().map(idOf).filter(function (i) { return orig.indexOf(i) < 0; }); // created in this editor session
+  ST.apply(d, s, origOuter, mine);
   blocks().forEach(function (e) {
     var id = idOf(e), want = st.text[id];
     if (want == null) want = s.added && s.added[id] != null ? innerOf(s.added[id]) : origInner[id];

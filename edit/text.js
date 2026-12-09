@@ -223,6 +223,7 @@ F.onChange(function (k) { if (k === 'select' && editId && F.selected().indexOf(e
 
 F.edit = edit;
 F.endEdit = end;
+F.flushEdit = function () { if (editId) commit(); }; // push the in-progress edit into the model without ending it
 F.editing = function () { return editId; };
 F.textBar = textBar;
 })();

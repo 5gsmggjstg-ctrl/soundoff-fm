@@ -80,15 +80,20 @@ function currentSha(p) { // sha of the page's file on main; null when unknown (o
     .then(function (v) { clearTimeout(to); return v; });
 }
 S.currentSha = currentSha;
-function saveDraft() {
+function saveDraft(sync) { // sync: also write the localStorage copy now (page hide), as IndexedDB may not finish
   clearTimeout(saveT); saveT = 0;
   var f = armed && S.ready && frameApi(); if (!f || !f.history || !store) return Promise.resolve(false);
+  if (f.flushEdit) f.flushEdit(); // an in-progress text edit counts
   var page = S.page, hist = f.history.export();
   if (hist.stack.length < 2) return Promise.resolve(false);
-  return store.putDraft(page, { baseSha: base, state: f.state(), t: Date.now(), hist: hist }).catch(function () { return false; });
+  var d = { baseSha: base, state: f.state(), t: Date.now(), hist: hist };
+  if (sync === true && store.mirrorDraft) store.mirrorDraft(page, d);
+  return store.putDraft(page, d).catch(function () { return false; });
 }
-function saveSoon() { if (armed && !saveT) saveT = setTimeout(saveDraft, 400); }
-S.flushDraft = saveDraft;
+function saveSoon() { if (armed && !saveT) saveT = setTimeout(function () { saveDraft(); }, 400); }
+S.flushDraft = function () { return saveDraft(true); };
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveDraft(true); });
+addEventListener('pagehide', function () { saveDraft(true); });
 function arm() { armed = true; S.draftsReady = true; pill(); }
 function showCard(on) { $('#draftCard').hidden = !on; $('#draftScrim').hidden = !on; }
 function restoreDraft(dr, sha, p) {
