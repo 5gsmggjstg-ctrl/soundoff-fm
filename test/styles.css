@@ -19,6 +19,7 @@ body .navigation a:hover{background:orangered;color:#000}
 .p .navigation{font-size:32px}
 #info{min-height:100vh;min-height:100svh;font:16px/1.2 'Courier Prime',Courier,monospace}
 #info .wrap{max-width:960px;margin:0 auto;padding:100px 5vw 16px}
+#info .wrap{position:sticky;top:0;margin-bottom:var(--wb,0px)} /* text holds still until the footer reaches it, then both scroll up together; --wb (site.js) puts that meeting point at the last visible line */
 #info h1{height:22px;font-size:20px;letter-spacing:5px;text-transform:uppercase}
 #info p{margin:0 0 10px}
 #info .aside{font-size:13px}
@@ -115,6 +116,7 @@ body .navigation a:hover{background:orangered;color:#000}
 .cl #info details[open]>summary{background:#000!important}
 @keyframes cs{to{transform:translateY(calc(var(--mx,0px)*-1))}}
 .cl>div{animation:cs linear both;animation-timeline:scroll(root)}
+.cl #info .wrap{position:static}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:no-preference){.vn i{animation:spin 1.8s linear infinite}}
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.mu{mix-blend-mode:normal}#book .mu{background:#000}.vn,.cl{display:none}}

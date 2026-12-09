@@ -60,11 +60,19 @@ fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.s
 });
 }
 var im=d.getElementById('info'),vn=d.querySelector('body>.vn');
-if(im&&vn&&CSS.supports('animation-timeline:scroll()')){var cc=d.createElement('div'),rq=0;cc.className='cl';cc.setAttribute('aria-hidden','true');cc.inert=true;d.body.insertBefore(cc,vn);
-var bl=function(){rq=0;var k=im.cloneNode(true),w=d.createElement('div');
+/* Blocks moved in the editor sit away from where the layout counts them, so the footer would meet the text early or late:
+   --wb shifts the wrap's bottom edge to its last visible line (plus its own bottom padding). */
+var fitw=function(){var wr=im&&im.querySelector('.wrap');if(!wr)return;im.style.removeProperty('--wb');var r=wr.getBoundingClientRect(),b=r.top+parseFloat(getComputedStyle(wr).paddingTop);
+[].forEach.call(wr.children,function(c){var q=c.getBoundingClientRect();if(q.height&&q.bottom>b)b=q.bottom});
+var v=Math.round(b+parseFloat(getComputedStyle(wr).paddingBottom)-r.bottom);if(v)im.style.setProperty('--wb',v+'px')};
+if(im){fitw();addEventListener('resize',fitw);if(d.fonts)d.fonts.ready.then(fitw);new MutationObserver(function(m){if(m.some(function(x){return x.attributeName==='open'})){fitw();setTimeout(fitw,150)}}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']})}
+if(im&&vn&&CSS.supports('animation-timeline:scroll()')){var cc=d.createElement('div'),rq=0;cc.className='cl';var ks=d.createElement('style');d.head.appendChild(ks);cc.setAttribute('aria-hidden','true');cc.inert=true;d.body.insertBefore(cc,vn);
+var bl=function(){rq=0;fitw();var k=im.cloneNode(true),w=d.createElement('div');
 [].forEach.call(k.querySelectorAll('.ph,.ca'),function(e){e.remove()});
 [].forEach.call(k.querySelectorAll('h1,details>p,.wrap>p,summary .lb>span'),function(e){var s=d.createElement('span');s.className='ln';while(e.firstChild)s.appendChild(e.firstChild);e.appendChild(s)});
-w.appendChild(k);w.style.setProperty('--mx',d.documentElement.scrollHeight-innerHeight+'px');cc.replaceChildren(w)};
+w.appendChild(k);var mx=Math.max(0,d.documentElement.scrollHeight-innerHeight),wr=im.querySelector('.wrap'),s0=Math.min(mx,Math.max(0,wr?im.offsetHeight-wr.offsetHeight-(parseFloat(getComputedStyle(wr).marginBottom)||0):0));
+/* the text is sticky until the footer reaches it (s0 px of scroll), so the knockout copy holds still that long, then follows the page */
+ks.textContent='@keyframes cs{0%{transform:none}'+(mx?(s0/mx*100).toFixed(3):0)+'%{transform:none}100%{transform:translateY('+(s0-mx)+'px)}}';cc.replaceChildren(w)};
 var qb=function(){if(!rq){rq=1;requestAnimationFrame(bl)}};
 addEventListener('resize',qb);
 new MutationObserver(function(){qb();setTimeout(qb,150)}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']});

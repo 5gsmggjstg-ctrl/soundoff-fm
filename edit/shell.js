@@ -92,6 +92,7 @@ function pill() {
   var h = S.ready && frameApi(); h = h && h.history;
   $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
   $('#pubDot').hidden = !isDirty();
+  $('#pubXDot').hidden = !isDirtyX();
   pubLabel();
 }
 $('#undo').onclick = function () { S.undo(); };
@@ -106,6 +107,13 @@ addEventListener('keydown', function (e) {
 /* ---- drafts: the current state and history position per page, autosaved ---- */
 var base = {}, baseM = { page: null, site: null }, armed = false, saveT = 0; // base: blob sha of each file the editor started from (see baseline()); undefined = unknown
 var pubBase = null, published = false; // JSON of the state last published (or loaded): the dot shows when the state differs
+var xBase = null; // the same for the other target (live <-> test): the state as loaded, or as last published there from this page
+var isTest = function (p) { return p.indexOf('test/') === 0; };
+var otherPage = function (p) { return isTest(p) ? p.slice(5) : 'test/' + p; };
+function isDirtyX() {
+  var f = S.ready && xBase != null && frameApi();
+  return !!(f && f.state && JSON.stringify(f.state()) !== xBase);
+}
 function isDirty() {
   var f = S.ready && pubBase != null && frameApi();
   return !!(f && f.state && JSON.stringify(f.state()) !== pubBase);
@@ -448,20 +456,31 @@ function onPublished(job, r, token, snap) {
   toast('Published', r.url); pill(); saveSoon(); // saveSoon: edits made since are a draft again
 }
 function tokenStale() { var a = getAuth(); return !!(a && a.expires_at && a.expires_at <= Date.now() + 60000); } // true after a refresh that failed softly
-function publish() {
+/* cross: publish this page's edits to the other target instead (live page -> test/<page>, test page -> live). The job carries the
+   models this page started from, so the design merges its changes onto what the other page holds (M.merge3), and text edits land by
+   block id (live and test pages share them). There is no baseline for the other page's files, so no "changed since" check. */
+function publish(cross) {
   if (busy || !S.ready || !armed || !G) return;
   var token = getToken(); if (!token) return needToken();
   var f = frameApi(); if (!f) return;
   if (f.flushEdit) f.flushEdit();
   var job = { page: S.page, state: f.state(), baseSha: base.html || null, base: clone(base), basis: clone(baseM) }, snap = JSON.stringify(job.state), page = S.page;
+  if (cross) { job.page = otherPage(page); job.baseSha = null; job.base = {}; job.from = page; }
+  var where = isTest(job.page) ? 'test pages' : 'live site';
   var waiting = function (msg) { return queueJob(job).then(function () { toast(msg || 'No connection. Your edit is waiting and will publish as soon as GitHub can be reached.'); }); };
   // offline: queue first, never try a refresh
   if (navigator.onLine === false) return void waiting().catch(function () { toast('Could not save the waiting edit. It is kept as a draft on this device.'); });
-  busy = true; $('#publish').disabled = true;
+  busy = true; $('#publish').disabled = true; $('#publishX').disabled = true;
   var go = function (tk) {
-    return runJob(job, tk, true).then(function (r) {
+    return runJob(job, tk, !cross).then(function (r) {
       if (r.cancelled) return;
       if (r.reload) { saveDraft(true).then(function () { if (page === S.page) loadPage(); }); return; }
+      if (cross) {
+        if (page === S.page) { xBase = snap; pill(); }
+        if (r.nothing) return toast('The ' + where + ' already have these edits');
+        dropQueued(job.page, null);
+        return toast('Published to the ' + where, r.url);
+      }
       if (r.nothing) { toast('Nothing to publish'); return; }
       dropQueued(page, null); // a waiting edit of this page is older than what just went out
       onPublished(job, r, tk, snap);
@@ -476,7 +495,7 @@ function publish() {
     if (!tk) { needToken(); return; }
     if (tokenStale()) return waiting('Could not refresh your sign-in. Your edit is waiting; the editor will try again in a moment.').catch(function () { toast('Could not refresh your sign-in. Your edits are kept on this device.'); });
     return go(tk);
-  }).then(function () { busy = false; $('#publish').disabled = false; afterBusy(); });
+  }).then(function () { busy = false; $('#publish').disabled = false; $('#publishX').disabled = false; afterBusy(); });
 }
 
 /* ---- offline queue: a Publish with no connection is kept as a job {page, state, base, basis} (see runJob), not as files:
@@ -486,7 +505,15 @@ function pubLabel() {
   var t = 'Publish';
   if (lostSignIn) t = 'Sign in to publish';
   else if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
-  $('#pubLbl').textContent = t;
+  var own = isTest(S.page || '') ? 'test' : 'live', oth = own === 'test' ? 'live' : 'test';
+  var lbl = function (w) { return '<span class="lg">Publish ' + w + '</span><span class="sh">' + w.charAt(0).toUpperCase() + w.slice(1) + '</span>'; };
+  if (t === 'Publish') $('#pubLbl').innerHTML = lbl(own); else $('#pubLbl').textContent = t;
+  $('#pubXLbl').innerHTML = lbl(oth);
+  $('#publish').title = 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
+  $('#publishX').title = 'Publish to ' + (oth === 'live' ? 'the live site' : 'the test pages');
+  $('#publishX').hidden = !S.page;
+  var a = $('#publish'), b = $('#publishX'); // live always comes first
+  if (own === 'test' ? b.nextElementSibling !== a : a.nextElementSibling !== b) { if (own === 'test') a.before(b); else b.before(a); }
 }
 S.pubLabel = pubLabel;
 function refreshQueue() {
@@ -583,14 +610,14 @@ function drain() {
   if (draining) { again = true; return draining; }
   if (busy) { again = true; return Promise.resolve(); }
   if (!store || !G) return Promise.resolve();
-  busy = true; $('#publish').disabled = true;
+  busy = true; $('#publish').disabled = true; $('#publishX').disabled = true;
   var run = function () {
     return navigator.locks && navigator.locks.request // one drain at a time across tabs too
       ? navigator.locks.request('sof-edit-drain', { ifAvailable: true }, function (l) { return l ? doDrain() : null; })
       : doDrain();
   };
   draining = refreshQueue().then(run).catch(function () {}).then(function () {
-    draining = null; busy = false; $('#publish').disabled = false; return refreshQueue();
+    draining = null; busy = false; $('#publish').disabled = false; $('#publishX').disabled = false; return refreshQueue();
   }).then(afterBusy);
   pill();
   return draining;
@@ -600,8 +627,10 @@ addEventListener('online', function () { retryMs = null; pill(); drain(); });
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && queuedN) drain(); });
 addEventListener('focus', function () { if (queuedN) drain(); });
 addEventListener('offline', pill);
-S.save = publish; S.publishJob = runJob;
-$('#publish').onclick = publish;
+S.save = function () { publish(); }; S.publishJob = runJob;
+$('#publish').onclick = function () { publish(); };
+$('#publishX').onclick = function () { publish(true); };
+S.publishOther = function () { publish(true); };
 
 /* ---- page loading ---- */
 var pageUrl = function (p) { return p === 'index' ? '/' : p === 'test/index' ? '/test/' : '/' + p; };
@@ -645,7 +674,7 @@ function loadPage() {
       })
       .then(function () {
         if (my !== token) return;
-        S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null;
+        S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null; xBase = pubBase;
         drawStyles(); pill();
         startDraft(p, pending, my);
       });
@@ -679,6 +708,7 @@ fr.addEventListener('load', function () {
 /* ---- cards ---- */
 var KEYS = [['heading', 'Heading'], ['sub', 'Subheading'], ['body', 'Body']];
 var DEF = { heading: 29, sub: 16, body: 16 };
+var MG = [['top', 'Top', 4], ['side', 'Sides', 4], ['width', 'Text width', 20]];
 var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
 function build() {
   if ($('#tsl').firstChild) return;
@@ -689,6 +719,16 @@ function build() {
     '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
     '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="glow">Glow</option><option value="none">None</option></select></label>' +
     '<label class="r"><span>Easing</span><select id="ixEz"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="snappy">Snappy</option><option value="bouncy">Bouncy</option></select></label>';
+  $('#mgl').innerHTML = MG.map(function (k) {
+    return '<div class="r" data-mg="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Less ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="More ' + k[1] + '">+</button></div>';
+  }).join('') + '<button type="button" class="lnk" id="mgReset">Reset margins on this screen</button>';
+  $('#mgl').addEventListener('click', function (e) {
+    var f = frameApi(); if (!f) return;
+    if (e.target.id === 'mgReset') { MG.forEach(function (k) { f.setMargin(k[0], null); }); return; }
+    var b = e.target.closest('button[data-a]'); if (!b) return;
+    var key = b.parentNode.getAttribute('data-mg'), step = MG.filter(function (k) { return k[0] === key; })[0][2];
+    f.setMargin(key, M.marginOf(f.state().site, S.screen, key) + (b.getAttribute('data-a') === 'up' ? step : -step));
+  });
   $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>';
   $('#tsl').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-a]'), f = frameApi(); if (!b || !f) return;
@@ -711,6 +751,8 @@ function drawStyles() {
   build();
   var site = f.state().site, st = site.styles[S.screen] || {}, ix = site.ix || {};
   KEYS.forEach(function (k) { $('#tsl [data-style="' + k[0] + '"] output').textContent = (st[k[0]] || DEF[k[0]]) + 'px'; });
+  MG.forEach(function (k) { $('#mgl [data-mg="' + k[0] + '"] output').textContent = M.marginOf(site, S.screen, k[0]) + 'px'; });
+  $('#mgl [data-mg="width"]').hidden = S.screen === 'phone'; // the phone column is narrower than any width limit
   $('#ixMs').value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = $('#ixMs').value + 'ms';
   $('#ixHov').value = ix.hover || 'fill'; $('#ixEz').value = ix.ease || 'smooth';
   $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';

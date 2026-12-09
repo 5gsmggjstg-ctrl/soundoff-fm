@@ -142,3 +142,16 @@ test('merge3: with an unchanged editor model the result is main; an array (group
   assert.deepStrictEqual(M.merge3(b, b, { v: 1, groups: [], desktop: { a: { x: 2 } } }), { v: 1, groups: [], desktop: { a: { x: 2 } } });
   assert.deepStrictEqual(M.merge3(b, { v: 1, groups: [['a', 'c']], desktop: b.desktop }, { v: 1, groups: [['b']], desktop: { a: { x: 2 } } }).groups, [['a', 'c']]);
 });
+
+test('margins: per screen, defaults dropped, compiled to #info .wrap', () => {
+  let s = M.setMargin(M.emptySite(), 'desktop', 'width', 1100);
+  s = M.setMargin(s, 'phone', 'side', 12);
+  assert.deepStrictEqual(s.margins, { desktop: { width: 1100 }, phone: { side: 12 } });
+  assert.strictEqual(M.marginOf(s, 'desktop', 'top'), 100);
+  const css = M.siteCSS(s);
+  assert.ok(css.includes('@media (min-width:601px){#info .wrap.wrap{max-width:1100px}}'));
+  assert.ok(css.includes('@media (max-width:600px){#info .wrap.wrap{padding-left:12px;padding-right:12px}}'));
+  s = M.setMargin(M.setMargin(s, 'desktop', 'width', 960), 'phone', 'side', null);
+  assert.strictEqual(s.margins, undefined);
+  assert.strictEqual(M.siteCSS(s), M.siteCSS(M.emptySite()));
+});
