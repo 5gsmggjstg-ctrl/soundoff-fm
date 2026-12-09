@@ -1,6 +1,6 @@
 # soundOFF.fm art-board editor: design
 
-Date: 2026-12-09. Status: draft for approval (reviewer check done).
+Date: 2026-12-09. Status: approved by the owner 2026-12-09.
 Prototype everything below was tried on: "Services art board" artifact (claude.ai/artifact/AL9ZcmjH66ZUFupyfAm1CH), source of the sketch kept outside the repo.
 
 ## Why
