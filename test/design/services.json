@@ -21,31 +21,31 @@
     },
     "public-playlists-of-your": {
       "x": 0,
-      "y": -76
+      "y": -71
     },
     "setlist-autumn-morning-everlasting": {
       "x": 0,
-      "y": -76
+      "y": -71
     },
     "setlist-fine-dining": {
       "x": 0,
-      "y": -76
+      "y": -71
     },
     "setlist-funk-wide-open": {
       "x": 0,
-      "y": -76
+      "y": -71
     },
     "setlist-ready-to-go": {
       "x": 0,
-      "y": -76
+      "y": -71
     },
     "setlist-sunrays-on-cold-skin": {
       "x": 0,
-      "y": -76
+      "y": -71
     },
     "setlists": {
       "x": 0,
-      "y": -76
+      "y": -71
     },
     "step-listen": {
       "x": 0,
@@ -74,8 +74,89 @@
     "music-curation": {
       "al": "right"
     },
+    "public-playlists-of-your": {
+      "al": "left"
+    },
+    "setlist-autumn-morning-everlasting": {
+      "al": "right"
+    },
+    "setlist-fine-dining": {
+      "al": "right"
+    },
+    "setlist-funk-wide-open": {
+      "al": "right"
+    },
+    "setlist-ready-to-go": {
+      "al": "right"
+    },
+    "setlist-sunrays-on-cold-skin": {
+      "al": "right"
+    },
     "start-here": {
       "al": "right"
+    },
+    "step-listen": {
+      "al": "right"
+    },
+    "step-live": {
+      "al": "right"
+    },
+    "step-research": {
+      "al": "right"
+    },
+    "step-rotate": {
+      "al": "right"
+    }
+  },
+  "groups": [
+    [
+      "public-playlists-of-your",
+      "setlist-autumn-morning-everlasting",
+      "setlist-fine-dining",
+      "setlist-funk-wide-open",
+      "setlist-ready-to-go",
+      "setlist-sunrays-on-cold-skin",
+      "setlists"
+    ]
+  ],
+  "phone": {
+    "a-sound-identity-for": {
+      "w": 100,
+      "x": 0,
+      "y": -13
+    },
+    "a-sound-identity-for-copy": {
+      "w": 100,
+      "x": 0,
+      "y": -23
+    },
+    "public-playlists-of-your": {
+      "x": 0,
+      "y": 12
+    },
+    "setlist-autumn-morning-everlasting": {
+      "x": 0,
+      "y": 28
+    },
+    "setlist-fine-dining": {
+      "x": 0,
+      "y": 14
+    },
+    "setlist-funk-wide-open": {
+      "x": 0,
+      "y": 38
+    },
+    "setlist-ready-to-go": {
+      "x": 0,
+      "y": 22
+    },
+    "setlist-sunrays-on-cold-skin": {
+      "x": 0,
+      "y": 9
+    },
+    "setlists": {
+      "x": 0,
+      "y": 19
     }
   },
   "v": 1

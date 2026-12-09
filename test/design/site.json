@@ -6,6 +6,9 @@
   "styles": {
     "desktop": {
       "heading": 19
+    },
+    "phone": {
+      "body": 14
     }
   },
   "v": 1
