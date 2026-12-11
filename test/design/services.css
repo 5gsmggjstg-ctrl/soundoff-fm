@@ -4,7 +4,7 @@
 :is(#info,#book) [data-b="start-here"][data-b="start-here"]{text-align:center}
 @media (min-width:601px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;left:0%;top:-49px;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="form"][data-b="form"]{position:relative;left:0%;top:-40px;max-width:100%}}
-@media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-39px;width:100%;max-width:100%}}
+@media (min-width:601px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:-37px;width:100%;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:-27px;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:-26px;max-width:100%}}
 @media (min-width:601px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:-26px;max-width:100%}}
@@ -21,7 +21,9 @@
 @media (max-width:600px){:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{position:relative;width:100%;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="form"][data-b="form"]{position:relative;left:0%;top:-21px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{position:relative;left:0%;top:9px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{font-size:28px;height:auto;line-height:1.1}}
 @media (max-width:600px){:is(#info,#book) [data-b="process"][data-b="process"]{position:relative;left:0%;top:17px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="process"][data-b="process"]{font-size:28px;height:auto;line-height:1.1}}
 @media (max-width:600px){:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{position:relative;left:0%;top:34px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{position:relative;left:0%;top:34px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"]{position:relative;left:0%;top:34px;max-width:100%}}
@@ -29,6 +31,7 @@
 @media (max-width:600px){:is(#info,#book) [data-b="setlist-ready-to-go"][data-b="setlist-ready-to-go"]{position:relative;left:0%;top:34px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="setlist-sunrays-on-cold-skin"][data-b="setlist-sunrays-on-cold-skin"]{position:relative;left:0%;top:34px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="setlists"][data-b="setlists"]{position:relative;left:0%;top:38px;max-width:100%}}
+@media (max-width:600px){:is(#info,#book) [data-b="setlists"][data-b="setlists"]{font-size:28px;height:auto;line-height:1.1}}
 @media (max-width:600px){:is(#info,#book) [data-b="start-here"][data-b="start-here"]{position:relative;left:0%;top:-21px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="step-listen"][data-b="step-listen"]{position:relative;left:0%;top:17px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="step-live"][data-b="step-live"]{position:relative;left:0%;top:17px;max-width:100%}}
