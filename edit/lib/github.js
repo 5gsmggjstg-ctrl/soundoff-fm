@@ -151,6 +151,23 @@ function build(job, cur, parse) {
   return { files: out, unknown: unknown, blind: blind };
 }
 
-var api = { OWNER: OWNER, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login };
+/* Every saved version of a page: the commits on main that touched any of its files (newest first, at most n).
+   [{sha, date, msg, url}]; a path GitHub will not list is skipped. */
+function history(files, token, n) {
+  n = n || 30;
+  return Promise.all(files.map(function (f) {
+    return call('GET', '/commits?sha=main&per_page=' + n + '&path=' + encodeURIComponent(f), token).then(function (x) { return x.r.ok && Array.isArray(x.j) ? x.j : []; }, function () { return []; });
+  })).then(function (ls) {
+    var seen = {}, out = [];
+    ls.forEach(function (l) { l.forEach(function (c) {
+      if (!c || !c.sha || seen[c.sha]) return; seen[c.sha] = 1;
+      var cm = c.commit || {}, who = cm.committer || cm.author || {};
+      out.push({ sha: c.sha, date: who.date || '', msg: String(cm.message || '').split('\n')[0], url: c.html_url || ('https://github.com/' + OWNER + '/soundoff-fm/commit/' + c.sha) });
+    }); });
+    return out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, n);
+  });
+}
+
+var api = { OWNER: OWNER, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login, history: history };
 if (node) module.exports = api; else { window.SOF = window.SOF || {}; window.SOF.github = api; }
 })();

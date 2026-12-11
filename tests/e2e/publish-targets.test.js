@@ -34,7 +34,7 @@ async function open(page0, opts) {
   if (opts.token !== false) await ctx.addInitScript(() => { try { localStorage.setItem('sof-edit-token', 'tok'); } catch (e) { /* ignore */ } });
   const page = await ctx.newPage();
   const files = Object.assign(repo(pre), opts.design ? withDesign(pre) : {}, opts.files || {});
-  const gh = await mockGitHub(page, files);
+  const gh = await mockGitHub(page, files, { testOnly: opts.testOnly });
   const original = Object.assign({}, files);
   const down = (r) => r.abort(); // GitHub unreachable while the page opens
   if (opts.offline) await page.route('https://api.github.com/**', down);
@@ -96,34 +96,90 @@ test('live page: Publish test writes only the test copy, with the same edit; bot
   await s.ctx.close();
 });
 
-test('test page: Publish live sends its edit to the live page; live button comes first', async () => {
+const promote = async (s) => { await s.page.click('#publishX'); await s.page.locator('#pubGo', { hasText: 'Promote' }).click(); };
+
+test('test page: Promote to live asks first, publishes unsaved edits to test, then makes live the same; test button comes first', async () => {
   const s = await open('test/services', both);
   const order = await s.page.evaluate(() => [...document.querySelector('.tr').children].map((e) => e.id).filter((i) => /^publish/.test(i)));
-  assert.deepStrictEqual(order, ['publishX', 'publish']);
+  assert.deepStrictEqual(order, ['publish', 'publishX']);
+  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#publishX').textContent), 'Promote to liveLive');
   await edit(s);
   await s.page.click('#publishX');
-  await toast(s).filter({ hasText: 'Published to the live site' }).waitFor();
-  assert.deepStrictEqual(Object.keys(s.gh.commits[0].files).sort(), ['design/services.css', 'design/services.json', 'services.html']);
-  assert.ok(s.gh.files['services.html'].includes('Edited headline.'));
-  assert.strictEqual(s.gh.files['test/services.html'], s.original['test/services.html']);
-  assert.strictEqual(await dirty(s), true);
+  assert.match(await s.page.locator('#pubMsg').textContent(), /Promote to live\?.*latest edits/);
+  await s.page.click('#pubCancel');
+  assert.strictEqual(s.gh.commits.length, 0);
+  await promote(s);
+  await toast(s).filter({ hasText: 'Promoted to live' }).waitFor();
+  assert.strictEqual(s.gh.commits.length, 2);
+  assert.deepStrictEqual(Object.keys(s.gh.commits[0].files).sort(), ['test/design/services.css', 'test/design/services.json', 'test/services.html']);
+  assert.deepStrictEqual(Object.keys(s.gh.commits[1].files).sort(), ['design/services.css', 'design/services.json', 'services.html']);
+  assert.ok(s.gh.files['services.html'].includes('Edited headline.') && s.gh.files['test/services.html'].includes('Edited headline.'));
+  assert.strictEqual(s.gh.commits[1].message, 'Promote test/services to live from the art-board editor');
+  await s.page.waitForFunction(() => document.querySelector('#pubDot').hidden && document.querySelector('#pubXDot').hidden);
   await s.ctx.close();
 });
 
-test('Publish live from a test page that differs from live: live becomes the test page as shown (body and design), live keeps its head', async () => {
+test('Promote from a test page that differs from live: the dot shows on open; live becomes the test page (body and design), keeps its head', async () => {
   const live = read('services.html');
   const testHtml = read('test/services.html').replace(/<p data-b="a-sound-identity-for"[\s\S]*?<\/p>/, '');
   const PM = { v: 1, fmt: { setlists: { al: 'right' } } };
   const s = await open('test/services', { files: Object.assign({}, repo(''), repo('test/'), {
     'test/services.html': testHtml, 'test/design/services.json': M.stringify(PM), 'test/design/services.css': M.pageCSS(PM, () => 'heading'),
   }), wait: '[data-b=process]' });
-  await s.page.click('#publishX'); // no edits this session: still copies what the test page shows
-  await toast(s).filter({ hasText: 'Published to the live site' }).waitFor();
+  await s.page.waitForFunction(() => !document.querySelector('#pubXDot').hidden); // published to test earlier, not yet live
+  assert.strictEqual(await dirty(s), false);
+  await promote(s); // no edits this session: still copies what the test page shows
+  await toast(s).filter({ hasText: 'Promoted to live' }).waitFor();
   const body = (t) => /<body\b[^>]*>([\s\S]*)<\/body>/.exec(t)[1];
   const head = (t) => t.slice(0, t.indexOf('<body'));
+  assert.strictEqual(s.gh.commits.length, 1);
   assert.strictEqual(body(s.gh.files['services.html']), body(testHtml));
   assert.strictEqual(head(s.gh.files['services.html']), head(live));
   assert.strictEqual(s.gh.files['design/services.json'], M.stringify(PM));
-  assert.strictEqual(s.gh.commits[0].message, 'Copy test/services to services from the art-board editor');
+  await s.page.waitForFunction(() => document.querySelector('#pubXDot').hidden);
+  await s.ctx.close();
+});
+
+test('the editor edits only test: a live page opens its test twin and the page list holds only test pages', async () => {
+  const b = await browser();
+  const ctx = await b.newContext({ viewport: { width: 1600, height: 1100 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sof-edit-token', 'tok'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const gh = await mockGitHub(page, both.files, { testOnly: true });
+  await page.goto(srv.url + '/edit/#services');
+  await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  assert.strictEqual(await page.evaluate(() => location.hash), '#test/services');
+  assert.ok(page.frames().some((f) => f.url().endsWith('/test/services')));
+  await page.evaluate(() => { location.hash = ''; });
+  await page.locator('#pages a').first().waitFor();
+  const links = await page.evaluate(() => [...document.querySelectorAll('#pages a')].map((a) => a.getAttribute('href')));
+  assert.deepStrictEqual(links, ['#test/index', '#test/services', '#test/info']);
+  assert.strictEqual(gh.commits.length, 0);
+  await ctx.close();
+});
+
+test('Versions lists every saved version; Restore puts an older one back on test only', async () => {
+  const s = await open('test/services', both);
+  await edit(s);
+  await s.page.click('#publish');
+  await toast(s).filter({ hasText: /^Published(?! to)/ }).locator('a').waitFor();
+  const edited = s.gh.files['test/services.html'];
+  assert.ok(edited.includes('Edited headline.'));
+  await s.page.click('#verBtn');
+  await s.page.locator('#verList li .btn').nth(1).waitFor();
+  const rows = await s.page.evaluate(() => [...document.querySelectorAll('#verList li')].map((l) => [l.querySelector('small').textContent, l.querySelector('.btn').textContent]));
+  assert.deepStrictEqual(rows, [['Edit test/services from the art-board editor', 'Current'], ['initial', 'Restore']]);
+  await s.page.locator('#verList li .btn').nth(1).click();
+  assert.match(await s.page.locator('#pubMsg').textContent(), /Live changes only when you Promote/);
+  await s.page.locator('#pubGo', { hasText: 'Restore' }).click();
+  await toast(s).filter({ hasText: 'Restored' }).waitFor();
+  assert.strictEqual(s.gh.commits.length, 2);
+  assert.strictEqual(s.gh.files['test/services.html'], s.original['test/services.html']);
+  assert.strictEqual(s.gh.files['services.html'], s.original['services.html']);
+  assert.match(s.gh.commits[1].message, /^Restore test\/services to [0-9a-f]{7} from the art-board editor$/);
+  await s.page.waitForFunction(() => SOFshell.ready && !document.querySelector('#fr').contentDocument.body.innerHTML.includes('Edited headline.'));
+  await s.page.click('#verLive');
+  await s.page.locator('#verList li .btn').first().waitFor();
+  assert.strictEqual(await s.page.locator('#verList li').count(), 1); // live: only its first version
   await s.ctx.close();
 });

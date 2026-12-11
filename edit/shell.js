@@ -7,6 +7,9 @@ var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
 var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
+/* The editor edits only the test pages: live changes only by Promote (test -> live), never by an edit made on it, so live has one
+   way in. Opening a live page opens its test twin. (SOF_EDIT_LIVE is set only by the test suite, which drives the same code on live paths.) */
+var LIVE_OK = !!window.SOF_EDIT_LIVE;
 var SCRIPTS = ['/edit/lib/model.js', '/edit/lib/snap.js', '/edit/lib/struct.js', '/edit/frame.js', '/edit/text.js'];
 var HISTORY = '/edit/history.js'; // loads last: its first snapshot is the page as loaded, design from main included
 var KEYS5 = ['html', 'pageJson', 'pageCss', 'siteJson', 'siteCss'];
@@ -35,7 +38,7 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#tsBtn', '#ts'], ['#helpBtn', '#help']];
+var pops = [['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
@@ -112,7 +115,20 @@ var isTest = function (p) { return p.indexOf('test/') === 0; };
 var otherPage = function (p) { return isTest(p) ? p.slice(5) : 'test/' + p; };
 function isDirtyX() {
   var f = S.ready && xBase != null && frameApi();
-  return !!(f && f.state && JSON.stringify(f.state()) !== xBase);
+  return liveBehind || !!(f && f.state && JSON.stringify(f.state()) !== xBase);
+}
+/* Does live differ from the test page on main (body and the four design files)? Checked on open and after each publish, so the
+   Promote dot also shows edits published to test in an earlier visit. Needs a token (GitHub limits anonymous reads). */
+var liveBehind = false, liveChk = 0;
+function body(h) { var m = h && /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(h); return m ? m[1].trim() : h; }
+function checkLive() {
+  var p = S.page, tk = getToken(), my = ++liveChk;
+  if (!p || !isTest(p) || !tk || !G) { liveBehind = false; return pill(); }
+  G.headSha(tk).then(function (head) { return Promise.all([readAll(p, tk, head), readAll(otherPage(p), tk, head)]); }).then(function (x) {
+    if (my !== liveChk || p !== S.page) return;
+    liveBehind = body(x[0].html) !== body(x[1].html) || ['pageJson', 'pageCss', 'siteJson', 'siteCss'].some(function (k) { return (x[0][k] || '') !== (x[1][k] || ''); });
+    pill();
+  }, function () { /* unknown: keep the dot as it is */ });
 }
 function isDirty() {
   var f = S.ready && pubBase != null && frameApi();
@@ -408,7 +424,7 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
       if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
       return (why.length ? ask2(why.join(' ')) : Promise.resolve(true)).then(function (go) {
         if (!go) return { cancelled: true };
-        return G.commit({ files: r.files, message: (job.from ? 'Copy ' + job.from + ' to ' + job.page : 'Edit ' + job.page) + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
+        return G.commit({ files: r.files, message: (job.message || (job.from ? (isTest(job.from) && !isTest(job.page) ? 'Promote ' + job.from + ' to live' : 'Copy ' + job.from + ' to ' + job.page) : 'Edit ' + job.page)) + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
           c.htmlSha = cur.htmlSha; return c;
         }, function (e) {
           if (!e.stale) throw e;
@@ -423,8 +439,9 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
    the body of its HTML goes into the twin's file (the twin keeps its own <head>), and its four design files replace the twin's. */
 function copyBuild(job, token, head) {
   var SER = window.SOF.serialize, PS = G.paths(job.from), PD = G.paths(job.page);
-  return Promise.all([readAll(job.from, token, head), readAll(job.page, token, head)]).then(function (x) {
-    var src = x[0], dst = x[1], b = G.build({ page: job.from, state: job.state, basis: job.basis }, src, parseHTML), fin = {};
+  return Promise.all([readAll(job.from, token, job.fromRef || head), readAll(job.page, token, head)]).then(function (x) { // fromRef: an older version (Restore)
+    var src = x[0], dst = x[1], fin = {};
+    var b = job.raw ? { files: [], unknown: [], blind: [] } : G.build({ page: job.from, state: job.state, basis: job.basis }, src, parseHTML);
     KEYS5.forEach(function (k) { fin[k] = src[k]; });
     b.files.forEach(function (f) { KEYS5.forEach(function (k) { if (PS[k] === f.path) fin[k] = f.text; }); });
     var files = [];
@@ -488,21 +505,21 @@ function publish(cross) {
   var where = isTest(job.page) ? 'test pages' : 'live site';
   var waiting = function (msg) { return queueJob(job).then(function () { toast(msg || 'No connection. Your edit is waiting and will publish as soon as GitHub can be reached.'); }); };
   // offline: queue first, never try a refresh
-  if (navigator.onLine === false) return void waiting().catch(function () { toast('Could not save the waiting edit. It is kept as a draft on this device.'); });
+  if (navigator.onLine === false) return waiting().catch(function () { toast('Could not save the waiting edit. It is kept as a draft on this device.'); });
   busy = true; $('#publish').disabled = true; $('#publishX').disabled = true;
   var go = function (tk) {
     return runJob(job, tk, !cross).then(function (r) {
       if (r.cancelled) return;
       if (r.reload) { saveDraft(true).then(function () { if (page === S.page) loadPage(); }); return; }
       if (cross) {
-        if (page === S.page) { xBase = snap; pill(); }
-        if (r.nothing) return toast('The ' + where + ' already have these edits');
+        if (page === S.page) { xBase = snap; liveBehind = false; pill(); }
+        if (r.nothing) return toast(isTest(job.page) ? 'The test pages already have these edits' : 'Live is already the same as test');
         dropQueued(job.page, null);
-        return toast('Published to the ' + where, r.url);
+        return toast(isTest(job.page) ? 'Published to the test pages' : 'Promoted to live', r.url);
       }
       if (r.nothing) { toast('Nothing to publish'); return; }
       dropQueued(page, null); // a waiting edit of this page is older than what just went out
-      onPublished(job, r, tk, snap);
+      onPublished(job, r, tk, snap); checkLive();
     }).catch(function (e) {
       if (e && e.status === 401) return toast('GitHub did not accept the token. Use a token in the ? card.');
       if (e && e.status) return toast('Could not publish: ' + e.message);
@@ -510,7 +527,7 @@ function publish(cross) {
     });
   };
   // run out (or within 60 s): ONE refresh attempt, then go on with what it gave; never publish() again from here
-  (tokenStale() ? ensureToken() : Promise.resolve(token)).then(function (tk) {
+  return (tokenStale() ? ensureToken() : Promise.resolve(token)).then(function (tk) {
     if (!tk) { needToken(); return; }
     if (tokenStale()) return waiting('Could not refresh your sign-in. Your edit is waiting; the editor will try again in a moment.').catch(function () { toast('Could not refresh your sign-in. Your edits are kept on this device.'); });
     return go(tk);
@@ -525,14 +542,14 @@ function pubLabel() {
   if (lostSignIn) t = 'Sign in to publish';
   else if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
   var own = isTest(S.page || '') ? 'test' : 'live', oth = own === 'test' ? 'live' : 'test';
-  var lbl = function (w) { return '<span class="lg">Publish ' + w + '</span><span class="sh">' + w.charAt(0).toUpperCase() + w.slice(1) + '</span>'; };
-  if (t === 'Publish') $('#pubLbl').innerHTML = lbl(own); else $('#pubLbl').textContent = t;
-  $('#pubXLbl').innerHTML = lbl(oth);
+  var lbl = function (l, sh) { return '<span class="lg">' + l + '</span><span class="sh">' + sh + '</span>'; };
+  if (t === 'Publish') $('#pubLbl').innerHTML = lbl('Publish ' + own, own === 'test' ? 'Test' : 'Live'); else $('#pubLbl').textContent = t;
+  $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Live') : lbl('Publish test', 'Test');
   $('#publish').title = 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
-  $('#publishX').title = 'Publish to ' + (oth === 'live' ? 'the live site' : 'the test pages');
+  $('#publishX').title = own === 'test' ? 'Make the live page the same as this test page' : 'Publish to the test pages';
   $('#publishX').hidden = !S.page;
-  var a = $('#publish'), b = $('#publishX'); // live always comes first
-  if (own === 'test' ? b.nextElementSibling !== a : a.nextElementSibling !== b) { if (own === 'test') a.before(b); else b.before(a); }
+  var a = $('#publish'), b = $('#publishX'); // the page's own button first
+  if (a.nextElementSibling !== b) a.after(b);
 }
 S.pubLabel = pubLabel;
 function refreshQueue() {
@@ -648,8 +665,19 @@ addEventListener('focus', function () { if (queuedN) drain(); });
 addEventListener('offline', pill);
 S.save = function () { publish(); }; S.publishJob = runJob;
 $('#publish').onclick = function () { publish(); };
-$('#publishX').onclick = function () { publish(true); };
-S.publishOther = function () { publish(true); };
+/* Promote: live becomes the test page. Unpublished edits go to test first, so test and live always end up the same. */
+function promote() {
+  if (busy || !S.ready || !armed || !G) return;
+  if (!isTest(S.page)) return publish(true);
+  if (!getToken()) return needToken();
+  var name = pageName(otherPage(S.page));
+  return ask('Promote to live? The live ' + name + ' page becomes exactly this test page' + (isDirty() ? ', with your latest edits (they publish to test first)' : '') + '. Every earlier version stays under Versions.', 'Promote').then(function (go) {
+    if (!go) return;
+    return Promise.resolve(isDirty() ? publish() : null).then(function () { if (!isDirty()) return publish(true); });
+  });
+}
+$('#publishX').onclick = function () { promote(); };
+S.publishOther = function () { return isTest(S.page) ? promote() : publish(true); };
 
 /* ---- page loading ---- */
 var pageUrl = function (p) { return p === 'index' ? '/' : p === 'test/index' ? '/test/' : '/' + p; };
@@ -672,6 +700,7 @@ function designLinksOff(doc, models) {
 function loadPage() {
   var p = decodeURIComponent(location.hash.replace(/^#/, ''));
   var known = PAGES.indexOf(p) >= 0;
+  if (known && !isTest(p) && !LIVE_OK) { location.replace('#test/' + p); return; } // hashchange loads the test twin
   $('#pages').hidden = known;
   $('#savedLbl').hidden = true; S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
   if (!known) { S.page = ''; drain(); return; }
@@ -694,7 +723,7 @@ function loadPage() {
       .then(function () {
         if (my !== token) return;
         S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null; xBase = pubBase;
-        drawStyles(); pill();
+        liveBehind = false; drawStyles(); pill(); checkLive(); if (!$('#ver').hidden) drawVersions();
         startDraft(p, pending, my);
       });
   });
@@ -805,9 +834,60 @@ $('#resetGo').onclick = function () {
   } catch (e) { /* ignore */ }
   location.reload(); });
 };
-PAGES.forEach(function (p) {
-  var a = document.createElement('a'); a.href = '#' + p; a.textContent = p; $('#pages').appendChild(a);
+PAGES.filter(function (p) { return LIVE_OK || isTest(p); }).forEach(function (p) {
+  var a = document.createElement('a'); a.href = '#' + p; a.textContent = LIVE_OK ? p : pageName(p.slice(5)); $('#pages').appendChild(a);
 });
+
+/* ---- Versions: every commit that touched the page on main (test or live), newest first. Restore copies a version into the test
+   page (live is untouched until Promote), so going back is always possible and live still has one way in. ---- */
+var verOf = 'test';
+function verPage() { var p = S.page || ''; return verOf === 'test' ? (isTest(p) ? p : 'test/' + p) : (isTest(p) ? p.slice(5) : p); }
+function when(d) { try { return new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return d; } }
+function drawVersions() {
+  var ul = $('#verList'); ul.textContent = '';
+  $('#verTest').setAttribute('aria-pressed', verOf === 'test'); $('#verLive').setAttribute('aria-pressed', verOf === 'live');
+  if (!S.page || !G) return;
+  var tk = getToken(), vp = verPage(), P = G.paths(vp), my = S.page + verOf;
+  var msg = function (t) { var li = document.createElement('li'); li.className = 'vm'; li.textContent = t; ul.appendChild(li); };
+  if (!tk) return msg('Sign in (in the ? card) to see versions.');
+  msg('Loading…');
+  G.history([P.html, P.pageJson, P.siteJson], tk, 30).then(function (vs) {
+    if (my !== S.page + verOf) return;
+    ul.textContent = '';
+    if (!vs.length) return msg('No versions found.');
+    vs.forEach(function (v, i) {
+      var li = document.createElement('li'), t = document.createElement('span'), a = document.createElement('a'), b = document.createElement('button');
+      t.innerHTML = '<b></b><br><small></small>'; t.querySelector('b').textContent = when(v.date) + (i === 0 ? ' · now' : '');
+      t.querySelector('small').textContent = v.msg;
+      a.href = v.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View';
+      b.type = 'button'; b.className = 'btn'; b.textContent = i === 0 && verOf === 'test' ? 'Current' : 'Restore'; b.disabled = i === 0 && verOf === 'test';
+      b.onclick = function () { restore(vp, v); };
+      li.appendChild(t); li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+    });
+  }, function () { msg('Could not load versions. Check your connection.'); });
+}
+function restore(from, v) {
+  if (busy || !S.ready || !G) return;
+  var tk = getToken(); if (!tk) return needToken();
+  var page = S.page, to = isTest(page) || !LIVE_OK ? (isTest(page) ? page : 'test/' + page) : page;
+  ask('Restore the test ' + pageName(to.slice(5)) + ' page to the ' + (isTest(from) ? 'test' : 'live') + ' version from ' + when(v.date) + '? Unpublished edits on this page are dropped. Live changes only when you Promote.', 'Restore').then(function (go) {
+    if (!go) return;
+    busy = true;
+    return runJob({ page: to, from: from, fromRef: v.sha, raw: true, state: {}, message: 'Restore ' + to + ' to ' + (isTest(from) ? '' : 'live ') + v.sha.slice(0, 7) }, tk, false).then(function (r) {
+      if (r.cancelled) return;
+      if (r.nothing) return toast('The test page is already this version');
+      armed = false; clearTimeout(saveT); saveT = 0;
+      return (store ? store.clearDraft(to).catch(function () {}) : Promise.resolve()).then(function () {
+        toast('Restored. Promote to put it live.', r.url);
+        if (page === S.page) loadPage();
+      });
+    }).catch(function (e) { toast('Could not restore: ' + ((e && e.message) || 'no connection')); });
+  }).then(function () { busy = false; afterBusy(); });
+}
+$('#verTest').onclick = function () { verOf = 'test'; drawVersions(); };
+$('#verLive').onclick = function () { verOf = 'live'; drawVersions(); };
+$('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) drawVersions(); });
+$('#verOpen').onclick = function () { $('#verBtn').click(); }; // narrow phones keep Versions in the ? card
 
 new ResizeObserver(lay).observe(stage);
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');

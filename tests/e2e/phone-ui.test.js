@@ -55,7 +55,7 @@ for (const [label, vp] of Object.entries(SIZES)) {
     const v = await vpOf(s.page);
     const g1 = await rect(s.page, '.tl'), g2 = await rect(s.page, '.tr');
     assert.ok(!hit(g1, g2), 'pills overlap ' + JSON.stringify([g1, g2]));
-    const btns = await s.page.$$eval('.fl button', (bs) => bs.map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }));
+    const btns = await s.page.$$eval('.fl button', (bs) => bs.map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }).filter((b) => b.w || b.h)); // not shown on this screen (Versions moves into the ? card)
     btns.forEach((b, i) => {
       assert.ok(b.l >= 0 && b.t >= 0 && b.r <= v.w && b.b <= v.h, b.id + ' outside viewport ' + JSON.stringify(b));
       assert.ok(b.h >= 40 && b.w >= 40, b.id + ' too small ' + b.w + 'x' + b.h);
