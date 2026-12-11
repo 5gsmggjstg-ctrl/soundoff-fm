@@ -48,6 +48,8 @@ function browser() {
       b.newContext = async (o, ...a) => {
         /* service workers are blocked unless a test asks for them (tests/e2e/offline.test.js): page.route does not see their requests */
         const ctx = await newContext(Object.assign({ serviceWorkers: 'block' }, o), ...a);
+        /* the editor edits only test pages; the suite still drives its engine on live paths (opts.testOnly in mockGitHub undoes this) */
+        await ctx.addInitScript(() => { window.SOF_EDIT_LIVE = 1; });
         await ctx.route((u) => !/^(https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)|data:|blob:|about:)/.test(u.href), (r) => r.abort());
         return ctx;
       };
@@ -72,7 +74,9 @@ const sha = (s) => crypto.createHash('sha1').update('blob ' + Buffer.byteLength(
    state.advance({path: content|null}, message) makes someone else's commit on main right now;
    state.onPatch = fn runs once, just before the next ref update is checked (use it to move main mid-publish).
    state.user is the login GET /user returns. state.head() is the current head sha. */
-function mockGitHub(page, files) {
+/* opts.testOnly: put the editor back in its real mode, where live pages open their test twin (see browser()). */
+function mockGitHub(page, files, opts) {
+  const ready = opts && opts.testOnly ? page.addInitScript(() => { window.SOF_EDIT_LIVE = 0; }) : Promise.resolve();
   const state = { files, commits: [], user: '5gsmggjstg-ctrl', onPatch: null, requests: [] };
   const blobs = {}, trees = {}, commitObjs = {};
   let n = 0;
@@ -83,7 +87,8 @@ function mockGitHub(page, files) {
     headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body),
   });
   const snapshotTree = () => { const t = id(); trees[t] = Object.assign({}, state.files); return t; };
-  commitObjs[head] = { tree: snapshotTree(), message: 'initial', parent: null };
+  let clock = Date.parse('2026-12-01T12:00:00Z');
+  commitObjs[head] = { tree: snapshotTree(), message: 'initial', parent: null, date: new Date(clock).toISOString() };
   state.head = () => head;
   const diff = (prev, next) => {
     const changed = {};
@@ -94,14 +99,14 @@ function mockGitHub(page, files) {
   state.advance = (changes, message) => {
     for (const k of Object.keys(changes)) { if (changes[k] === null) delete state.files[k]; else state.files[k] = changes[k]; }
     const c = id();
-    commitObjs[c] = { tree: snapshotTree(), message: message || 'someone else', parent: head };
+    commitObjs[c] = { tree: snapshotTree(), message: message || 'someone else', parent: head, date: new Date(clock += 60000).toISOString() };
     state.commits.push({ message: commitObjs[c].message, files: Object.assign({}, changes) });
     head = c;
     return c;
   };
   const filesAt = (ref) => (ref && commitObjs[ref] ? trees[commitObjs[ref].tree] : state.files) || {};
 
-  return page.route('https://api.github.com/**', async (route) => {
+  return ready.then(() => page.route('https://api.github.com/**', async (route) => {
     const req = route.request();
     const method = req.method();
     const url = new URL(req.url());
@@ -169,11 +174,21 @@ function mockGitHub(page, files) {
     }
     if (m === '/git/commits' && method === 'POST') {
       const c = id();
-      commitObjs[c] = { tree: body.tree, message: body.message, parent: (body.parents || [])[0] || null };
+      commitObjs[c] = { tree: body.tree, message: body.message, parent: (body.parents || [])[0] || null, date: new Date(clock += 60000).toISOString() };
       return json(route, { sha: c, html_url: 'https://github.com/5gsmggjstg-ctrl/soundoff-fm/commit/' + c }, 201);
     }
+    if (m === '/commits' && method === 'GET') { // history of one path on main, newest first
+      const p = url.searchParams.get('path'), out = [];
+      for (let c = head; c && commitObjs[c]; c = commitObjs[c].parent) {
+        const o = commitObjs[c], par = o.parent && commitObjs[o.parent];
+        const now = (trees[o.tree] || {})[p], before = par ? (trees[par.tree] || {})[p] : undefined;
+        if (!p || now !== before) out.push({ sha: c, html_url: 'https://github.com/5gsmggjstg-ctrl/soundoff-fm/commit/' + c,
+          commit: { message: o.message, committer: { date: o.date || new Date(clock).toISOString() } } });
+      }
+      return json(route, out);
+    }
     return json(route, { message: 'mock: unhandled ' + method + ' ' + m }, 404);
-  }).then(() => state);
+  })).then(() => state);
 }
 
 /* The site the tests run against: the repo's code with its page content frozen to tests/fixtures/site.
