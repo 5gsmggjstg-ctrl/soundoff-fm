@@ -32,7 +32,7 @@ function unwrap(n) { while (n.firstChild) n.parentNode.insertBefore(n.firstChild
 function cleaned() {
   var c = el.cloneNode(true);
   [].forEach.call(c.querySelectorAll('[contenteditable],[spellcheck]'), function (x) { x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); });
-  [].forEach.call(c.querySelectorAll('.ph'), function (x) { x.remove(); }); // site.js dropdown animation helper
+  [].forEach.call(c.querySelectorAll('.ph,[data-gen]'), function (x) { x.remove(); }); // site.js helpers (dropdown animation, listen switcher)
   return c.innerHTML;
 }
 function commit() {

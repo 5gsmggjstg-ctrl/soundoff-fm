@@ -10,6 +10,7 @@ function each(list, fn) { [].forEach.call(list, fn); }
 function clean(root) {
   each(root.querySelectorAll('[contenteditable],[spellcheck]'), function (x) { x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); });
   each(root.querySelectorAll('details[data-ed-open]'), function (x) { x.open = x.getAttribute('data-ed-open') === '1'; x.removeAttribute('data-ed-open'); });
+  each(root.querySelectorAll('[data-gen]'), function (x) { x.remove(); }); // made by site.js on load, never saved
   each(root.querySelectorAll('[style=""]'), function (x) { x.removeAttribute('style'); });
   var tw = root.ownerDocument.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */), n;
   while ((n = tw.nextNode())) {
