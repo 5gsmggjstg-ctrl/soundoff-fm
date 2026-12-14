@@ -116,6 +116,18 @@ function setMargin(site, screen, key, px) {
 function applyToAll(page, site, screen, key, px, idsOfStyle) {
   return { site: setStyle(site, screen, key, px), page: clearSize(page, screen, idsOfStyle) };
 }
+/* entrance per block: en[id] = {d: delay ms, t: duration ms}; null removes it */
+function setEn(m, id, v) {
+  m = pageOf(m); m.en = m.en || {};
+  if (v && num(v.d) && num(v.t)) m.en[id] = { d: Math.max(0, Math.round(v.d)), t: Math.max(50, Math.round(v.t)) }; else delete m.en[id];
+  if (isEmpty(m.en)) delete m.en;
+  return m;
+}
+/* the curve: [x1, y1, x2, y2] of a cubic-bezier, x kept in 0..1 as CSS requires */
+function bezOf(b) {
+  if (!Array.isArray(b) || b.length !== 4 || !b.every(num) || b[0] < 0 || b[0] > 1 || b[2] < 0 || b[2] > 1) return null;
+  return 'cubic-bezier(' + b.map(function (v) { return r2(v); }).join(',') + ')';
+}
 function setIx(site, patch) {
   site = siteOf(site);
   Object.keys(patch).forEach(function (k) {
@@ -195,6 +207,10 @@ function pageCSS(m, kindOf) {
       rules.forEach(function (r) { out.push(MQ[screen] + '{' + r + '}'); });
     });
   });
+  if (!isEmpty(m.en)) { // entrance: each listed block fades up after its own delay, on the site's curve (--ez)
+    out.push('@keyframes sofIn{from{opacity:0;transform:translateY(16px)}}');
+    keys(m.en).forEach(function (id) { var e = m.en[id]; out.push(hiq(id) + '{animation:sofIn ' + e.t + 'ms var(--ez,ease) ' + e.d + 'ms both}'); });
+  }
   return HEADER + out.map(function (l) { return l + '\n'; }).join('');
 }
 
@@ -202,7 +218,8 @@ function siteCSS(site) {
   site = site || {};
   var ix = site.ix || {}, out = [], vars = [];
   if (num(ix.hoverMs) && ix.hoverMs !== IX_DEF.hoverMs) vars.push('--in:' + ix.hoverMs + 'ms');
-  if (ix.ease && ix.ease !== IX_DEF.ease && EASE[ix.ease]) vars.push('--ez:' + EASE[ix.ease]);
+  if (bezOf(ix.bez)) vars.push('--ez:' + bezOf(ix.bez));
+  else if (ix.ease && ix.ease !== IX_DEF.ease && EASE[ix.ease]) vars.push('--ez:' + EASE[ix.ease]);
   if (vars.length) out.push(':root{' + vars.join(';') + '}');
   if (HOVER[ix.hover]) out.push(HOVER[ix.hover]);
   if (num(ix.fadeMs) && ix.fadeMs !== IX_DEF.fadeMs) out.push(FADE_SEL + '{animation-duration:' + ix.fadeMs + 'ms}');
@@ -232,7 +249,7 @@ function siteCSS(site) {
 var api = {
   STYLES: STYLES, MARGINS: MARGINS, marginOf: marginOf, setMargin: setMargin, emptyPage: emptyPage, emptySite: emptySite, setBox: setBox, setSize: setSize, clearSize: clearSize,
   setFmt: setFmt, group: group, ungroup: ungroup, groupOf: groupOf, resetBlocks: resetBlocks,
-  setStyle: setStyle, applyToAll: applyToAll, setIx: setIx, pageCSS: pageCSS, siteCSS: siteCSS, stringify: stringify, merge3: merge3
+  setStyle: setStyle, applyToAll: applyToAll, setIx: setIx, setEn: setEn, bezOf: bezOf, EASE: EASE, pageCSS: pageCSS, siteCSS: siteCSS, stringify: stringify, merge3: merge3
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else { window.SOF = window.SOF || {}; window.SOF.model = api; }
