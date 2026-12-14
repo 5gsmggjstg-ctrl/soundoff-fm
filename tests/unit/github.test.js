@@ -149,3 +149,13 @@ test('paths: test pages write under test/', () => {
     assert.deepStrictEqual(r3.blind, []); assert.ok(r3.files.some((x) => x.path === 'design/services.json'));
   });
 }
+
+test('media(): data: URLs become content-named media/ files, repeated ones once', () => {
+  const G = require('../../edit/lib/github.js');
+  const files = [];
+  const out = G.media('<img src="data:image/webp;base64,QUJD"><img src="data:image/webp;base64,QUJD"><audio src="data:audio/mpeg;base64,REVG"></audio>', files);
+  assert.strictEqual(files.length, 2);
+  assert.ok(/^media\/[0-9a-f]{8}\w+\.webp$/.test(files[0].path) && files[0].b64 === 'QUJD');
+  assert.ok(files[1].path.endsWith('.mp3'));
+  assert.strictEqual(out, '<img src="/' + files[0].path + '"><img src="/' + files[0].path + '"><audio src="/' + files[1].path + '"></audio>');
+});

@@ -151,3 +151,15 @@ body .navigation a:hover{background:orangered;color:#000}
 .f2 #info details.pr p{margin-top:0;border-top:0!important}
 .f3 #info details.pr:not([data-b="step-rotate"])::after{margin:0 auto}
 }
+
+/* images and mini players added in the editor */
+#info figure.ed-img{margin:0 0 1.2em}
+#info figure.ed-img img{display:block;width:100%;height:auto}
+.mp{display:flex;align-items:center;gap:14px;max-width:560px;margin:0 0 1.2em;padding:12px 14px;border:1px solid #333;background:#0a0a0a;font-size:14px}
+.mp audio{display:none}
+.mp button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:orangered;color:#000;font-size:16px;cursor:pointer}
+.mp .mn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp .mb{flex:2;position:relative;height:4px;background:#2a2a2a;cursor:pointer}
+.mp .mb i{position:absolute;left:0;top:0;bottom:0;width:0;background:orangered}
+.mp .mtm{flex:none;color:#888;font-size:12px;font-variant-numeric:tabular-nums}
+@media (max-width:600px){.mp{flex-wrap:wrap}.mp .mb{flex-basis:100%;order:3}}

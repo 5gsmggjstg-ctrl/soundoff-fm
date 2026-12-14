@@ -157,7 +157,9 @@ function toolbar(u) {
   var kind1 = one && kindOf(sel[0]), tag = one && byId(sel[0]).tagName;
   h += btn('more', '⋯', 'More', menuOpen);
   if (menuOpen) {
-    h += '<div class="mn">' + (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') + (byId(sel[0]).closest('#info') ? btn('add', 'Add text below') : '') +
+    var inInfo = !!byId(sel[0]).closest('#info'), el1 = byId(sel[0]);
+    h += '<div class="mn">' + (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') + (inInfo ? btn('add', 'Add text below') + btn('addh', 'Add heading below') + btn('addimg', 'Add image below') + btn('addmp', 'Add mini player below') : '') +
+      (tag === 'FIGURE' ? btn('img', 'Replace image') : '') + (el1.classList.contains('mp') ? btn('aud', 'Choose audio') : '') +
       (kind1 === 'sub' ? btn('open', openNow(sel[0]) ? 'Close by default' : 'Open by default', openNow(sel[0]) ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open') : '') + btn('del', 'Delete') + '</div>';
   }
   var t = d.createElement('div'); t.id = 'sof-tb'; t.innerHTML = h; ov.appendChild(t);
@@ -190,6 +192,27 @@ function uniq(base) {
   while (d.querySelector('[data-b="' + id + '"]')) id = base + '-' + (++n);
   return id;
 }
+/* images and audio: picked on the device, held as data: URLs until Publish turns them into files under media/ (lib/github.js) */
+function pick(accept, cb) {
+  var i = d.createElement('input'); i.type = 'file'; i.accept = accept; i.style.display = 'none'; d.body.appendChild(i);
+  i.onchange = function () { var f = i.files && i.files[0]; i.remove(); if (f) cb(f); };
+  i.click();
+}
+function readURL(file, cb) { var r = new FileReader(); r.onload = function () { cb(r.result); }; r.readAsDataURL(file); }
+function shrink(file, cb) { // at most 1600px on the long side, WebP
+  var img = new Image(), u = URL.createObjectURL(file);
+  img.onload = function () {
+    var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = d.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(u); cb(c.toDataURL('image/webp', 0.82));
+  };
+  img.onerror = function () { URL.revokeObjectURL(u); readURL(file, cb); };
+  img.src = u;
+}
+function playerInner(src, name) {
+  var t = String(name || 'Audio').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+  return '<audio preload="none" src="' + src + '"></audio><button type="button" aria-label="Play">▶</button><span class="mn">' + t + '</span><span class="mb"><i></i></span><span class="mtm">0:00</span>';
+}
 function dropId(id) {
   ['desktop', 'phone'].forEach(function (s) { delete st.page[s][id]; });
   delete st.page.fmt[id];
@@ -219,7 +242,22 @@ function act(a) {
     st.page = M.resetBlocks(st.page, s, sel);
   } else if (a === 'open') {
     el0.setAttribute('data-ed-open', openNow(id0) ? '0' : '1');
-  } else if (a === 'dup' || a === 'add') {
+  } else if (a === 'addimg' || a === 'img' || a === 'addmp' || a === 'aud') {
+    var audio = a === 'addmp' || a === 'aud';
+    pick(audio ? 'audio/*' : 'image/*', function (file) {
+      (audio ? readURL : shrink)(file, function (url) {
+        var n2 = el0;
+        if (a === 'addimg') { n2 = d.createElement('figure'); n2.className = 'ed-img'; n2.setAttribute('data-b', uniq('image')); el0.after(n2); }
+        if (a === 'addmp') { n2 = d.createElement('div'); n2.className = 'mp'; n2.setAttribute('data-b', uniq('player')); el0.after(n2); }
+        var im = a === 'img' && n2.querySelector('img');
+        if (im) im.setAttribute('src', url); // keep the link and caption around it (flyers)
+        else n2.innerHTML = audio ? playerInner(url, file.name.replace(/\.[^.]+$/, '')) : '<img src="' + url + '" alt="">';
+        if (a === 'img' || a === 'aud') st.text[idOf(n2)] = n2.innerHTML; // the file's own block: its new inside is a text edit
+        sel = [idOf(n2)]; emit('text'); emit('model'); emit('select');
+      });
+    });
+    menuOpen = false; draw(); return;
+  } else if (a === 'dup' || a === 'add' || a === 'addh') {
     var n;
     if (a === 'dup') {
       n = el0.cloneNode(true);
@@ -228,7 +266,7 @@ function act(a) {
       el0.after(n);
       if (st.text[id0] != null) st.text[idOf(n)] = st.text[id0];
     } else {
-      n = d.createElement('p'); n.setAttribute('data-b', uniq('new-text')); n.textContent = 'New text'; el0.after(n);
+      n = d.createElement(a === 'addh' ? 'h1' : 'p'); n.setAttribute('data-b', uniq(a === 'addh' ? 'new-heading' : 'new-text')); n.textContent = a === 'addh' ? 'NEW HEADING' : 'New text'; el0.after(n);
     }
     sel = [idOf(n)]; emit('model'); emit('select'); return;
   } else if (a === 'del') {

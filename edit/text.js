@@ -24,7 +24,7 @@ function plain() { return !!(tgt && tgt.matches('h1,summary .lb>span')); } // En
 
 function editable(id) {
   var e = U.byId(id);
-  return e && e.tagName !== 'FORM' ? e : null;
+  return e && e.tagName !== 'FORM' && e.tagName !== 'FIGURE' && !e.classList.contains('mp') ? e : null; // images and players are not typed in
 }
 function unwrap(n) { while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n); n.remove(); }
 

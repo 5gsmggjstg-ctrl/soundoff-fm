@@ -165,3 +165,22 @@ if(vol>0||peak>.002)requestAnimationFrame(loop);else run=false;
 }
 for(q=0;q<eqs.length;q++)eqs[q].style.opacity=0;
 })();
+
+/* mini players: <div class="mp"><audio src></audio><button>▶</button><span class="mn"></span><span class="mb"><i></i></span><span class="mtm"></span></div> */
+(function(){
+var t=function(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)};
+document.addEventListener('click',function(e){
+  var m=e.target.closest&&e.target.closest('.mp');if(!m)return;var a=m.querySelector('audio');if(!a||!a.getAttribute('src'))return;
+  if(e.target.closest('.mb')){if(a.duration){var r=e.target.closest('.mb').getBoundingClientRect();a.currentTime=a.duration*(e.clientX-r.left)/r.width}return}
+  if(!e.target.closest('button'))return;
+  [].forEach.call(document.querySelectorAll('.mp audio'),function(o){if(o!==a)o.pause()});
+  a.paused?a.play():a.pause();
+});
+['play','pause','ended','timeupdate','loadedmetadata'].forEach(function(ev){document.addEventListener(ev,function(e){
+  var a=e.target;if(!a||a.tagName!=='AUDIO')return;var m=a.closest('.mp');if(!m)return;
+  var b=m.querySelector('button'),i=m.querySelector('.mb i'),o=m.querySelector('.mtm');
+  if(b){b.textContent=a.paused?'▶':'❚❚';b.setAttribute('aria-label',a.paused?'Play':'Pause')}
+  if(i)i.style.width=(a.duration?a.currentTime/a.duration*100:0)+'%';
+  if(o)o.textContent=t(a.currentTime)+(a.duration?' / '+t(a.duration):'');
+},true)});
+})();
