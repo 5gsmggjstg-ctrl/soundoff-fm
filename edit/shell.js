@@ -765,7 +765,7 @@ function build() {
   }).join('');
   $('#ixl').innerHTML =
     '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
-    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="glow">Glow</option><option value="none">None</option></select></label>' +
+    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="none">None</option></select></label>' +
     '<label class="r"><span>Easing</span><select id="ixEz"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="snappy">Snappy</option><option value="bouncy">Bouncy</option></select></label>';
   $('#mgl').innerHTML = MG.map(function (k) {
     return '<div class="r" data-mg="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Less ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="More ' + k[1] + '">+</button></div>';
