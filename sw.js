@@ -7,7 +7,7 @@
    when fetch() rejects (a real network failure), so a slow connection never mixes old cached editor files with new ones. HTTP
    error responses pass through unchanged. Requests with cache:'no-store' are never answered from the cache (baseline() relies on it).
    Never touched: any non-GET request and anything not on this origin (api.github.com included): no respondWith, no caching. */
-var CACHE = 'sof-edit-v11';
+var CACHE = 'sof-edit-v12';
 var EDITOR = [
   '/edit/', '/edit/index.html', '/edit/edit.webmanifest',
   '/edit/shell.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js',
@@ -17,7 +17,7 @@ var EDITOR = [
 ];
 /* what the editor needs offline to show a page: best effort, a missing file does not fail the install */
 var SITE = [
-  '/', '/services', '/info', '/test/', '/test/services', '/test/info',
+  '/', '/services', '/info', '/test/', '/test/services', '/test/info', '/test/flyers',
   '/styles.css', '/site.js', '/spiral.svg', '/test/styles.css', '/test/site.js', '/test/spiral.svg',
   '/fonts/courier-prime-400-italic-latin.woff2', '/fonts/courier-prime-700-italic-latin.woff2',
   '/fonts/courier-prime-400-latin-ext.woff2', '/fonts/courier-prime-700-latin-ext.woff2'

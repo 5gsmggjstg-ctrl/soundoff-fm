@@ -6,7 +6,7 @@
 var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
-var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
+var PAGES = ['index', 'services', 'info', 'flyers', 'test/index', 'test/services', 'test/info', 'test/flyers'];
 /* The editor edits only the test pages: live changes only by Promote (test -> live), never by an edit made on it, so live has one
    way in. Opening a live page opens its test twin. (SOF_EDIT_LIVE is set only by the test suite, which drives the same code on live paths.) */
 var LIVE_OK = !!window.SOF_EDIT_LIVE;
@@ -437,6 +437,10 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
 /* Publish to the other target (job.from = the page open in the editor, job.page = its live or test twin): the twin becomes the page as
    the editor shows it. The open page's files are built as for a normal publish (its file on main + this session's edits), then copied:
    the body of its HTML goes into the twin's file (the twin keeps its own <head>), and its four design files replace the twin's. */
+/* a test page's file as its live twin: the same lines with live paths and without noindex (the live pages are exactly this) */
+function liveFromTest(t) {
+  return t.replace(/<meta name="robots" content="noindex">\n?/, '').replace(/\/test\/design\//g, '/design/').replace(/href="\/test\//g, 'href="/');
+}
 function copyBuild(job, token, head) {
   var SER = window.SOF.serialize, PS = G.paths(job.from), PD = G.paths(job.page);
   return Promise.all([readAll(job.from, token, job.fromRef || head), readAll(job.page, token, head)]).then(function (x) { // fromRef: an older version (Restore)
@@ -445,6 +449,8 @@ function copyBuild(job, token, head) {
     KEYS5.forEach(function (k) { fin[k] = src[k]; });
     b.files.forEach(function (f) { KEYS5.forEach(function (k) { if (PS[k] === f.path) fin[k] = f.text; }); });
     var files = [];
+    if (fin.html != null && dst.html == null && isTest(job.from) && !isTest(job.page)) // first Promote of a page that is only on test
+      files.push({ path: PD.html, text: liveFromTest(fin.html) });
     if (fin.html != null && dst.html != null) {
       var m = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(fin.html);
       var out = m ? SER.splice(dst.html, m[1]) : dst.html;
