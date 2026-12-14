@@ -474,8 +474,10 @@ window.SOFframe = {
   setStyle: function (key, px) { st.site = M.setStyle(st.site, scr(), key, px); emit('model'); },
   setMargin: function (key, px) { st.site = M.setMargin(st.site, scr(), key, px); emit('model'); },
   setIx: function (patch, live) { st.site = M.setIx(st.site, patch); emit('model', live); },
+  setEn: function (id, v, live) { st.page = M.setEn(st.page, id, v); emit('model', live); },
+  label: function (id) { var e = byId(id); if (!e) return id; var t = (e.innerText || e.textContent || '').trim().replace(/\s+/g, ' '); return t ? (t.length > 24 ? t.slice(0, 23) + '…' : t) : e.tagName === 'FORM' ? 'form' : id; },
   replay: function () {
-    [].forEach.call(d.querySelectorAll('#info .wrap,#book h1,.qf'), function (x) { x.style.animationName = 'none'; void x.offsetWidth; x.style.animationName = ''; });
+    [].forEach.call(d.querySelectorAll('#info .wrap,#book h1,.qf,[data-b]'), function (x) { x.style.animationName = 'none'; void x.offsetWidth; x.style.animationName = ''; });
   }
 };
 render();
