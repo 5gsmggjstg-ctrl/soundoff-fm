@@ -153,7 +153,7 @@ test('the editor edits only test: a live page opens its test twin and the page l
   await page.evaluate(() => { location.hash = ''; });
   await page.locator('#pages a').first().waitFor();
   const links = await page.evaluate(() => [...document.querySelectorAll('#pages a')].map((a) => a.getAttribute('href')));
-  assert.deepStrictEqual(links, ['#test/index', '#test/services', '#test/info']);
+  assert.deepStrictEqual(links, ['#test/index', '#test/services', '#test/info', '#test/flyers']);
   assert.strictEqual(gh.commits.length, 0);
   await ctx.close();
 });

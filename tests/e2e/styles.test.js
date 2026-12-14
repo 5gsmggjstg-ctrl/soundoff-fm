@@ -103,8 +103,10 @@ test('desktop: hover look, easing, hover speed and fade-in in the Styles card', 
   assert.strictEqual((await st(s)).site.ix.hover, 'underline');
   await s.fr.hover(B('setlist-fine-dining') + ' summary');
   await s.fr.waitForFunction((q) => getComputedStyle(document.querySelector(q)).textDecorationLine.includes('underline'), B('setlist-fine-dining') + ' summary');
-  await s.page.selectOption('#ixEz', 'bouncy');
-  assert.strictEqual(await s.fr.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ez').trim()), 'cubic-bezier(.34,1.56,.64,1)');
+  await s.page.fill('#bz1', '1.56');
+  await s.page.$eval('#bz1', (e) => e.dispatchEvent(new Event('change', { bubbles: true })));
+  assert.deepStrictEqual((await st(s)).site.ix.bez, [0.45, 1.56, 0.55, 1]);
+  assert.strictEqual(await s.fr.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ez').trim()), 'cubic-bezier(0.45,1.56,0.55,1)');
   await s.page.$eval('#ixMs', (e) => { e.value = 300; e.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.strictEqual(await s.fr.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--in').trim()), '300ms');
   await s.page.click('#ts summary:has-text("Animations")');
@@ -116,6 +118,44 @@ test('desktop: hover look, easing, hover speed and fade-in in the Styles card', 
   await s.page.click('#anReplay');
   const restarted = await s.fr.evaluate(() => { const a = document.querySelector('#info .wrap').getAnimations().filter((x) => x.animationName); return a.length > 0 && a.some((x) => x.currentTime < 120); });
   assert.ok(restarted, 'animation restarted');
+  await s.ctx.close();
+});
+
+test('desktop: curve handle drag and entrance timeline bars', async () => {
+  const s = await open(ENVS.desktop);
+  await openStyles(s);
+  await s.page.click('#ts summary:has-text("Interactions")');
+  const c = await (await s.page.$('#bz circle[data-h="1"]')).boundingBox();
+  await s.page.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await s.page.mouse.down();
+  await s.page.mouse.move(c.x - 20, c.y + 30, { steps: 4 }); await s.page.mouse.up();
+  const bez = (await st(s)).site.ix.bez;
+  assert.ok(Array.isArray(bez) && bez.length === 4 && bez[2] < 0.55, 'second handle moved: ' + JSON.stringify(bez));
+  await s.page.click('#ts summary:has-text("Interactions")');
+  await s.page.click('#ts summary:has-text("Animations")');
+  const row = '#tlx .rw[data-id="process"]';
+  await s.page.$eval(row, (e) => e.scrollIntoView({ block: 'center' }));
+  const b = await (await s.page.$(row + ' .bar')).boundingBox();
+  await s.page.mouse.move(b.x + 3, b.y + b.height / 2); await s.page.mouse.down();
+  await s.page.mouse.move(b.x + 63, b.y + b.height / 2, { steps: 5 }); await s.page.mouse.up();
+  const en = (await st(s)).page.en;
+  assert.ok(en && en.process && en.process.d > 0, 'delay set: ' + JSON.stringify(en));
+  assert.strictEqual(await cs(s, B('process'), 'animationName'), 'sofIn');
+  await s.page.dblclick(row + ' .bar');
+  assert.ok(!((await st(s)).page.en || {}).process, 'double-tap removes the entrance');
+  await s.ctx.close();
+});
+
+test('desktop: Styles sections move with the grip and keep their order', async () => {
+  const s = await open(ENVS.desktop);
+  await openStyles(s);
+  const order = () => s.page.$$eval('#ts>details', (x) => x.map((d) => d.getAttribute('data-k')));
+  const before = await order();
+  const g = await (await s.page.$('#ts>details:first-of-type .grip')).boundingBox();
+  await s.page.mouse.move(g.x + 4, g.y + 4); await s.page.mouse.down();
+  await s.page.mouse.move(g.x + 4, g.y + 400, { steps: 12 }); await s.page.mouse.up();
+  const after = await order();
+  assert.notDeepStrictEqual(after, before);
+  assert.deepStrictEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit-sections'))), after);
   await s.ctx.close();
 });
 

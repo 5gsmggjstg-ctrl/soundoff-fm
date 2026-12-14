@@ -155,3 +155,20 @@ test('margins: per screen, defaults dropped, compiled to #info .wrap', () => {
   assert.strictEqual(s.margins, undefined);
   assert.strictEqual(M.siteCSS(s), M.siteCSS(M.emptySite()));
 });
+
+test('entrance: setEn stores rounded delay and duration, pageCSS animates the block, null removes it', () => {
+  let p = M.setEn(M.emptyPage(), 'intro', { d: 120.4, t: 20 });
+  assert.deepStrictEqual(p.en, { intro: { d: 120, t: 50 } });
+  const css = M.pageCSS(p);
+  assert.ok(css.includes('@keyframes sofIn'));
+  assert.ok(css.includes('[data-b="intro"][data-b="intro"]{animation:sofIn 50ms var(--ez,ease) 120ms both}'));
+  p = M.setEn(p, 'intro', null);
+  assert.strictEqual(p.en, undefined);
+  assert.ok(!M.pageCSS(p).includes('sofIn'));
+});
+
+test('curve: a valid bez wins over the ease preset; an invalid one is ignored', () => {
+  assert.ok(M.siteCSS(M.setIx(M.emptySite(), { ease: 'bouncy', bez: [0.2, 1.4, 0.3, 1] })).includes('--ez:cubic-bezier(0.2,1.4,0.3,1)'));
+  assert.ok(M.siteCSS(M.setIx(M.emptySite(), { ease: 'bouncy', bez: [1.5, 0, 0, 1] })).includes('--ez:cubic-bezier(.34,1.56,.64,1)'));
+  assert.strictEqual(M.bezOf([0, 0, 1]), null);
+});

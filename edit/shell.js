@@ -6,7 +6,7 @@
 var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
-var PAGES = ['index', 'services', 'info', 'test/index', 'test/services', 'test/info'];
+var PAGES = ['index', 'services', 'info', 'flyers', 'test/index', 'test/services', 'test/info', 'test/flyers'];
 /* The editor edits only the test pages: live changes only by Promote (test -> live), never by an edit made on it, so live has one
    way in. Opening a live page opens its test twin. (SOF_EDIT_LIVE is set only by the test suite, which drives the same code on live paths.) */
 var LIVE_OK = !!window.SOF_EDIT_LIVE;
@@ -437,6 +437,10 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
 /* Publish to the other target (job.from = the page open in the editor, job.page = its live or test twin): the twin becomes the page as
    the editor shows it. The open page's files are built as for a normal publish (its file on main + this session's edits), then copied:
    the body of its HTML goes into the twin's file (the twin keeps its own <head>), and its four design files replace the twin's. */
+/* a test page's file as its live twin: the same lines with live paths and without noindex (the live pages are exactly this) */
+function liveFromTest(t) {
+  return t.replace(/<meta name="robots" content="noindex">\n?/, '').replace(/\/test\/design\//g, '/design/').replace(/href="\/test\//g, 'href="/');
+}
 function copyBuild(job, token, head) {
   var SER = window.SOF.serialize, PS = G.paths(job.from), PD = G.paths(job.page);
   return Promise.all([readAll(job.from, token, job.fromRef || head), readAll(job.page, token, head)]).then(function (x) { // fromRef: an older version (Restore)
@@ -445,6 +449,8 @@ function copyBuild(job, token, head) {
     KEYS5.forEach(function (k) { fin[k] = src[k]; });
     b.files.forEach(function (f) { KEYS5.forEach(function (k) { if (PS[k] === f.path) fin[k] = f.text; }); });
     var files = [];
+    if (fin.html != null && dst.html == null && isTest(job.from) && !isTest(job.page)) // first Promote of a page that is only on test
+      files.push({ path: PD.html, text: liveFromTest(fin.html) });
     if (fin.html != null && dst.html != null) {
       var m = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(fin.html);
       var out = m ? SER.splice(dst.html, m[1]) : dst.html;
@@ -765,8 +771,9 @@ function build() {
   }).join('');
   $('#ixl').innerHTML =
     '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
-    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="glow">Glow</option><option value="none">None</option></select></label>' +
-    '<label class="r"><span>Easing</span><select id="ixEz"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="snappy">Snappy</option><option value="bouncy">Bouncy</option></select></label>';
+    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="none">None</option></select></label>' +
+    '<div class="r bzr"><span>Curve</span></div><div class="bzw"><svg id="bz" viewBox="0 -10 150 160" aria-label="Easing curve: drag the two handles"></svg><div class="bzn">' +
+    ['x1', 'y1', 'x2', 'y2'].map(function (n, k) { return '<label>' + n + '<input type="number" id="bz' + k + '" step="0.01" ' + (k % 2 ? 'min="-1" max="2"' : 'min="0" max="1"') + '></label>'; }).join('') + '</div></div>';
   $('#mgl').innerHTML = MG.map(function (k) {
     return '<div class="r" data-mg="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Less ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="More ' + k[1] + '">+</button></div>';
   }).join('') + '<button type="button" class="lnk" id="mgReset">Reset margins on this screen</button>';
@@ -777,7 +784,9 @@ function build() {
     var key = b.parentNode.getAttribute('data-mg'), step = MG.filter(function (k) { return k[0] === key; })[0][2];
     f.setMargin(key, M.marginOf(f.state().site, S.screen, key) + (b.getAttribute('data-a') === 'up' ? step : -step));
   });
-  $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>';
+  $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>' +
+    '<div class="tlx" id="tlx"></div><p class="tlv" id="tlv">Entrance: drag a bar to delay a block, drag its end to change how long it takes. Tap a name to select it, double-tap a bar to remove it.</p>';
+  bzWire(); tlWire();
   $('#tsl').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-a]'), f = frameApi(); if (!b || !f) return;
     var key = b.parentNode.getAttribute('data-style'), st = f.state().site, cur = ((st.styles[S.screen] || {})[key]) || DEF[key];
@@ -787,12 +796,101 @@ function build() {
     $(id).addEventListener('input', function (e) { var f = frameApi(), p = {}; p[key] = conv ? conv(e.target.value) : e.target.value; if (f) f.setIx(p, live); });
     if (live) $(id).addEventListener('change', function () { var f = frameApi(); if (f && f.history) f.history.commit(); });
   };
-  ix('#ixMs', 'hoverMs', Number, true); ix('#ixHov', 'hover'); ix('#ixEz', 'ease'); ix('#anFade', 'fadeMs', Number, true);
+  ix('#ixMs', 'hoverMs', Number, true); ix('#ixHov', 'hover'); ix('#anFade', 'fadeMs', Number, true);
   $('#ixHov').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ hover: this.value }); });
-  $('#ixEz').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ ease: this.value }); });
   $('#anFade').addEventListener('change', function () { var f = frameApi(); if (f) f.replay(); });
-  $('#anReplay').onclick = function () { var f = frameApi(); if (f) f.replay(); };
+  $('#anReplay').onclick = function () { playHead(); };
 }
+/* ---- curve: two handles of a cubic-bezier (x1 y1 x2 y2), the site's --ez ---- */
+var BZ_X = function (v) { return 20 + v * 110; }, BZ_Y = function (v) { return 130 - v * 110; };
+function bezNow() { var f = frameApi(), ix = (f && f.state().site.ix) || {}; if (M.bezOf(ix.bez)) return ix.bez.slice(); var e = M.EASE[ix.ease || 'smooth'] || ''; var m = /cubic-bezier\(([^)]+)\)/.exec(e); return m ? m[1].split(',').map(Number) : [0, 0, 1, 1]; }
+function bzDraw(b) {
+  var X = BZ_X, Y = BZ_Y;
+  $('#bz').innerHTML = '<path class="gr" d="M20 20H130M20 75H130M75 20V130"/><path class="ax" d="M20 130H130M20 20V130"/>' +
+    '<line class="hl" x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(b[0]) + '" y2="' + Y(b[1]) + '"/><line class="hl" x1="' + X(1) + '" y1="' + Y(1) + '" x2="' + X(b[2]) + '" y2="' + Y(b[3]) + '"/>' +
+    '<path class="cv" d="M' + X(0) + ' ' + Y(0) + 'C' + X(b[0]) + ' ' + Y(b[1]) + ' ' + X(b[2]) + ' ' + Y(b[3]) + ' ' + X(1) + ' ' + Y(1) + '"/>' +
+    '<circle data-h="0" cx="' + X(b[0]) + '" cy="' + Y(b[1]) + '" r="7"/><circle data-h="1" cx="' + X(b[2]) + '" cy="' + Y(b[3]) + '" r="7"/>';
+  b.forEach(function (v, k) { var f = $('#bz' + k); if (document.activeElement !== f) f.value = +v.toFixed(2); });
+}
+function bzSet(b, live) { var f = frameApi(); if (!f) return; f.setIx({ bez: b.map(function (v) { return Math.round(v * 100) / 100; }) }, live); bzDraw(b); }
+function bzWire() {
+  $('#bz').addEventListener('pointerdown', function (e) {
+    var c = e.target.closest('circle[data-h]'); if (!c) return; e.preventDefault();
+    var svg = $('#bz'), h = +c.getAttribute('data-h'), b = bezNow();
+    var mv = function (ev) {
+      var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; var q = p.matrixTransform(svg.getScreenCTM().inverse());
+      b[h * 2] = clamp((q.x - 20) / 110, 0, 1); b[h * 2 + 1] = clamp((130 - q.y) / 110, -0.5, 1.5); bzSet(b, true);
+    };
+    var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); var f = frameApi(); if (f && f.history) f.history.commit(); playHead(); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
+  [0, 1, 2, 3].forEach(function (k) {
+    $('#bz' + k).addEventListener('change', function () { var b = [0, 1, 2, 3].map(function (j) { return +$('#bz' + j).value || 0; }); b[0] = clamp(b[0], 0, 1); b[2] = clamp(b[2], 0, 1); bzSet(b); playHead(); });
+  });
+}
+/* ---- entrance timeline: one bar per block (delay, duration) ---- */
+var tlScale = 2000;
+function tlDraw() {
+  var f = frameApi(); if (!f || !$('#tlx')) return;
+  var en = f.state().page.en || {}, ids = f.blocks(), fade = ((f.state().site.ix || {}).fadeMs) == null ? 200 : f.state().site.ix.fadeMs;
+  var end = 2000; ids.forEach(function (id) { var e = en[id]; if (e) end = Math.max(end, e.d + e.t + 300); }); tlScale = Math.ceil(end / 500) * 500;
+  var pct = function (v) { return (v / tlScale * 100).toFixed(3) + '%'; }, tk = []; for (var t = 0; t <= tlScale; t += 500) tk.push('<span style="left:' + pct(t) + '">' + t / 1000 + 's</span>');
+  var on = f.selected();
+  $('#tlx').style.setProperty('--tick', (500 / tlScale * 100).toFixed(3) + '%');
+  $('#tlx').innerHTML = '<div class="rw rul"><span></span><div class="tk">' + tk.join('') + '</div></div>' + ids.map(function (id) {
+    var e = en[id], v = e || { d: 0, t: fade };
+    return '<div class="rw' + (on.indexOf(id) >= 0 ? ' on' : '') + '" data-id="' + id + '"><button type="button" class="tn" title="' + id + '">' + esc(f.label(id)) + '</button><div class="tk"><i class="bar' + (e ? '' : ' gh') + '" style="left:' + pct(v.d) + ';width:' + pct(v.t) + '"><b class="e"></b></i></div></div>';
+  }).join('') + '<div class="phw"><i class="ph" id="ph"></i></div>';
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function tlWire() {
+  var tlx = $('#tlx');
+  tlx.addEventListener('click', function (e) { var n = e.target.closest('.tn'), f = frameApi(); if (n && f) { f.select([n.parentNode.getAttribute('data-id')]); tlDraw(); } });
+  tlx.addEventListener('dblclick', function (e) { var b = e.target.closest('.bar'), f = frameApi(); if (b && f) { f.setEn(b.closest('.rw').getAttribute('data-id'), null); tlDraw(); } });
+  tlx.addEventListener('pointerdown', function (e) {
+    var bar = e.target.closest('.bar'), f = frameApi(); if (!bar || !f) return; e.preventDefault();
+    var row = bar.closest('.rw'), id = row.getAttribute('data-id'), Wd = bar.parentNode.getBoundingClientRect().width, endH = e.target.classList.contains('e');
+    var en = f.state().page.en || {}, fade = ((f.state().site.ix || {}).fadeMs) == null ? 200 : f.state().site.ix.fadeMs, r0 = en[id] || { d: 0, t: fade }, x0 = e.clientX, d = r0.d, t = r0.t;
+    var mv = function (ev) {
+      var dm = Math.round((ev.clientX - x0) / Wd * tlScale / 10) * 10; if (endH) t = Math.max(50, r0.t + dm); else d = Math.max(0, r0.d + dm);
+      bar.classList.remove('gh'); bar.style.left = (d / tlScale * 100) + '%'; bar.style.width = (t / tlScale * 100) + '%';
+      f.setEn(id, { d: d, t: t }, true); $('#tlv').textContent = f.label(id) + ': starts at ' + d + 'ms, lasts ' + t + 'ms';
+    };
+    var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (f.history) f.history.commit(); playHead(); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
+}
+function playHead() {
+  var f = frameApi(); if (f) f.replay(); var ph = $('#ph'); if (!ph) return;
+  ph.style.transition = 'none'; ph.style.left = '0'; ph.style.opacity = '1'; void ph.offsetWidth;
+  ph.style.transition = 'left ' + tlScale + 'ms linear'; ph.style.left = '100%';
+  clearTimeout(playHead.t); playHead.t = setTimeout(function () { ph.style.opacity = '0'; }, tlScale + 200);
+}
+/* ---- the Styles card's sections: fold (native details) and move with the grip; order kept on this device ---- */
+var SEC_KEY = 'sof-edit-sections';
+function secWire() {
+  var ts = $('#ts'), ord; try { ord = JSON.parse(localStorage.getItem(SEC_KEY)) || []; } catch (e) { ord = []; }
+  var all = [].slice.call(ts.querySelectorAll(':scope>details'));
+  all.forEach(function (x) { var s = x.querySelector('summary'); x.setAttribute('data-k', s.textContent); s.insertAdjacentHTML('beforeend', '<span class="grip" aria-label="Move section" title="Drag to move">⋮⋮</span>'); });
+  all.slice().sort(function (a, b) { var i = ord.indexOf(a.getAttribute('data-k')), j = ord.indexOf(b.getAttribute('data-k')); return (i < 0 ? 99 + all.indexOf(a) : i) - (j < 0 ? 99 + all.indexOf(b) : j); }).forEach(function (x) { ts.appendChild(x); });
+  ts.addEventListener('click', function (e) { if (e.target.closest('.grip')) e.preventDefault(); }, true);
+  ts.addEventListener('pointerdown', function (e) {
+    var g = e.target.closest('summary .grip'); if (!g) return; e.preventDefault();
+    var x = g.closest('details'), y0 = e.clientY, top0 = x.getBoundingClientRect().top; x.classList.add('drag');
+    var mv = function (ev) {
+      x.style.transform = ''; var p = x.previousElementSibling, n = x.nextElementSibling, nat = x.getBoundingClientRect().top, mid = ev.clientY - y0 + top0 + x.offsetHeight / 2;
+      if (p && p.tagName === 'DETAILS' && mid < p.getBoundingClientRect().top + p.offsetHeight / 2) ts.insertBefore(x, p);
+      else if (n && n.tagName === 'DETAILS' && mid > n.getBoundingClientRect().top + n.offsetHeight / 2) ts.insertBefore(n, x);
+      nat = x.getBoundingClientRect().top; x.style.transform = 'translateY(' + (ev.clientY - y0 - (nat - top0)) + 'px)';
+    };
+    var up = function () {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); x.classList.remove('drag'); x.style.transform = '';
+      try { localStorage.setItem(SEC_KEY, JSON.stringify([].map.call(ts.querySelectorAll(':scope>details'), function (q) { return q.getAttribute('data-k'); }))); } catch (_) { /* private mode */ }
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+}
+secWire();
 function drawStyles() {
   if ($('#ts').hidden || !S.ready) return;
   var f = frameApi(); if (!f) return;
@@ -802,7 +900,7 @@ function drawStyles() {
   MG.forEach(function (k) { $('#mgl [data-mg="' + k[0] + '"] output').textContent = M.marginOf(site, S.screen, k[0]) + 'px'; });
   $('#mgl [data-mg="width"]').hidden = S.screen === 'phone'; // the phone column is narrower than any width limit
   $('#ixMs').value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = $('#ixMs').value + 'ms';
-  $('#ixHov').value = ix.hover || 'fill'; $('#ixEz').value = ix.ease || 'smooth';
+  $('#ixHov').value = ix.hover || 'fill'; bzDraw(bezNow()); tlDraw();
   $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
 }
 function sheetSync() { // phone: shrink the board above an open sheet
