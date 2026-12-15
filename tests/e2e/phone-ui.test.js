@@ -139,3 +139,15 @@ test('320px phone: Versions, Redo, Help and Account stay reachable in the wrappe
     await page.waitForFunction(() => !document.querySelector('#ver').hidden);
   } finally { await ctx.close(); }
 });
+
+test('phone: a test page labels its buttons Publish and Go live', async () => {
+  const b = await browser();
+  const ctx = await b.newContext(devices['iPhone 13']);
+  const page = await ctx.newPage();
+  await page.goto(srv.url + '/edit/#test/services');
+  await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  const vis = (q) => page.$eval(q + ' .sh', (e) => ({ text: e.textContent, shown: getComputedStyle(e).display !== 'none' }));
+  assert.deepStrictEqual(await vis('#publish'), { text: 'Publish', shown: true });
+  assert.deepStrictEqual(await vis('#publishX'), { text: 'Go live', shown: true });
+  await ctx.close();
+});

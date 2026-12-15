@@ -567,10 +567,10 @@ function pubLabel() {
   else if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
   var own = isTest(S.page || '') ? 'test' : 'live', oth = own === 'test' ? 'live' : 'test';
   var lbl = function (l, sh) { return '<span class="lg">' + l + '</span><span class="sh">' + sh + '</span>'; };
-  if (t === 'Publish') $('#pubLbl').innerHTML = lbl('Publish ' + own, own === 'test' ? 'Test' : 'Live'); else $('#pubLbl').textContent = t;
-  $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Live') : lbl('Publish test', 'Test');
+  if (t === 'Publish') $('#pubLbl').innerHTML = lbl('Publish ' + own, own === 'test' ? 'Publish' : 'Live'); else $('#pubLbl').textContent = t;
+  $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Go live') : lbl('Publish test', 'Test');
   $('#publish').title = 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
-  $('#publishX').title = own === 'test' ? 'Make the live page the same as this test page' : 'Publish to the test pages';
+  $('#publishX').title = own === 'test' ? (isDirtyX() ? 'Live is behind test. Promote to make live the same as this test page' : 'Make the live page the same as this test page') : 'Publish to the test pages';
   $('#publishX').hidden = !S.page || NO_LIVE(S.page);
   var a = $('#publish'), b = $('#publishX'); // the page's own button first
   if (a.nextElementSibling !== b) a.after(b);
