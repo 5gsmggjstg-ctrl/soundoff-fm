@@ -228,8 +228,49 @@ function blockState() {
     moved: sel.some(hasMods), canDup: tag !== 'FORM',
     dropdown: one && k === 'sub', open: one && k === 'sub' ? openNow(sel[0]) : false,
     en: one ? (st.page.en && st.page.en[sel[0]]) || null : null,
+    listen: one ? listenOf(e0) : null, // a setlist's service links {spotify, apple, tidal} (null: not one setlist)
     tip: one ? e0.getAttribute('data-tip') || '' : null // the block's own Info label (null: more than one block selected)
   };
+}
+/* ---- Listen on: a setlist's own links to a streaming service, kept as <a> at the end of its paragraph (the site's switcher reads them) ---- */
+var LISTEN = {
+  spotify: { re: /^https?:\/\/open\.spotify\.com\//i, text: 'open on spotify' },
+  apple: { re: /^https?:\/\/music\.apple\.com\//i, text: 'open on apple music' },
+  tidal: { re: /^https?:\/\/(?:[\w-]+\.)?tidal\.com\//i, text: 'open on tidal' }
+};
+function listenP(e) { return e && e.tagName === 'DETAILS' && e.classList.contains('sl') ? e.querySelector(':scope>p') : null; }
+function listenA(p, key) { return [].filter.call(p.querySelectorAll('a[href]'), function (a) { return LISTEN[key].re.test(a.getAttribute('href')); })[0] || null; }
+function listenOf(e) {
+  var p = listenP(e); if (!p) return null;
+  var o = {}; Object.keys(LISTEN).forEach(function (k) { var a = listenA(p, k); o[k] = a ? a.getAttribute('href') : ''; });
+  return o;
+}
+/* Set (or, with '', remove) one service's link. Returns false when the address is not one of that service's. One text edit of the setlist. */
+function setListen(id, key, url) {
+  var b = byId(id), p = listenP(b), sv = LISTEN[key]; if (!p || !sv) return false;
+  url = String(url == null ? '' : url).trim();
+  if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+  if (url && !sv.re.test(url)) return false;
+  var a = listenA(p, key);
+  if (!url) {
+    if (!a) return true;
+    var pv = a.previousSibling, nx = a.nextSibling;
+    if (pv && pv.nodeType === 3 && pv.nodeValue === ' ') pv.remove();
+    else if (nx && nx.nodeType === 3 && nx.nodeValue === ' ') nx.remove();
+    else if (!nx && pv && pv.nodeName === 'BR') pv.remove();
+    a.remove();
+  } else if (a) {
+    if (a.getAttribute('href') === url) return true;
+    a.setAttribute('href', url);
+  } else {
+    a = d.createElement('a'); a.setAttribute('href', url); a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); a.textContent = sv.text;
+    var last = p.lastChild;
+    if (last && last.nodeType === 1 && last.tagName === 'A') p.appendChild(d.createTextNode(' '));
+    else if (last && last.nodeName !== 'BR') p.appendChild(d.createElement('br'));
+    p.appendChild(a);
+  }
+  st.text[idOf(b)] = ST.cleanInner(b); emit('text');
+  return true;
 }
 /* ---- Info labels: data-tip on a block, on words inside its text (a span), or on a form's button. The site shows the text in #tip. ---- */
 function tipEls() { return [].filter.call(d.querySelectorAll('[data-tip]'), function (t) { return !t.closest('.cl') && !t.closest('#sof-ov') && !!blockOf(t); }); }
@@ -627,6 +668,7 @@ window.SOFframe = {
     if (SH && SH.reveal) { var u = docRect(t); SH.reveal({ l: u.l - scrollX, r: u.r - scrollX, t: u.t - scrollY, b: u.b - scrollY }); } // phone: out from under the sheet
     flash(t);
   },
+  setListen: setListen,
   setTip: function (id, v, live) { var e = byId(id); return e ? setTipEl(e, v, live) : false; },
   closeAdd: function () { if (addFor) { addFor = null; draw(); } },
   selected: function () { return sel.slice(); },

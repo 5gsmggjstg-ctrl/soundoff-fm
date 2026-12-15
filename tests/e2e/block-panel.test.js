@@ -212,7 +212,7 @@ test('phone: the block stays above the sheet, and the sheet closes again when th
 
 test('phone: every visible button and input in Block mode is at least 40px tall, with every section open', async () => {
   const s = await open('phone');
-  for (const ids of [['step-live'], ['process']]) {
+  for (const ids of [['step-live'], ['process'], ['setlist-fine-dining']]) {
     await pick(s, ...ids);
     if (ids[0] === 'process') { await s.fr.evaluate(() => SOFframe.setEn('process', { d: 100, t: 300 })); await s.page.waitForSelector('#ib [data-en="d"]'); }
     await s.page.$$eval('#ib>.sec.closed>h3 .t', (t) => t.forEach((e) => e.click()));

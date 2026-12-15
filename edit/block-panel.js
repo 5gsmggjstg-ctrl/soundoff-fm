@@ -83,6 +83,26 @@ function buildInfo(el) {
 }
 function drawInfo(el, s) { tipBox.set(s.tip); }
 
+/* ---- Listen on (a setlist's links; the site turns them into the Spotify / Apple Music / TIDAL tabs) ---- */
+var SERVICES = [['spotify', 'Spotify', 'https://open.spotify.com/playlist/…'], ['apple', 'Apple Music', 'https://music.apple.com/…'], ['tidal', 'TIDAL', 'https://tidal.com/playlist/…']];
+function buildListen(el) {
+  el.innerHTML = SERVICES.map(function (v) {
+    return '<label class="lsl"><span>' + v[1] + '</span><input class="fld" type="url" inputmode="url" autocomplete="off" spellcheck="false" data-ls="' + v[0] + '" placeholder="' + v[2] + '"></label>';
+  }).join('') + '<p class="note">Paste each service\'s link. Visitors get a tab for every link that is filled in. Empty removes it.</p>';
+  el.addEventListener('change', function (e) {
+    var i = e.target.closest('input[data-ls]'), f = frameApi(), s = state(); if (!i || !f || !s || s.n !== 1) return;
+    var ok = f.setListen(s.ids[0], i.getAttribute('data-ls'), i.value);
+    i.setAttribute('aria-invalid', String(!ok));
+    if (ok && f.history) f.history.commit();
+  });
+}
+function drawListen(el, s) {
+  [].forEach.call(el.querySelectorAll('input[data-ls]'), function (i) {
+    if (document.activeElement === i) return;
+    i.value = s.listen[i.getAttribute('data-ls')] || ''; i.removeAttribute('aria-invalid');
+  });
+}
+
 /* ---- Arrange ---- */
 function buildArrange(el) {
   el.innerHTML = '<div class="tg">' + chip('group', 'Group', 'w', 'grp') + chip('ungroup', 'Ungroup', 'w', 'grp') + chip('dup', 'Duplicate', 'w', 'dup') +
@@ -126,6 +146,7 @@ function blockSections() {
   if (s.media) out.push(mediaSection(s.media));
   else out.push(sec('style', 'Style', '', buildStyle, drawStyle));
   if (s.tip != null) out.push(sec('info', 'Info label', 'whole block', buildInfo, drawInfo));
+  if (s.listen) out.push(sec('listen', 'Listen on', 'setlist', buildListen, drawListen));
   out.push(sec('arrange', 'Arrange', '', buildArrange, drawArrange));
   if (s.en) out.push(sec('entrance', 'Entrance', 'this block', buildEntrance, drawEntrance));
   return out;
@@ -134,7 +155,7 @@ function blockSections() {
 S.panels.block = {
   head: function () { var s = state(); return s ? [s.n > 1 ? 'Selection' : 'Block', s.name, s.n > 1 ? '× ' + s.n : ''] : ['Block', '']; },
   key: function () { // what makes the set of sections differ: a different kind of block, or one that has or lacks an entrance
-    var s = state(); return s ? [s.kind, s.media, s.editable, s.en ? 'en' : '', s.n > 1 ? 'm' : '1', s.tip != null ? 'tip' : ''].join(',') : '';
+    var s = state(); return s ? [s.kind, s.media, s.editable, s.en ? 'en' : '', s.n > 1 ? 'm' : '1', s.tip != null ? 'tip' : '', s.listen ? 'ls' : ''].join(',') : '';
   },
   show: function () { I.render('block', blockSections()); }
 };
