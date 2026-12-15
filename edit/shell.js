@@ -330,7 +330,7 @@ function clearToken() { try { localStorage.removeItem(TOKEN); localStorage.remov
 function refreshToken() {
   var on = !!getToken(); $('#tokOut').hidden = !on;
   $('#acctLg').textContent = on ? 'Account' : 'Sign in'; $('#acctSh').textContent = on ? '●' : '○';
-  $('#acctBtn').setAttribute('aria-label', on ? 'Account' : 'Sign in'); $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID';
+  $('#acctBtn').setAttribute('aria-label', on ? 'Account' : 'Sign in'); $('#acctBtn').title = on ? 'Account' : 'Sign in'; $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID';
 }
 function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
 function needToken() {

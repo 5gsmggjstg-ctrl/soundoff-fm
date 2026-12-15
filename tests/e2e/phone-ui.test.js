@@ -125,3 +125,17 @@ test('desktop 1280 keeps the floating pills at the top corners and the card at t
   assert.ok(await page.$eval('#ts .x', (e) => getComputedStyle(e).display === 'none'));
   await ctx.close();
 });
+
+test('320px phone: Versions, Redo, Help and Account stay reachable in the wrapped pill', async () => {
+  const { ctx, page } = await open({ width: 320, height: 640 }, 'phone');
+  try {
+    for (const id of ['#verBtn', '#redo', '#helpBtn', '#acctBtn']) {
+      const r = await page.$eval(id, (e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return { l: b.left, r: b.right, h: b.height, d: cs.display, v: cs.visibility }; });
+      assert.ok(r.d !== 'none' && r.v !== 'hidden', id + ' visible ' + JSON.stringify(r));
+      assert.ok(r.l >= 0 && r.r <= 320, id + ' inside 0..320 ' + JSON.stringify(r));
+      assert.ok(r.h >= 40, id + ' at least 40px tall ' + JSON.stringify(r));
+    }
+    await page.click('#verBtn');
+    await page.waitForFunction(() => !document.querySelector('#ver').hidden);
+  } finally { await ctx.close(); }
+});
