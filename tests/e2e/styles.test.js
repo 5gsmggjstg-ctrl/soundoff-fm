@@ -27,9 +27,12 @@ async function open(env, hash) {
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const sel = (s, ids) => s.fr.evaluate((i) => SOFframe.select(i), ids);
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
+const MENU = ['all', 'reset', 'group', 'ungroup'];
+/* Select all, Group, Ungroup and Reset live in the ⋯ menu (#sof-mn on phone); open it once, then look there */
+const openMenu = (s, x) => MENU.includes(x) ? s.fr.evaluate(() => { if (!document.querySelector('#sof-tb .mn,#sof-mn')) { const m = document.querySelector('#sof-tb [data-a="more"]'); if (m) m.click(); } }) : null;
+const act = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a); };
+const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'), a); };
 const addText = async (s) => { await s.page.click('#addBtn'); await s.page.click('#add [data-k=text]'); };
-const has = (s, a) => s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"]'), a);
 const cs = (s, q, prop) => s.fr.evaluate(([q, p]) => getComputedStyle(document.querySelector(q))[p], [q, prop]);
 const B = (id) => 'body>main#info [data-b="' + id + '"]';
 const openStyles = async (s) => { await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts:not([hidden])'); };
@@ -286,3 +289,34 @@ test('a phone-only size change made after switching applies to the phone media q
   assert.strictEqual(await cs(s, B('public-playlists-of-your'), 'fontSize'), before);
   await s.ctx.close();
 });
+
+for (const env of ['desktop', 'phone']) {
+  test(env + ': the bar holds Type but not Select all / Group / Reset until ⋯ is open; the menu lists them first', async () => {
+    const s = await open(ENVS[env]);
+    await sel(s, ['music-curation', 'process']);
+    const bar = () => s.fr.evaluate(() => Array.from(document.querySelectorAll('#sof-tb > [data-a]')).map((b) => b.getAttribute('data-a')));
+    assert.ok(!(await bar()).some((a) => MENU.includes(a)), 'closed bar');
+    assert.ok(!(await s.fr.evaluate(() => !!document.querySelector('#sof-tb .mn,#sof-mn'))));
+    await sel(s, ['public-playlists-of-your']);
+    await s.fr.evaluate(() => { const f = SOFframe.state(); f.page.desktop['public-playlists-of-your'] = { x: 5, y: 20, w: 50, size: 20 }; f.page.phone['public-playlists-of-your'] = { x: 5, y: 20, w: 50, size: 20 }; SOFframe.load(f); SOFframe.select(['public-playlists-of-your']); });
+    const b = await bar();
+    assert.ok(b.includes('edit') && b.includes('more') && !b.some((a) => MENU.includes(a)), JSON.stringify(b));
+    assert.strictEqual(await s.fr.evaluate(() => { const e = document.querySelector('#sof-tb [data-a=edit]'); return e.textContent + '|' + e.title; }), 'Type|Type in this block (or double-tap)');
+    await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a=more]').click());
+    const items = await s.fr.evaluate(() => Array.from(document.querySelectorAll('#sof-tb .mn [data-a],#sof-mn [data-a]')).map((x) => x.getAttribute('data-a')));
+    assert.deepStrictEqual(items.slice(0, 2), ['all', 'reset'], JSON.stringify(items));
+    assert.ok(items.includes('dup') && items.includes('del'));
+    assert.ok(await act(s, 'reset'));
+    await s.ctx.close();
+  });
+
+  test(env + ': Group and Ungroup work from the ⋯ menu', async () => {
+    const s = await open(ENVS[env]);
+    await sel(s, ['music-curation', 'process']);
+    assert.ok(await act(s, 'group'));
+    assert.strictEqual((await st(s)).page.groups.length, 1);
+    assert.ok(await act(s, 'ungroup'));
+    assert.strictEqual((await st(s)).page.groups.length, 0);
+    await s.ctx.close();
+  });
+}

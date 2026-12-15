@@ -202,16 +202,16 @@ function toolbar(u) {
   var fm = function (key) { return sel.every(function (i) { return fmtOf(i)[key]; }); }, al = fmtOf(sel[0]).al;
   h += '<span class="sp"></span>' + btn('b', '<b>B</b>', 'Bold', fm('b')) + btn('i', '<i>I</i>', 'Italic', fm('i')) +
     btn('al-left', '⇤', 'Align left', al === 'left') + btn('al-center', '↔', 'Centre', al === 'center') + btn('al-right', '⇥', 'Align right', al === 'right') + '<span class="sp"></span>';
-  if (k) h += btn('all', 'Select all', 'Select every ' + NAMES[k]);
-  if (isGroupSel()) h += btn('ungroup', 'Ungroup'); else if (sel.length > 1) h += btn('group', 'Group');
-  if (one) h += btn('edit', 'Edit');
-  if (sel.some(hasMods)) h += btn('reset', 'Reset', 'Back to the original spot, size and format');
+  if (one) h += btn('edit', 'Type', 'Type in this block (or double-tap)');
   var kind1 = one && kindOf(sel[0]), tag = one && byId(sel[0]).tagName;
   h += btn('more', '⋯', 'More', menuOpen);
   var phone = !!(SH && SH.visible && SH.visible()), mh = '';
   if (menuOpen) {
     var el1 = byId(sel[0]);
-    mh = (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') +
+    mh = (k ? btn('all', 'Select all', 'Select every ' + NAMES[k]) : '') +
+      (isGroupSel() ? btn('ungroup', 'Ungroup') : sel.length > 1 ? btn('group', 'Group') : '') +
+      (sel.some(hasMods) ? btn('reset', 'Reset', 'Back to the original spot, size and format') : '') +
+      (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') +
       (tag === 'FIGURE' ? btn('img', 'Replace image') : '') + (el1.classList.contains('mp') ? btn('aud', 'Choose audio') : '') +
       (kind1 === 'sub' ? btn('open', openNow(sel[0]) ? 'Close by default' : 'Open by default', openNow(sel[0]) ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open') : '') + btn('del', 'Delete');
     if (!phone) h += '<div class="mn">' + mh + '</div>';
