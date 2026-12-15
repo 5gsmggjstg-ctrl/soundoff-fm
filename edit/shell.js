@@ -53,7 +53,8 @@ S.visible = function () {
   if (!narrow()) return null;
   var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), tr = $('.tr').getBoundingClientRect(), zm = $('.zm').getBoundingClientRect();
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
-  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4);
+  var vv = window.visualViewport, kb = vv ? vv.offsetTop + vv.height : Infinity; // iOS: the on-screen keyboard shrinks the visual viewport, not the layout one
+  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4, kb - 4);
   return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
 };
 /* Scroll the board so a block (frame px rect) is not left under a pill or sheet. */
@@ -1021,6 +1022,14 @@ $('#verLive').onclick = function () { verOf = 'live'; drawVersions(); };
 $('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) drawVersions(); });
 
 new ResizeObserver(lay).observe(stage);
+if (window.visualViewport) { // phone: the keyboard opening or closing moves the bottom of the visible board; the docked bar follows it
+  var vvB = null, vvMove = function () {
+    var v = S.visible(), b = v && Math.round(v.b);
+    if (b === vvB) return; vvB = b;
+    try { var fa = fr.contentWindow.SOFframe; if (v && fa) fa.redraw(); } catch (e) { /* frame not ready */ }
+  };
+  visualViewport.addEventListener('resize', vvMove); visualViewport.addEventListener('scroll', vvMove);
+}
 new ResizeObserver(function () { if ($('.pad').style.paddingTop !== padTop()) lay(); }).observe($('.tr')); // the pill wrapping or moving to a second row moves the board down or up
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
 lay();

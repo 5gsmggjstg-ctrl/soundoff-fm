@@ -154,3 +154,47 @@ test('phone: the typing bar is full height and its buttons take real taps', asyn
   await s.fr.waitForFunction(() => !document.querySelector('#sof-tb [data-a=done]'));
   await s.ctx.close();
 });
+
+test('phone: the typing bar docks above the on-screen keyboard (a smaller visual viewport)', async () => {
+  /* Playwright cannot open the iOS keyboard; stand in a visual viewport whose height we set, as the keyboard would */
+  const b = await browser();
+  const ctx = await b.newContext(Object.assign({}, devices['iPhone 13']));
+  await ctx.addInitScript(() => {
+    try { localStorage.setItem('sof-edit-token', 'tok'); } catch (e) { /* ignore */ }
+    if (window !== window.top) return;
+    const vv = new EventTarget(); vv.offsetTop = 0; vv.offsetLeft = 0; vv.width = innerWidth; vv.height = innerHeight; vv.scale = 1;
+    Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
+    window.fakeKeyboard = (h) => { vv.height = innerHeight - h; vv.dispatchEvent(new Event('resize')); };
+  });
+  const page = await ctx.newPage();
+  await mockGitHub(page, {
+    'test/services.html': read('test/services.html'), 'test/info.html': read('test/info.html'),
+    'test/design/services.css': HEADER, 'test/design/site.css': HEADER, 'test/design/site.json': '{"v":1}\n',
+  });
+  await page.goto(srv.url + '/edit/#test/services');
+  await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  const fr = page.frames().find((f) => f.url().endsWith('/test/services'));
+  await fr.waitForFunction(() => window.SOFframe && document.querySelector('[data-b=process]'));
+  const s = { ctx, page, fr };
+  await select(s, 'process');
+  const ty = await tapPoint(page, '#sof-tb [data-a=edit]');
+  await page.mouse.click(ty.x, ty.y);
+  await fr.waitForSelector('#sof-tb [data-a=done]');
+  const before = await screenRect(page, '#sof-tb');
+  const kbTop = await page.evaluate(() => innerHeight) - 336; // an iPhone 13 keyboard is about 336 px tall
+  assert.ok(before.b > kbTop, 'the test needs the bar to start under where the keyboard goes ' + JSON.stringify(before));
+  await page.evaluate(() => window.fakeKeyboard(336));
+  await fr.waitForFunction((k) => {
+    const f = parent.document.querySelector('#fr').getBoundingClientRect(), r = document.querySelector('#sof-tb').getBoundingClientRect();
+    return f.top + r.bottom * parent.SOFshell.zoom <= k;
+  }, kbTop, { timeout: 3000 });
+  assert.ok(await fr.$('#sof-tb [data-a=done]'), 'still typing');
+  const vb = await page.evaluate(() => document.querySelector('#fr').getBoundingClientRect().top + SOFshell.visible().b * SOFshell.zoom);
+  assert.ok(Math.abs(vb - (kbTop - 4)) < 1, 'visible() stops at the keyboard: ' + vb);
+  await page.evaluate(() => window.fakeKeyboard(0));
+  await fr.waitForFunction((k) => {
+    const f = parent.document.querySelector('#fr').getBoundingClientRect(), r = document.querySelector('#sof-tb').getBoundingClientRect();
+    return f.top + r.bottom * parent.SOFshell.zoom > k;
+  }, kbTop, { timeout: 3000 });
+  await ctx.close();
+});
