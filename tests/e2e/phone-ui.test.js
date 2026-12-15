@@ -151,3 +151,29 @@ test('phone: a test page labels its buttons Publish and Go live', async () => {
   assert.deepStrictEqual(await vis('#publishX'), { text: 'Go live', shown: true });
   await ctx.close();
 });
+
+for (const w of [375, 390, 430]) {
+  test(w + 'px phone, test page: both pills hold their buttons, no overlap, board not under the pill', async () => {
+    const b = await browser();
+    const ctx = await b.newContext(Object.assign({}, devices['iPhone 13'], { viewport: { width: w, height: 800 } }));
+    const page = await ctx.newPage();
+    try {
+      await page.goto(srv.url + '/edit/#test/services');
+      await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(() => {
+        const bx = (e) => { const r = e.getBoundingClientRect(); return { id: e.id || e.textContent, l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height }; };
+        const btns = (q) => [...document.querySelectorAll(q + ' button')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).map(bx);
+        const f = document.querySelector('#fr').getBoundingClientRect(), v = SOFshell.visible();
+        return { tr: btns('.fl.tr'), tl: btns('.fl.tl'), trBox: bx(document.querySelector('.fl.tr')), tlBox: bx(document.querySelector('.fl.tl')), top: f.top + v.t * SOFshell.zoom };
+      });
+      for (const e of m.tr.concat(m.tl)) {
+        assert.ok(e.l >= 0 && e.r <= w, e.id + ' inside 0..' + w + ' ' + JSON.stringify(e));
+        assert.ok(e.h >= 40, e.id + ' at least 40px tall ' + JSON.stringify(e));
+      }
+      assert.ok(m.tr.length >= 5, 'right pill keeps its buttons');
+      assert.ok(!hit(m.trBox, m.tlBox), 'pills do not overlap');
+      assert.ok(m.top >= m.trBox.b, 'visible board top ' + m.top + ' is not under the pill (bottom ' + m.trBox.b + ')');
+    } finally { await ctx.close(); }
+  });
+}

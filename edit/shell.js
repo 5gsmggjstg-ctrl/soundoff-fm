@@ -64,6 +64,8 @@ S.reveal = function (u) {
 };
 function lay() {
   var d = SIZE[S.screen];
+  var pad = $('.pad'); // phone: the top padding follows the lower edge of the right pill, which wraps onto a second row when its buttons don't fit
+  pad.style.paddingTop = narrow() ? Math.ceil($('.tr').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8) + 'px' : '';
   sc = zoom == null ? fitSc() : zoom;
   S.zoom = sc;
   fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
@@ -1015,6 +1017,7 @@ $('#verLive').onclick = function () { verOf = 'live'; drawVersions(); };
 $('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) drawVersions(); });
 
 new ResizeObserver(lay).observe(stage);
+new ResizeObserver(function () { if (narrow() && $(".pad").style.paddingTop !== Math.ceil($(".tr").getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8) + "px") lay(); }).observe($(".tr")); // the pill wrapping or unwrapping moves the board down or up
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
 lay();
 window.SOFshell = S;
