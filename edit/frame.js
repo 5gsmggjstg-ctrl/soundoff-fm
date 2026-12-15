@@ -61,7 +61,12 @@ edit.textContent = 'html{touch-action:pan-x pan-y}' +
   '#sof-tb button[data-a=val]{min-width:48px;cursor:default;background:none}' +
   '#sof-tb .nm{padding:0 8px;white-space:nowrap}#sof-tb .sp{width:1px;align-self:stretch;margin:4px 2px;background:#ddd}' +
   '#sof-tb .mn{position:absolute;right:0;top:100%;margin-top:4px;display:flex;flex-direction:column;padding:4px;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5)}' +
-  '#sof-tb .mn button{text-align:left;white-space:nowrap}' +
+  '#sof-tb .mn button,#sof-mn button{text-align:left;white-space:nowrap}' +
+  '#sof-tb.ph{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;scrollbar-width:none;touch-action:pan-x}#sof-tb.ph::-webkit-scrollbar{display:none}' +
+  '#sof-tb.ph>*{flex:none}' +
+  '#sof-mn{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;overflow-y:auto;padding:4px;pointer-events:auto;transform-origin:0 0;' +
+  'font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:pan-y}' +
+  '#sof-mn button{flex:none;min-height:44px;padding:0 12px;font:inherit;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}' +
   '#sof-gd .g{position:absolute;background:' + YELLOW + '}';
 d.head.appendChild(edit);
 var live = d.createElement('style'); live.id = 'sof-live';
@@ -93,7 +98,11 @@ function expand(ids) {
 }
 function revealSel() {
   var rs = sel.map(byId).filter(Boolean).map(docRect);
-  if (rs.length && SH && SH.reveal) { SH.reveal(union(rs)); }
+  if (rs.length && SH && SH.reveal) {
+    var u = union(rs);
+    if (SH.visible && SH.visible()) u = { l: u.l, r: u.r, t: u.t, b: u.b + 60 / zoom() }; // phone: leave room for the docked bar under the block
+    SH.reveal(u);
+  }
 }
 function select(ids) { sel = expand(ids || []); menuOpen = false; revealSel(); draw(); emit('select'); }
 function isGroupSel() {
@@ -156,29 +165,32 @@ function toolbar(u) {
   if (sel.some(hasMods)) h += btn('reset', 'Reset', 'Back to the original spot, size and format');
   var kind1 = one && kindOf(sel[0]), tag = one && byId(sel[0]).tagName;
   h += btn('more', '⋯', 'More', menuOpen);
+  var phone = !!(SH && SH.visible && SH.visible()), mh = '';
   if (menuOpen) {
     var inInfo = !!byId(sel[0]).closest('#info'), el1 = byId(sel[0]);
-    h += '<div class="mn">' + (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') + (inInfo ? btn('add', 'Add text below') + btn('addh', 'Add heading below') + btn('addimg', 'Add image below') + btn('addmp', 'Add mini player below') : '') +
+    mh = (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') + (inInfo ? btn('add', 'Add text below') + btn('addh', 'Add heading below') + btn('addimg', 'Add image below') + btn('addmp', 'Add mini player below') : '') +
       (tag === 'FIGURE' ? btn('img', 'Replace image') : '') + (el1.classList.contains('mp') ? btn('aud', 'Choose audio') : '') +
-      (kind1 === 'sub' ? btn('open', openNow(sel[0]) ? 'Close by default' : 'Open by default', openNow(sel[0]) ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open') : '') + btn('del', 'Delete') + '</div>';
+      (kind1 === 'sub' ? btn('open', openNow(sel[0]) ? 'Close by default' : 'Open by default', openNow(sel[0]) ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open') : '') + btn('del', 'Delete');
+    if (!phone) h += '<div class="mn">' + mh + '</div>';
   }
   var t = d.createElement('div'); t.id = 'sof-tb'; t.innerHTML = h; ov.appendChild(t);
-  placeTb(t, u);
+  var mn = null;
+  if (phone && menuOpen) { mn = d.createElement('div'); mn.id = 'sof-mn'; mn.innerHTML = mh; ov.appendChild(mn); } // a sheet beside the bar: the bar scrolls, so a menu inside it would be clipped
+  placeTb(t, u, mn);
 }
-function placeTb(t, u) {
+function placeTb(t, u, mn) {
   var z = zoom(), W = d.documentElement.clientWidth, v = SH && SH.visible && SH.visible();
-  if (v) { // phone: stay inside the visible part of the board; wrap to its width, and shrink the counter-scale if it is still too tall
-    var vw = (v.r - v.l) * z, vh = (v.b - v.t) * z, k = 1;
-    for (;;) {
-      t.style.maxWidth = Math.max(100, (vw - 16) / k) + 'px'; t.style.transform = 'scale(' + k / z + ')';
-      if (t.offsetHeight * k <= vh - 8 || k <= 0.5) break;
-      k = Math.max(0.5, k - 0.1);
-    }
-    var w = t.offsetWidth * k / z, h = t.offsetHeight * k / z, m = 8 / z;
-    var lf = Math.max(v.l + m, Math.min(u.l, v.r - w - m)), tp = u.t - h - 12 / z;
-    if (tp < v.t + 4 / z) tp = u.b + 12 / z;
-    tp = Math.max(v.t + 4 / z, Math.min(tp, v.b - h - 4 / z));
+  if (v) { // phone: one row docked at the bottom of the visible part of the board, 8 screen px in from each side; it scrolls sideways if it is wider
+    var vw = (v.r - v.l) * z, m = 8 / z;
+    t.classList.add('ph');
+    t.style.width = Math.max(100, vw - 16) + 'px'; t.style.transform = 'scale(' + 1 / z + ')';
+    var h = t.offsetHeight / z, lf = v.l + m, tp = v.b - h - 4 / z;
     t.style.left = lf + 'px'; t.style.top = tp + 'px';
+    if (mn) { // the menu: a sheet right above the bar, as wide as the bar
+      var room = Math.max(60, (tp - v.t) * z - 8);
+      mn.style.width = Math.max(100, vw - 16) + 'px'; mn.style.maxHeight = room + 'px'; mn.style.transform = 'scale(' + 1 / z + ')';
+      mn.style.left = lf + 'px'; mn.style.top = tp - (Math.min(mn.scrollHeight, room) + 4) / z + 'px';
+    }
     return;
   }
   t.style.maxWidth = Math.max(160, W * z - 16) + 'px';
@@ -277,7 +289,7 @@ function act(a) {
   emit('model');
 }
 ov.addEventListener('click', function (e) {
-  var b = e.target.closest && e.target.closest('#sof-tb [data-a]');
+  var b = e.target.closest && e.target.closest('#sof-tb [data-a],#sof-mn [data-a]');
   if (b && !b.disabled && sel.length) act(b.getAttribute('data-a'));
 });
 function guides(xs, ys) {
@@ -373,7 +385,7 @@ d.addEventListener('pointerdown', function (e) {
     if (nTouch > 1) { endDrag(false); mq = null; return; }
   }
   if (nTouch > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  if (e.target.closest && e.target.closest('#sof-tb')) return;
+  if (e.target.closest && e.target.closest('#sof-tb,#sof-mn')) return;
   var ed = window.SOFframe.editing && window.SOFframe.editing(), ee = ed && byId(ed);
   if (ee && ee.contains(e.target)) return; // text editing: native caret and selection, no drag
   var rz = e.target.closest && e.target.closest('#sof-ov .rz'), el = rz ? byId(sel[0]) : blockOf(e.target);

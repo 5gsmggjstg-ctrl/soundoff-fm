@@ -1,0 +1,88 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { devices } = require('playwright');
+const { serve, browser, mockGitHub, SITE } = require('../helpers.js');
+
+let srv;
+test.before(async () => { srv = await serve(SITE); });
+test.after(async () => { await srv.close(); });
+const read = (f) => fs.readFileSync(path.join(SITE, f), 'utf8');
+const HEADER = '/* written by the soundOFF editor */\n';
+
+async function open() {
+  const b = await browser();
+  const ctx = await b.newContext(Object.assign({}, devices['iPhone 13']));
+  await ctx.addInitScript(() => { try { localStorage.setItem('sof-edit-token', 'tok'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  await mockGitHub(page, {
+    'test/services.html': read('test/services.html'), 'test/info.html': read('test/info.html'),
+    'test/design/services.css': HEADER, 'test/design/site.css': HEADER, 'test/design/site.json': '{"v":1}\n',
+  });
+  await page.goto(srv.url + '/edit/#test/services');
+  await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  const fr = page.frames().find((f) => f.url().endsWith('/test/services'));
+  await fr.waitForFunction(() => window.SOFframe && document.querySelector('[data-b=process]'));
+  return { ctx, page, fr };
+}
+/* a frame-side element's rect in top-level screen px */
+const screenRect = (page, sel) => page.evaluate((q) => {
+  const f = document.querySelector('#fr').getBoundingClientRect(), z = SOFshell.zoom, w = document.querySelector('#fr').contentWindow;
+  const r = w.document.querySelector(q).getBoundingClientRect();
+  return { l: f.left + r.left * z, t: f.top + r.top * z, r: f.left + r.right * z, b: f.top + r.bottom * z };
+}, sel);
+const shellRect = (page, q) => page.$eval(q, (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+async function select(s, id) {
+  await s.fr.evaluate((i) => SOFframe.select([i]), id);
+  await s.fr.waitForSelector('#sof-tb [data-a=more]');
+  await s.page.waitForTimeout(250);
+}
+
+test('phone: block bar is one row docked above the zoom pill and clear of the block', async () => {
+  const s = await open();
+  await select(s, 'process');
+  const tb = await screenRect(s.page, '#sof-tb'), zm = await shellRect(s.page, '.zm'), blk = await screenRect(s.page, '[data-b=process]');
+  assert.ok(tb.b - tb.t <= 60, 'bar height ' + (tb.b - tb.t));
+  assert.ok(tb.b <= zm.t, 'bar bottom ' + tb.b + ' under zoom pill top ' + zm.t);
+  assert.ok(tb.l >= 7 && tb.r <= 390 - 7, 'bar inside the viewport ' + JSON.stringify(tb));
+  assert.ok(blk.b <= tb.t + 1, 'block hidden under the bar ' + JSON.stringify([blk, tb]));
+  assert.ok(await s.fr.$eval('#sof-tb', (e) => getComputedStyle(e).flexWrap === 'nowrap' && e.scrollWidth >= e.clientWidth));
+  const hs = await s.fr.$$eval('#sof-tb > button', (bs) => bs.map((b) => b.getBoundingClientRect().height * parent.SOFshell.zoom));
+  assert.ok(hs.every((h) => h >= 39.5), 'buttons shorter than 40px ' + hs);
+  await s.ctx.close();
+});
+
+test('phone: the menu is a sheet above the bar, every item on screen, and Delete works with a real tap', async () => {
+  const s = await open();
+  await select(s, 'process');
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a=more]').click());
+  await s.fr.waitForSelector('#sof-mn button');
+  const zm = await shellRect(s.page, '.zm'), tb = await screenRect(s.page, '#sof-tb'), mn = await screenRect(s.page, '#sof-mn');
+  assert.ok(mn.b <= tb.t + 0.5, 'menu not above the bar');
+  assert.ok(Math.abs(mn.l - tb.l) < 1 && Math.abs(mn.r - tb.r) < 1, 'menu is not the bar width');
+  const items = await s.fr.$$eval('#sof-mn button', (bs) => bs.map((b) => b.textContent));
+  assert.ok(items.includes('Delete') && items.includes('Duplicate'), items.join());
+  for (let i = 0; i < items.length; i++) {
+    await s.fr.evaluate((n) => document.querySelectorAll('#sof-mn button')[n].scrollIntoView({ block: 'nearest' }), i);
+    const r = await s.page.evaluate((n) => {
+      const f = document.querySelector('#fr').getBoundingClientRect(), z = SOFshell.zoom, w = document.querySelector('#fr').contentWindow;
+      const b = w.document.querySelectorAll('#sof-mn button')[n].getBoundingClientRect();
+      return { l: f.left + b.left * z, t: f.top + b.top * z, r: f.left + b.right * z, b: f.top + b.bottom * z };
+    }, i);
+    assert.ok(r.l >= 0 && r.r <= 390 && r.t >= 0 && r.b <= 844, items[i] + ' off screen ' + JSON.stringify(r));
+    assert.ok(r.b <= zm.t && r.b - r.t >= 43.5, items[i] + ' under the zoom pill or too short ' + JSON.stringify(r));
+  }
+  assert.ok(await s.fr.$eval('#sof-mn', (e) => getComputedStyle(e).overflowY === 'auto'));
+  const del = await s.page.evaluate(() => {
+    const f = document.querySelector('#fr').getBoundingClientRect(), z = SOFshell.zoom, w = document.querySelector('#fr').contentWindow;
+    const b = [...w.document.querySelectorAll('#sof-mn button')].find((x) => x.textContent === 'Delete');
+    b.scrollIntoView({ block: 'nearest' });
+    const r = b.getBoundingClientRect();
+    return { x: f.left + (r.left + r.right) / 2 * z, y: f.top + (r.top + r.bottom) / 2 * z };
+  });
+  await s.page.mouse.click(del.x, del.y);
+  await s.fr.waitForFunction(() => !document.querySelector('[data-b=process]'));
+  await s.ctx.close();
+});
