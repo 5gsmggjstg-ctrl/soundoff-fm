@@ -38,6 +38,7 @@ F.onChange(function (kind, live) {
 
 d.addEventListener('keydown', function (e) {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || (e.key || '').toLowerCase() !== 'z') return;
+  if (F.previewing && F.previewing()) return; // a visitor view is not edited
   var t = e.target;
   if ((F.editing && F.editing()) || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return; // native text undo
   e.preventDefault();

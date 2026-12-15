@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, menuItem } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
 const ROOT = require('../helpers').SITE;
@@ -126,8 +126,7 @@ test('#test/services writes only under test/', async () => {
 test('a structural edit alone (Delete) publishes the HTML', async () => {
   const s = await open('services');
   await s.fr.evaluate(() => SOFframe.select(['step-live']));
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"del\"]').click());
   await s.page.click('#publish');
   await toast(s).locator('a').waitFor();
   assert.strictEqual(s.gh.commits.length, 1);
@@ -141,8 +140,7 @@ test('a deleted block takes its text edit with it: Publish shows no "no longer m
   const s = await open('services');
   await setText(s, P, '<span class="accent">Gone soon.</span>');
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"del\"]').click());
   assert.deepStrictEqual(await s.fr.evaluate(() => Object.keys(SOFframe.state().text)), []);
   await s.fr.evaluate(() => SOFframe.history.undo());
   assert.ok(await s.fr.evaluate((id) => document.querySelector('body>main#info [data-b="' + id + '"]').innerHTML.includes('Gone soon.'), P));
@@ -247,7 +245,7 @@ test('Ctrl+S publishes from the shell and from inside the page; the pill shows a
 test('Account card: Use a token (inline, checked against the owner) and Sign out; the button says Sign in / Account; Reset says it signs out', async () => {
   const s = await open('services', { token: false });
   assert.strictEqual((await s.page.locator('#acctBtn').innerText()).trim(), 'Sign in');
-  await s.page.click('#acctBtn');
+  await menuItem(s.page, '#acctBtn');
   assert.ok((await s.page.locator('#reset').innerText()).toLowerCase().includes('sign out'));
   assert.strictEqual(await s.page.locator('#tokOut').isHidden(), true);
   await s.page.click('#tokUse');
@@ -283,7 +281,7 @@ test('Reset everything asks first; Cancel keeps drafts, the waiting queue and th
     token: await s.page.evaluate(() => localStorage.getItem('sof-edit-token')),
   });
   assert.deepStrictEqual(await kept(), { draft: true, queue: 1, lsQueue: 1, idbQueue: 1, token: 'tok' });
-  await s.page.click('#acctBtn');
+  await menuItem(s.page, '#acctBtn');
   await s.page.click('#reset');
   await s.page.locator('#resetCard').waitFor();
   assert.match(await s.page.locator('#resetMsg').innerText(), /draft/i);
@@ -424,8 +422,7 @@ test('add a block, publish, delete it, publish: it is gone from the file', async
   const ids = () => s.fr.evaluate(() => SOFframe.blocks());
   const before = await ids();
   await s.fr.evaluate(() => SOFframe.select(['step-live']));
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="dup"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"dup\"]').click());
   const added = (await ids()).filter((i) => before.indexOf(i) < 0);
   assert.strictEqual(added.length, 1);
   await s.page.click('#publish');
@@ -433,8 +430,7 @@ test('add a block, publish, delete it, publish: it is gone from the file', async
   assert.ok(s.gh.files['services.html'].includes('data-b="' + added[0] + '"'));
   await s.page.waitForFunction(() => document.querySelector('#pubDot').hidden);
   await s.fr.evaluate((id) => SOFframe.select([id]), added[0]);
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"del\"]').click());
   assert.strictEqual(await dirty(s), true);
   await s.page.click('#publish');
   await s.page.waitForFunction(() => document.querySelector('#pubDot').hidden);
@@ -489,9 +485,10 @@ test('design changed on GitHub after open: Publish anyway merges: main\'s other 
   assert.strictEqual(sj.styles.desktop.heading, 36); assert.strictEqual(sj.ix.hoverMs, 250);
   assert.ok(s.gh.files['design/site.css'].includes('font-size:36px'));
   assert.ok(s.gh.files['services.html'].includes('Edited headline.'));
-  // the editor now shows what is live
-  assert.deepStrictEqual(await s.fr.evaluate(() => SOFframe.state().page.desktop['step-rotate']), { x: 12, y: 3 });
-  assert.strictEqual(await s.fr.evaluate(() => SOFframe.state().site.styles.desktop.heading), 36);
+  // the editor now shows what is live (the frame loads it a moment after the toast)
+  await s.page.waitForFunction(() => { const f = document.querySelector('#fr').contentWindow; try { const st = f.SOFframe.state(); return JSON.stringify(st.page.desktop['step-rotate']) === '{"x":12,"y":3}' && st.site.styles.desktop.heading === 36; } catch (e) { return false; } }, null, { timeout: 8000 });
+  assert.deepStrictEqual(await s.page.evaluate(() => document.querySelector('#fr').contentWindow.SOFframe.state().page.desktop['step-rotate']), { x: 12, y: 3 });
+  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#fr').contentWindow.SOFframe.state().site.styles.desktop.heading), 36);
   assert.strictEqual(await dirty(s), false);
   await s.ctx.close();
 });

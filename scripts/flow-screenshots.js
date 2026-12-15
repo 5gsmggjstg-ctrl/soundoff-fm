@@ -21,8 +21,7 @@ const SF = 2;
       const shot = async (page, file, full) => { const f = path.join(OUT, file); await page.screenshot({ path: f, fullPage: !!full }); written.push(f); };
       const settle = (page) => page.waitForTimeout(600);
       const gh = await L.runFlow(s, {
-        before: async (s2) => { await s2.page.click('#tsBtn'); await s2.page.waitForSelector('#ts:not([hidden])'); await settle(s2.page);
-          await shot(s2.page, name + '-editor-before.png'); await s2.page.click('#tsBtn'); },
+        before: async (s2) => { await L.openInspector(s2.page); await settle(s2.page); await shot(s2.page, name + '-editor-before.png'); },
         styles: async (s2) => { await settle(s2.page); await shot(s2.page, name + '-editor-after.png'); },
       });
       const pub = { 'design/site.css': gh.files['design/site.css'], 'design/services.css': gh.files['design/services.css'], 'services.html': gh.files['services.html'] };

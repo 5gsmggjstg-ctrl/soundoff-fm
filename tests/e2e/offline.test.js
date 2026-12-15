@@ -192,7 +192,7 @@ test('with no token a drained job stays queued and says Sign in to publish', asy
   await s.ctx.close();
 });
 
-test('the cache is sof-edit-v18, holds the editor files, and never holds api.github.com', async () => {
+test('the cache is sof-edit-v19, holds the editor files, and never holds api.github.com', async () => {
   const s = await open();
   await queueOffline(s);
   await s.ctx.setOffline(false);
@@ -202,8 +202,8 @@ test('the cache is sof-edit-v18, holds the editor files, and never holds api.git
     for (const n of names) out[n] = (await (await caches.open(n)).keys()).map((r) => r.url);
     return out;
   });
-  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v18']);
-  const urls = c['sof-edit-v18'];
+  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v19']);
+  const urls = c['sof-edit-v19'];
   assert.ok(urls.some((u) => /\/edit\/shell\.js$/.test(u)) && urls.some((u) => /\/edit\/$/.test(u)));
   assert.ok(!urls.some((u) => /api\.github\.com/.test(u)), 'no GitHub URL cached');
   await s.ctx.close();
@@ -331,4 +331,19 @@ test('manifest: standalone editor, linked only from /edit/index.html; public pag
     assert.strictEqual(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then((r) => r.length)), 0, u);
   }
   await ctx.close();
+});
+
+test('every script the editor page loads is in the worker\'s offline list (block-panel.js included)', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '../../sw.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../../edit/index.html'), 'utf8');
+  const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => '/edit/' + m[1]);
+  assert.ok(srcs.includes('/edit/block-panel.js'));
+  assert.ok(srcs.includes('/edit/text-panel.js'));
+  assert.ok(srcs.includes('/edit/info-label.js'));
+  assert.ok(srcs.includes('/edit/preview-panel.js'));
+  srcs.forEach((u) => assert.ok(sw.includes("'" + u + "'"), u + ' is not in sw.js EDITOR'));
+  // every font the editor page itself asks for is in the list that must install (EDITOR), not the best-effort one (SITE)
+  const editor = sw.slice(sw.indexOf('var EDITOR'), sw.indexOf('var SITE'));
+  [...html.matchAll(/url\((\/fonts\/[^)]+)\)/g)].forEach((m) => assert.ok(editor.includes("'" + m[1] + "'"), m[1] + ' is not in sw.js EDITOR'));
+  assert.ok(sw.includes("var CACHE = 'sof-edit-v19'"), 'CACHE stays v19');
 });

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, inspector, act } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -30,11 +30,7 @@ async function open(files) {
   return { ctx, page, fr, gh };
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
-const MENU = ['all', 'reset', 'group', 'ungroup'];
-/* Select all, Group, Ungroup and Reset live in the ⋯ menu (#sof-mn on phone); open it once, then look there */
-const openMenu = (s, x) => MENU.includes(x) ? s.fr.evaluate(() => { if (!document.querySelector('#sof-tb .mn,#sof-mn')) { const m = document.querySelector('#sof-tb [data-a="more"]'); if (m) m.click(); } }) : null;
-const act = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a); };
-const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'), a); };
+/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing the Typing panel's buttons answer in the same place */
 const ids = (s) => s.fr.evaluate(() => SOFframe.blocks());
 async function toScreen(s, x, y) {
   const o = await s.page.evaluate(() => { const r = document.querySelector('#fr').getBoundingClientRect(); return { l: r.left, t: r.top, z: SOFshell.zoom }; });
@@ -102,13 +98,13 @@ test('Undo restores a Delete and a Duplicate (structure, not just layout)', asyn
   const s = await open();
   const before = await ids(s);
   await s.fr.evaluate(() => SOFframe.select(['step-live']));
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'dup'));
+  assert.ok(await act(s, 'dup'));
   const afterDup = await ids(s);
   assert.strictEqual(afterDup.length, before.length + 1);
   const copy = afterDup.find((i) => before.indexOf(i) < 0);
   assert.strictEqual(afterDup.indexOf(copy), afterDup.indexOf('step-live') + 1);
   await s.fr.evaluate(() => SOFframe.select(['step-research']));
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'del'));
+  assert.ok(await act(s, 'del'));
   assert.strictEqual((await ids(s)).includes('step-research'), false);
   await undo(s);
   assert.deepStrictEqual(await ids(s), afterDup, 'delete undone, in place');
@@ -126,7 +122,7 @@ test('Undo restores a Delete and a Duplicate (structure, not just layout)', asyn
 test('Open by default is undoable', async () => {
   const s = await open();
   await s.fr.evaluate(() => SOFframe.select(['step-live']));
-  await act(s, 'more'); await act(s, 'open');
+  await act(s, 'open');
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="step-live"]').getAttribute('data-ed-open')), '0');
   await undo(s);
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="step-live"]').hasAttribute('data-ed-open')), false);
@@ -142,7 +138,7 @@ test('Undo restores text (and Redo reapplies it)', async () => {
   await s.page.mouse.dblclick(c.x, c.y);
   await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
   await s.page.keyboard.type(' HELLO');
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="done"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a="done"]').click());
   await s.page.waitForFunction(() => !document.querySelector('#undo').disabled);
   const edited = await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').innerHTML, P);
   assert.ok(edited.includes('HELLO'));
@@ -157,8 +153,7 @@ test('Undo restores text (and Redo reapplies it)', async () => {
 
 test('slider drags are one history step', async () => {
   const s = await open();
-  await s.page.click('#tsBtn');
-  await s.page.click('#ts details:nth-of-type(2) summary');
+  await inspector(s.page);
   await s.page.waitForSelector('#ixMs');
   await s.page.evaluate(() => { const r = document.querySelector('#ixMs'); [100, 200, 300, 400].forEach((v) => { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }); r.dispatchEvent(new Event('change', { bubbles: true })); });
   assert.strictEqual((await st(s)).site.ix.hoverMs, 400);
@@ -195,7 +190,7 @@ test('Ctrl+Z in the frame undoes a move; Ctrl+Z while typing in a text block doe
 test('reload keeps a duplicated block, the edits and the history position', async () => {
   const s = await open();
   await s.fr.evaluate(() => SOFframe.select(['step-live']));
-  await act(s, 'more'); await act(s, 'dup');
+  await act(s, 'dup');
   await s.fr.evaluate(() => SOFframe.select(['process']));
   await act(s, 'b');
   await s.fr.evaluate(() => SOFframe.select([]));

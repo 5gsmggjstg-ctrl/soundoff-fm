@@ -203,4 +203,16 @@ for (const c of CONTENT) fs.rmSync(path.join(SITE, c), { recursive: true, force:
 fs.cpSync(path.join(__dirname, 'fixtures', 'site'), SITE, { recursive: true });
 process.on('exit', () => { try { fs.rmSync(SITE, { recursive: true, force: true }); } catch (e) {} });
 
-module.exports = { serve, browser, closeBrowser, mockGitHub, SITE };
+/* Versions and Account live in the top bar's ⋯ menu: open the menu, then press the item (sel is '#verBtn' or '#acctBtn') */
+async function menuItem(page, sel) { await page.click('#moreBtn'); await page.click(sel); }
+/* The inspector's Page panel: on a phone the sheet is collapsed to its header, so open it first (a no-op on desktop or when open) */
+async function inspector(page) {
+  if (await page.evaluate(() => matchMedia('(max-width:600px)').matches && !document.querySelector('#insp').classList.contains('open'))) {
+    await page.click('#ih'); await page.waitForFunction(() => !document.querySelector('#ib').inert);
+    await page.waitForTimeout(450); // the sheet slides up
+  }
+}
+/* Inspector button helpers: act() presses a visible, enabled [data-a] button (false if absent, disabled or hidden); has() only checks it */
+const act = (s, a) => s.fr.evaluate((x) => { const b = parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
+const has = (s, a) => s.fr.evaluate((x) => { const b = parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
+module.exports = { serve, browser, closeBrowser, mockGitHub, SITE, menuItem, inspector, act, has };

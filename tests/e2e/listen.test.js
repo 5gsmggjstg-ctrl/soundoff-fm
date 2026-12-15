@@ -84,8 +84,7 @@ test('the editor never saves the listen row', async () => {
   await fr.waitForFunction((sl) => document.querySelector(sl + ' [data-gen="listen"] iframe'), SL);
   // a structural edit makes the editor write the whole body
   await fr.evaluate(() => SOFframe.select(['step-live']));
-  await fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  await fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"del\"]').click());
   await page.click('#publish');
   await page.locator('#toast a').waitFor();
   const out = gh.files['test/services.html'];

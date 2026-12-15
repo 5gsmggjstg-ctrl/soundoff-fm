@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, inspector, act } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
 const ROOT = require('../helpers').SITE;
@@ -52,11 +52,7 @@ async function ready(s) {
   await s.page.evaluate(() => SOFshell.pinch(1, 640, 400));
   return s;
 }
-const MENU = ['all', 'reset', 'group', 'ungroup'];
-/* Select all, Group, Ungroup and Reset live in the ⋯ menu (#sof-mn on phone); open it once, then look there */
-const openMenu = (s, x) => MENU.includes(x) ? s.fr.evaluate(() => { if (!document.querySelector('#sof-tb .mn,#sof-mn')) { const m = document.querySelector('#sof-tb [data-a="more"]'); if (m) m.click(); } }) : null;
-const act = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a); };
-const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'), a); };
+/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing the Typing panel's buttons answer in the same place */
 const select = (s, id) => s.fr.evaluate((i) => SOFframe.select([i]), id);
 const links = (s) => s.fr.evaluate(() => [].map.call(document.querySelectorAll('link[rel=stylesheet][href*="design/"]'), (l) => ({ href: l.getAttribute('href'), disabled: l.disabled || !l.sheet || l.sheet.disabled })));
 /* left offset of step-live from step-listen (its untouched sibling), and the same in the knockout clone */
@@ -105,10 +101,10 @@ test('main\'s design is shown from the model: the design links are off, and Rese
   assert.strictEqual(o.style, 'normal');
   assert.notStrictEqual(o.weight, '700');
 
-  await s.page.click('#tsBtn');
-  await s.page.click('#ts summary:has-text("Interactions")');
-  assert.strictEqual(await s.page.inputValue('#ixHov'), 'underline');
-  await s.page.selectOption('#ixHov', 'fill');
+  await s.fr.evaluate(() => SOFframe.select([]));
+  await inspector(s.page);
+  assert.strictEqual(await s.page.getAttribute('#ib [data-hover="underline"]', 'aria-pressed'), 'true');
+  await s.page.click('#ib [data-hover="fill"]');
   assert.strictEqual(await underline(s), false, 'hover back to Fill: the underline look is gone');
   await s.ctx.close();
 });

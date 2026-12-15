@@ -10,7 +10,8 @@ var BLUE = '#3d8bff', YELLOW = '#ffd400', MIN_W = 10, KEEP = 40, STEP = 4;
 var st = { page: M.emptyPage(), site: M.emptySite(), text: {} };
 var orig = [], origOuter = {}, origInner = {}; // the file's own blocks: ids, and their HTML to bring back after a Delete or text change
 var sel = [], listeners = [], drag = null, mq = null, blockClick = false;
-var touches = {}, nTouch = 0, pinch = null, raf = 0, menuOpen = false;
+var touches = {}, nTouch = 0, pinch = null, raf = 0;
+var pv = false, flashEl = null, flashT = 0, origTip = {}; // pv: Preview (the page as a visitor sees it); origTip: the file's own Info labels
 var hov = null, hovT = 0, addFor = null; // desktop: the block under the pointer; addFor: the block whose + menu is open
 var NAMES = { heading: 'Heading', sub: 'Subheading', body: 'Body' };
 
@@ -44,8 +45,11 @@ function content(el) { // content box of an element, doc px
 function entry(id) { return (st.page[scr()] || {})[id] || {}; }
 
 /* ---- live CSS ---- */
+var base = d.createElement('style'); base.id = 'sof-base'; // stays on in Preview: a pinch moves the board, not the page's own zoom
+base.textContent = 'html{touch-action:pan-x pan-y}';
+d.head.appendChild(base);
 var edit = d.createElement('style'); edit.id = 'sof-edit';
-edit.textContent = 'html{touch-action:pan-x pan-y}' +
+edit.textContent =
   'body>main#info [data-b],#book>[data-b]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}' +
   'body>main#info [data-b]:hover,#book>[data-b]:hover{outline:1px dashed rgba(255,255,255,.45);outline-offset:3px}' +
   '#book>[data-b]:hover{outline-color:rgba(0,0,0,.5)}' +
@@ -55,24 +59,14 @@ edit.textContent = 'html{touch-action:pan-x pan-y}' +
   '#sof-ov .mq{position:absolute;border:1px solid ' + BLUE + ';background:rgba(61,139,255,.12)}' +
   '#sof-ov .rz{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:auto;cursor:ew-resize;touch-action:none}' +
   '#sof-ov .rz::after{content:"";position:absolute;left:15px;top:15px;width:10px;height:10px;background:' + BLUE + ';border:2px solid #fff}' +
-  '#sof-tb{position:absolute;width:max-content;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px;pointer-events:auto;transform-origin:0 0;' +
-  'font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
-  '#sof-tb button{min-width:40px;min-height:40px;padding:0 8px;font:inherit;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}' +
-  '#sof-tb button:hover,#sof-tb button[aria-pressed=true]{background:#e8e8e8}' +
-  '#sof-tb button[data-a=val]{min-width:48px;cursor:default;background:none}' +
-  '#sof-tb .nm{padding:0 8px;white-space:nowrap}#sof-tb .sp{width:1px;align-self:stretch;margin:4px 2px;background:#ddd}' +
   '#sof-ad{position:absolute;box-sizing:border-box;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;font:700 18px/1 "Courier Prime",monospace;color:#000;background:orangered;border:0;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}' +
   '#sof-ad.sof-ph::after{content:"";position:absolute;inset:calc(-8px / var(--z,1))}' +
   '#sof-am{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;padding:4px;pointer-events:auto;transform-origin:0 0;font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
   '#sof-am button{flex:none;min-height:40px;padding:0 12px;font:inherit;text-align:left;white-space:nowrap;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}#sof-am button:hover{background:#e8e8e8}#sof-am.sof-ph{height:auto;overflow-y:auto;touch-action:pan-y}#sof-am.sof-ph button{min-height:44px}' +
-  '#sof-tb .mn{position:absolute;right:0;top:100%;margin-top:4px;display:flex;flex-direction:column;padding:4px;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5)}' +
-  '#sof-tb .mn button,#sof-mn button{text-align:left;white-space:nowrap}' +
-  '#sof-tb.sof-ph{height:auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;scrollbar-width:none;touch-action:pan-x}#sof-tb.sof-ph::-webkit-scrollbar{display:none}' +
-  '#sof-tb.sof-ph>*{flex:none}' +
-  '#sof-mn{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;overflow-y:auto;padding:4px;pointer-events:auto;transform-origin:0 0;' +
-  'font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:pan-y}' +
-  '#sof-mn button{flex:none;min-height:44px;padding:0 12px;font:inherit;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}' +
-  '#sof-gd .g{position:absolute;background:' + YELLOW + '}';
+  '#sof-gd .g{position:absolute;background:' + YELLOW + '}' +
+  '#info span[data-tip]{text-decoration:underline dotted currentColor 2px}' + // a labelled word: seen only while editing (this sheet is off in Preview)
+  '#sof-ov .sof-dt{position:absolute;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:orangered;box-shadow:0 0 0 2px #000}' +
+  '#sof-ov .sof-fl{position:absolute;box-sizing:border-box;border-radius:3px;animation:sof-fl 1.2s ease-out both}@keyframes sof-fl{0%,40%{box-shadow:0 0 0 6px rgba(255,69,0,.55)}100%{box-shadow:0 0 0 14px rgba(255,69,0,0)}}';
 d.head.appendChild(edit);
 var live = d.createElement('style'); live.id = 'sof-live';
 d.head.appendChild(live);
@@ -86,6 +80,7 @@ function render() {
   draw();
 }
 function emit(kind, live) { // live: an in-progress gesture (slider drag) that history waits to see settle
+  if (kind === 'select' && SH && SH.selChanged) SH.selChanged(); // the inspector switches between Page and Block mode
   if (kind === 'text') { if (SH && SH.changed) SH.changed(); }
   if (kind === 'model') {
     render();
@@ -105,11 +100,14 @@ function revealSel() {
   var rs = sel.map(byId).filter(Boolean).map(docRect);
   if (rs.length && SH && SH.reveal) {
     var u = union(rs);
-    if (SH.visible && SH.visible()) u = { l: u.l, r: u.r, t: u.t, b: u.b + 60 / zoom() }; // phone: leave room for the docked bar under the block
-    SH.reveal(u);
+    if (SH.visible && SH.visible()) { // phone: the page scrolls inside the frame too, so bring the block into the frame first
+      if (u.b - scrollY > innerHeight || u.t - scrollY < 0) scrollTo(scrollX, Math.max(0, u.t - 16 / zoom()));
+      u.b += 40 / zoom(); // room for the + under the block
+    }
+    SH.reveal({ l: u.l - scrollX, r: u.r - scrollX, t: u.t - scrollY, b: u.b - scrollY }); // the shell measures in frame-window px
   }
 }
-function select(ids) { sel = expand(ids || []); menuOpen = false; addFor = null; revealSel(); draw(); emit('select'); }
+function select(ids) { sel = expand(ids || []); addFor = null; revealSel(); draw(); emit('select'); }
 function isGroupSel() {
   var g = sel.length > 1 && M.groupOf(st.page, sel[0]);
   return !!g && g.length === sel.length && sel.every(function (i) { return g.indexOf(i) >= 0; });
@@ -126,6 +124,13 @@ function box(cls, r, pad) {
 function schedule() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
 function draw() {
   ov.textContent = '';
+  if (pv) return; // Preview: no selection, handles or markers over the page
+  tipEls().forEach(function (t) { // a dot after every Info label
+    var rs = t.getClientRects(); if (!rs.length) return;
+    var q = rs[rs.length - 1], x = d.createElement('i'); x.className = 'sof-dt';
+    x.style.left = q.right + scrollX + 5 / zoom() + 'px'; x.style.top = rs[0].top + scrollY + 2 / zoom() + 'px'; ov.appendChild(x);
+  });
+  if (flashEl && flashEl.isConnected) { var fb = box('sof-fl', docRect(flashEl), 3); fb.style.cssText += ';border:2px solid ' + BLUE; }
   (st.page.groups || []).forEach(function (g) {
     var rs = g.map(byId).filter(Boolean).map(docRect);
     if (rs.length > 1) box('gp', union(rs), 8);
@@ -133,32 +138,28 @@ function draw() {
   var rects = sel.map(byId).filter(Boolean).map(docRect);
   rects.forEach(function (r) { box('sb', r, 3); });
   if (drag && drag.moved) return;
-  var u = rects.length && union(rects), tb = null;
-  if (window.SOFframe.editing && window.SOFframe.editing()) { if (rects.length) window.SOFframe.textBar(); return; }
-  if (rects.length) {
-    if (sel.length === 1) {
-      var h = d.createElement('i'); h.className = 'rz';
-      h.style.left = u.r + 3 + 'px'; h.style.top = (u.t + u.b) / 2 + 'px';
-      ov.appendChild(h);
-    }
-    tb = toolbar(u);
+  var u = rects.length && union(rects);
+  if (window.SOFframe.editing && window.SOFframe.editing()) { return; } // typing: the inspector's Typing panel has the commands
+  if (rects.length && sel.length === 1) {
+    var h = d.createElement('i'); h.className = 'rz';
+    h.style.left = u.r + 3 + 'px'; h.style.top = (u.t + u.b) / 2 + 'px';
+    ov.appendChild(h);
   }
-  plus(tb, u);
+  plus(u);
 }
 /* ---- + insert point: on desktop under the hovered block, on phone under the selected one; opens the Text / Heading / Image / Player menu ---- */
 var KINDS = { text: 'add', heading: 'addh', image: 'addimg', player: 'addmp' };
 var ITEMS = [['text', 'Text'], ['heading', 'Heading'], ['image', 'Image'], ['player', 'Player']];
 function inInfo(el) { return !!el && !!el.closest('#info'); }
-function plus(tb, u) {
+function plus(u) {
   var v = SH && SH.visible && SH.visible(), id = v ? (sel.length === 1 ? sel[0] : null) : (addFor || hov), el = id && byId(id);
   if (!el || !inInfo(el)) { addFor = null; return; }
-  if (v && (!tb || menuOpen)) return; // the ⋯ sheet sits above the bar and would sit under the +
   var z = zoom(), r = docRect(el), nx = el.nextElementSibling, s = 24 / z;
   var gap = nx && nx.hasAttribute('data-b') ? Math.max(0, Math.min(40 / z, docRect(nx).t - r.b)) : 12 / z;
   var cx = r.l, cy = r.b + gap / 2;
-  if (v) { // phone: inside the visible part, above the docked bar; no room there: the bar's left end
+  if (v) { // phone: inside the visible part, above the inspector sheet; no room there: the visible part's bottom left
     cy = r.b + s / 2 + 2 / z; // wholly below the block, so a tap on the block's corner still hits the block
-    var top = parseFloat(tb.style.top), max = top - 4 / z - s / 2;
+    var max = v.b - 4 / z - s / 2;
     cx = Math.max(cx, v.l + 8 / z + s / 2);
     if (cy > max || cy < v.t + s / 2) { cx = v.l + 8 / z + s / 2; cy = max; }
   } else cx = Math.max(cx, scrollX + s / 2);
@@ -170,7 +171,12 @@ function plus(tb, u) {
   var m = d.createElement('div'); m.id = 'sof-am'; m.setAttribute('data-for', id);
   m.innerHTML = ITEMS.map(function (i) { return '<button type="button" data-k="' + i[0] + '">' + i[1] + '</button>'; }).join('');
   ov.appendChild(m);
-  if (v) { m.classList.add('sof-ph'); placeTb(tb, u, m); return; } // phone: a sheet right above the bar, like the ⋯ menu
+  if (v) { // phone: a sheet docked at the bottom of the visible part, with the + moved above it
+    m.classList.add('sof-ph'); placeTb(m, u);
+    var mt = parseFloat(m.style.top) - 4 / z - s / 2;
+    if (cy > mt) { b.style.top = mt - s / 2 + 'px'; b.style.left = v.l + 8 / z + 'px'; }
+    return;
+  }
   m.style.transform = 'scale(' + 1 / z + ')';
   var W = d.documentElement.clientWidth;
   m.style.left = Math.max(scrollX + 8 / z, Math.min(cx - s / 2, scrollX + W - m.offsetWidth / z - 8 / z)) + 'px';
@@ -191,50 +197,14 @@ function hasMods(id) { return !!(st.page[scr()][id] || st.page.fmt[id]); }
 function btn(a, label, title, on) {
   return '<button type="button" data-a="' + a + '"' + (title ? ' title="' + title + '" aria-label="' + title + '"' : '') + (on != null ? ' aria-pressed="' + on + '"' : '') + '>' + label + '</button>';
 }
-function toolbar(u) {
-  var ks = sel.map(kindOf), k = ks.every(function (x) { return x && x === ks[0]; }) ? ks[0] : null, h = '', one = sel.length === 1;
-  if (k) {
-    var ovr = sel.some(function (i) { return entry(i).size != null; }), sz = sizeOf(sel[0]);
-    h += '<span class="nm">' + NAMES[k] + (sel.length > 1 ? ' ×' + sel.length : '') + '</span>' + btn('dn', '−', 'Smaller') +
-      '<button type="button" data-a="val" disabled style="' + (ovr ? 'color:' + BLUE + ';font-weight:700' : 'color:#000') + '" title="' + (ovr ? 'Changed from the ' + NAMES[k] + ' style' : '') + '">' + sz + 'px</button>' + btn('up', '+', 'Bigger');
-    if (ovr) h += btn('setall', 'Apply to all', 'Make every ' + NAMES[k] + ' ' + sz + 'px on this screen');
-  } else h += '<span class="nm">' + (one ? 'Block' : sel.length + ' selected') + '</span>';
-  var fm = function (key) { return sel.every(function (i) { return fmtOf(i)[key]; }); }, al = fmtOf(sel[0]).al;
-  h += '<span class="sp"></span>' + btn('b', '<b>B</b>', 'Bold', fm('b')) + btn('i', '<i>I</i>', 'Italic', fm('i')) +
-    btn('al-left', '⇤', 'Align left', al === 'left') + btn('al-center', '↔', 'Centre', al === 'center') + btn('al-right', '⇥', 'Align right', al === 'right') + '<span class="sp"></span>';
-  if (one) h += btn('edit', 'Type', 'Type in this block (or double-tap)');
-  var kind1 = one && kindOf(sel[0]), tag = one && byId(sel[0]).tagName;
-  h += btn('more', '⋯', 'More', menuOpen);
-  var phone = !!(SH && SH.visible && SH.visible()), mh = '';
-  if (menuOpen) {
-    var el1 = byId(sel[0]);
-    mh = (k ? btn('all', 'Select all', 'Select every ' + NAMES[k]) : '') +
-      (isGroupSel() ? btn('ungroup', 'Ungroup') : sel.length > 1 ? btn('group', 'Group') : '') +
-      (sel.some(hasMods) ? btn('reset', 'Reset', 'Back to the original spot, size and format') : '') +
-      (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') +
-      (tag === 'FIGURE' ? btn('img', 'Replace image') : '') + (el1.classList.contains('mp') ? btn('aud', 'Choose audio') : '') +
-      (kind1 === 'sub' ? btn('open', openNow(sel[0]) ? 'Close by default' : 'Open by default', openNow(sel[0]) ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open') : '') + btn('del', 'Delete');
-    if (!phone) h += '<div class="mn">' + mh + '</div>';
-  }
-  var t = d.createElement('div'); t.id = 'sof-tb'; t.innerHTML = h; ov.appendChild(t);
-  var mn = null;
-  if (phone && menuOpen) { mn = d.createElement('div'); mn.id = 'sof-mn'; mn.innerHTML = mh; ov.appendChild(mn); } // a sheet beside the bar: the bar scrolls, so a menu inside it would be clipped
-  placeTb(t, u, mn);
-  return t;
-}
-function placeTb(t, u, mn) {
+function placeTb(t, u) {
   var z = zoom(), W = d.documentElement.clientWidth, v = SH && SH.visible && SH.visible();
-  if (v) { // phone: one row docked at the bottom of the visible part of the board, 8 screen px in from each side; it scrolls sideways if it is wider
+  if (v) { // phone: a bar docked at the bottom of the visible part of the board, 8 screen px in from each side; it scrolls sideways if it is wider
     var vw = (v.r - v.l) * z, m = 8 / z;
     t.classList.add('sof-ph');
     t.style.width = Math.max(100, vw - 16) + 'px'; t.style.transform = 'scale(' + 1 / z + ')';
     var h = t.offsetHeight / z, lf = v.l + m, tp = v.b - h - 4 / z;
     t.style.left = lf + 'px'; t.style.top = tp + 'px';
-    if (mn) { // the menu: a sheet right above the bar, as wide as the bar
-      var room = Math.max(60, (tp - v.t) * z - 8);
-      mn.style.width = Math.max(100, vw - 16) + 'px'; mn.style.maxHeight = room + 'px'; mn.style.transform = 'scale(' + 1 / z + ')';
-      mn.style.left = lf + 'px'; mn.style.top = tp - (Math.min(mn.scrollHeight, room) + 4) / z + 'px';
-    }
     return;
   }
   t.style.maxWidth = Math.max(160, W * z - 16) + 'px';
@@ -242,6 +212,88 @@ function placeTb(t, u, mn) {
   var left = Math.max(scrollX + 8 / z, Math.min(u.l, scrollX + W - t.offsetWidth / z - 8 / z)), top = u.t - t.offsetHeight / z - 12 / z;
   t.style.left = left + 'px'; t.style.top = (top < scrollY + 4 / z ? u.b + 12 / z : top) + 'px';
 }
+/* What the inspector's Block mode shows: a plain snapshot of the selection (no elements), re-read on every change. */
+function blockState() {
+  if (!sel.length) return null;
+  var ks = sel.map(kindOf), k = ks.every(function (x) { return x && x === ks[0]; }) ? ks[0] : null, one = sel.length === 1, e0 = byId(sel[0]), tag = e0.tagName;
+  var media = tag === 'FIGURE' ? 'img' : e0.classList.contains('mp') ? 'audio' : null;
+  var name = k ? NAMES[k] : sel.length > 1 ? 'Mixed' : media === 'img' ? 'Image' : media === 'audio' ? 'Mini player' : tag === 'FORM' ? 'Form' : 'Block';
+  var fm = function (key) { return sel.every(function (i) { return fmtOf(i)[key]; }); };
+  return {
+    ids: sel.slice(), n: sel.length, kind: k, name: name, media: media,
+    size: k ? sizeOf(sel[0]) : null, own: sel.some(function (i) { return entry(i).size != null; }),
+    b: fm('b'), i: fm('i'), al: fmtOf(sel[0]).al || null,
+    editable: one && tag !== 'FORM' && tag !== 'FIGURE' && !media,
+    grouped: isGroupSel(), canGroup: sel.length > 1 && !isGroupSel(),
+    moved: sel.some(hasMods), canDup: tag !== 'FORM',
+    dropdown: one && k === 'sub', open: one && k === 'sub' ? openNow(sel[0]) : false,
+    en: one ? (st.page.en && st.page.en[sel[0]]) || null : null,
+    listen: one ? listenOf(e0) : null, // a setlist's service links {spotify, apple, tidal} (null: not one setlist)
+    tip: one ? e0.getAttribute('data-tip') || '' : null // the block's own Info label (null: more than one block selected)
+  };
+}
+/* ---- Listen on: a setlist's own links to a streaming service, kept as <a> at the end of its paragraph (the site's switcher reads them) ---- */
+var LISTEN = {
+  spotify: { re: /^https?:\/\/open\.spotify\.com\//i, text: 'open on spotify' },
+  apple: { re: /^https?:\/\/music\.apple\.com\//i, text: 'open on apple music' },
+  tidal: { re: /^https?:\/\/(?:[\w-]+\.)?tidal\.com\//i, text: 'open on tidal' }
+};
+function listenP(e) { return e && e.tagName === 'DETAILS' && e.classList.contains('sl') ? e.querySelector(':scope>p') : null; }
+function listenA(p, key) { return [].filter.call(p.querySelectorAll('a[href]'), function (a) { return LISTEN[key].re.test(a.getAttribute('href')); })[0] || null; }
+function listenOf(e) {
+  var p = listenP(e); if (!p) return null;
+  var o = {}; Object.keys(LISTEN).forEach(function (k) { var a = listenA(p, k); o[k] = a ? a.getAttribute('href') : ''; });
+  return o;
+}
+/* Set (or, with '', remove) one service's link. Returns false when the address is not one of that service's. One text edit of the setlist. */
+function setListen(id, key, url) {
+  var b = byId(id), p = listenP(b), sv = LISTEN[key]; if (!p || !sv) return false;
+  url = String(url == null ? '' : url).trim();
+  if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+  if (url && !sv.re.test(url)) return false;
+  var a = listenA(p, key);
+  if (!url) {
+    if (!a) return true;
+    var pv = a.previousSibling, nx = a.nextSibling;
+    if (pv && pv.nodeType === 3 && pv.nodeValue === ' ') pv.remove();
+    else if (nx && nx.nodeType === 3 && nx.nodeValue === ' ') nx.remove();
+    else if (!nx && pv && pv.nodeName === 'BR') pv.remove();
+    a.remove();
+  } else if (a) {
+    if (a.getAttribute('href') === url) return true;
+    a.setAttribute('href', url);
+  } else {
+    a = d.createElement('a'); a.setAttribute('href', url); a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); a.textContent = sv.text;
+    var last = p.lastChild;
+    if (last && last.nodeType === 1 && last.tagName === 'A') p.appendChild(d.createTextNode(' '));
+    else if (last && last.nodeName !== 'BR') p.appendChild(d.createElement('br'));
+    p.appendChild(a);
+  }
+  st.text[idOf(b)] = ST.cleanInner(b); emit('text');
+  return true;
+}
+/* ---- Info labels: data-tip on a block, on words inside its text (a span), or on a form's button. The site shows the text in #tip. ---- */
+function tipEls() { return [].filter.call(d.querySelectorAll('[data-tip]'), function (t) { return !t.closest('.cl') && !t.closest('#sof-ov') && !!blockOf(t); }); }
+function unwrapEl(n) { while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n); n.remove(); }
+/* Set (or, with '', remove) an element's label. On a block or inside a form it is a struct change (saved as struct.tip); inside text it is part
+   of the block's text, so the block's text is saved again. live: still typing in the field (history settles on its release). */
+function setTipEl(el, v, live) {
+  var b = el && blockOf(el); if (!b) return false;
+  v = String(v == null ? '' : v).trim();
+  if (el === b || b.tagName === 'FORM') { var k = ST.tipKey(b, el); if (!k) return false; ST.setTips(d, (function (o) { o[k] = v; return o; })({})); emit('model', live); return true; }
+  if (v) el.setAttribute('data-tip', v);
+  else if (el.tagName === 'SPAN' && el.attributes.length === 1) unwrapEl(el); // a label's own wrapper goes with it
+  else el.removeAttribute('data-tip');
+  st.text[idOf(b)] = ST.cleanInner(b); emit('text');
+  return true;
+}
+function blockLabel(id) { var e = byId(id); if (!e) return id; var t = (e.innerText || e.textContent || '').trim().replace(/\s+/g, ' '); return t ? (t.length > 24 ? t.slice(0, 23) + '…' : t) : e.tagName === 'FORM' ? 'form' : id; }
+function labelOf(t) {
+  var b = blockOf(t), s = t.tagName === 'BUTTON' && t.type === 'submit' ? 'Submit button' : (t.innerText || t.textContent || '').trim().replace(/\s+/g, ' ');
+  if (!s && b) s = t === b ? blockLabel(idOf(b)) : t.tagName.toLowerCase();
+  return s.length > 34 ? s.slice(0, 33) + '…' : s;
+}
+function flash(el) { flashEl = el; clearTimeout(flashT); flashT = setTimeout(function () { flashEl = null; draw(); }, 1300); draw(); }
 function openNow(id) { var e = byId(id); return e.hasAttribute('data-ed-open') ? e.getAttribute('data-ed-open') === '1' : e.hasAttribute('open'); }
 function uniq(base) {
   var n = 1, id = base;
@@ -278,7 +330,7 @@ function dropId(id) {
 /* Insert a new block of a kind (text, heading, image, player) right below a block of #info, and select it. */
 function insertBelow(kind, el0) {
   var a = KINDS[kind];
-  menuOpen = false; addFor = null;
+  addFor = null;
   if (a === 'add' || a === 'addh') {
     var n = d.createElement(a === 'addh' ? 'h1' : 'p'); n.setAttribute('data-b', uniq(a === 'addh' ? 'new-heading' : 'new-text')); n.textContent = a === 'addh' ? 'NEW HEADING' : 'New text'; el0.after(n);
     sel = [idOf(n)]; emit('model'); select([idOf(n)]); return;
@@ -303,8 +355,7 @@ function insertKind(kind) {
 }
 function act(a) {
   var s = scr(), k = kindOf(sel[0]), id0 = sel[0], el0 = byId(id0);
-  if (a === 'more') { menuOpen = !menuOpen; addFor = null; draw(); return; }
-  menuOpen = false;
+  if (!sel.length) return;
   if (a === 'edit') { if (SOFframe.edit) SOFframe.edit(id0); draw(); return; }
   if (a === 'all') { select(ofKind(k)); return; }
   if (a === 'group') return group();
@@ -334,7 +385,7 @@ function act(a) {
         sel = [id0]; emit('text'); emit('model'); emit('select');
       });
     });
-    menuOpen = false; draw(); return;
+    return;
   } else if (a === 'dup') {
     var n = el0.cloneNode(true);
     n.setAttribute('data-b', uniq(id0 + '-copy'));
@@ -350,10 +401,9 @@ function act(a) {
   emit('model');
 }
 ov.addEventListener('click', function (e) {
-  var t = e.target.closest ? e.target : null, b = t && t.closest('#sof-tb [data-a],#sof-mn [data-a]'), k = t && t.closest('#sof-am [data-k]');
-  if (b && !b.disabled && sel.length) act(b.getAttribute('data-a'));
-  else if (t && t.closest('#sof-ad')) {
-    var id = t.closest('#sof-ad').getAttribute('data-for'); addFor = addFor === id ? null : id; menuOpen = false;
+  var t = e.target.closest ? e.target : null, k = t && t.closest('#sof-am [data-k]');
+  if (t && t.closest('#sof-ad')) {
+    var id = t.closest('#sof-ad').getAttribute('data-for'); addFor = addFor === id ? null : id;
     if (addFor && SH && SH.closeCards) SH.closeCards(); // one menu at a time: the shell's card would sit over this one on phone
     draw();
   }
@@ -451,8 +501,9 @@ d.addEventListener('pointerdown', function (e) {
     touches[e.pointerId] = 1; nTouch = Object.keys(touches).length;
     if (nTouch > 1) { endDrag(false); mq = null; return; }
   }
+  if (pv) return; // Preview: the page's own listeners (the site's label, dropdowns) get the touch untouched
   if (nTouch > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  if (e.target.closest && e.target.closest('#sof-tb,#sof-mn,#sof-ad,#sof-am')) return;
+  if (e.target.closest && e.target.closest('#sof-ad,#sof-am')) return;
   if (addFor) { addFor = null; draw(); }
   var ed = window.SOFframe.editing && window.SOFframe.editing(), ee = ed && byId(ed);
   if (ee && ee.contains(e.target)) return; // text editing: native caret and selection, no drag
@@ -500,7 +551,7 @@ function pointerEnd(e) {
 }
 /* desktop hover: the + follows the block under the mouse and waits a moment when the mouse leaves, so it can be reached */
 d.addEventListener('pointermove', function (e) {
-  if (e.pointerType !== 'mouse' || drag || mq || (SH && SH.visible && SH.visible())) return;
+  if (pv || e.pointerType !== 'mouse' || drag || mq || (SH && SH.visible && SH.visible())) return;
   if (window.SOFframe.editing && window.SOFframe.editing()) return;
   var t = e.target, el = t && t.closest && !t.closest('#sof-ov') ? blockOf(t) : null;
   if (t && t.closest && t.closest('#sof-ov')) { clearTimeout(hovT); return; }
@@ -517,7 +568,8 @@ d.addEventListener('click', function (e) {
   // the page's own link handlers (site.js page transitions, popups) must never run in the editor: they would leave it
   if (blockClick || link) e.stopPropagation();
 }, true);
-d.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+// the form never sends from the editor (not while editing, not in Preview): the site's own submit handler does not run either
+d.addEventListener('submit', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
 
 /* ---- zoom forwarding: gestures over the frame never reach the shell ---- */
 d.addEventListener('wheel', function (e) {
@@ -541,6 +593,7 @@ d.addEventListener('keydown', function (e) {
   var k = e.key;
   if ((e.ctrlKey || e.metaKey) && ['=', '+', '-', '0'].indexOf(k) >= 0 && SH) { e.preventDefault(); SH.key(k === '+' ? '=' : k); return; }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && (k || '').toLowerCase() === 's' && SH && SH.save) { e.preventDefault(); SH.save(); return; }
+  if (pv) { if (k === 'Escape' && SH && SH.setPreview) SH.setPreview(false); return; }
   if (k === 'Escape' && addFor) { addFor = null; draw(); } else if (k === 'Escape' && sel.length) select([]);
 });
 
@@ -551,6 +604,7 @@ if (window.ResizeObserver) new ResizeObserver(schedule).observe(d.body);
 /* ---- structure and text back into the DOM (Undo, Redo, draft restore) ---- */
 orig = blocks().map(idOf);
 blocks().forEach(function (e) { origOuter[idOf(e)] = ST.cleanOuter(e); origInner[idOf(e)] = ST.cleanInner(e); });
+origTip = ST.tipsOf(d);
 function innerOf(html) { var t = d.createElement('template'); t.innerHTML = html; return t.content.firstElementChild ? ST.cleanInner(t.content.firstElementChild) : ''; }
 function restoreDom(s) {
   var mine = blocks().map(idOf).filter(function (i) { return orig.indexOf(i) < 0; }); // created in this editor session
@@ -560,18 +614,46 @@ function restoreDom(s) {
     if (want == null) want = s.added && s.added[id] != null ? innerOf(s.added[id]) : origInner[id];
     if (want != null && ST.cleanInner(e) !== want) e.innerHTML = want;
   });
+  ST.setTips(d, s.tip || {}, origTip); // after the blocks' insides are back: a label changed since the start goes back to the file's, unless the snapshot has it
+}
+
+/* ---- Preview: the page as a visitor sees it. Selection, handles, markers and the editing styles are off, so the site's own listeners (the label that
+   follows the pointer, dropdowns, hover looks) work; links and the form still go nowhere (the click and submit handlers above). ---- */
+var pvSnap = null;
+function preview(on) {
+  on = !!on; if (on === pv) return;
+  if (on) {
+    // what a visitor does here (open a dropdown, play a mini player) is not an edit: remember each block to put it back on leaving
+    if (window.SOFframe.endEdit) window.SOFframe.endEdit();
+    endDrag(false); mq = null; addFor = null; hov = null; clearTimeout(hovT); flashEl = null;
+    if (sel.length) select([]);
+    // snapshot only after typing has ended, so its contenteditable marks are not put back on leaving
+    pvSnap = blocks().map(function (e) { return { e: e, open: e.hasAttribute('open'), html: e.innerHTML }; });
+    pv = true; edit.disabled = true; ov.style.display = gd.style.display = 'none'; draw();
+  } else {
+    [].forEach.call(d.querySelectorAll('audio,video'), function (m) { try { m.pause(); } catch (x) { /* nothing playing */ } });
+    (pvSnap || []).forEach(function (b) {
+      if (b.e.tagName === 'DETAILS') { b.e._a && b.e._a.forEach(function (a) { a.cancel(); }); b.e._s = null; } // the site's dropdown animation state
+      if (b.e.tagName === 'DETAILS' && b.e.hasAttribute('open') !== b.open) { if (b.open) b.e.setAttribute('open', ''); else b.e.removeAttribute('open'); }
+      if (b.e.innerHTML !== b.html) b.e.innerHTML = b.html; // nested dropdowns, a mini player's progress, the listen preview: back to how they were
+    });
+    pvSnap = null;
+    var tp = d.getElementById('tip'); if (tp) tp.className = '';
+    pv = false; edit.disabled = false; ov.style.display = gd.style.display = ''; draw();
+  }
 }
 
 /* After a successful publish the file on main is what the page now is: new blocks become the file's own, so a later Delete removes them. */
 function rebase() {
   orig = blocks().map(idOf); origOuter = {}; origInner = {};
   blocks().forEach(function (e) { origOuter[idOf(e)] = ST.cleanOuter(e); origInner[idOf(e)] = ST.cleanInner(e); });
+  origTip = ST.tipsOf(d);
 }
 
 window.SOFframe = {
   rebase: rebase,
   /* page, site, text (innerHTML of edited blocks) and struct (see lib/struct.js: block order, added blocks, open-by-default) */
-  state: function () { var o = clone(st); o.struct = ST.capture(d, orig); return o; },
+  state: function () { var o = clone(st); o.struct = ST.capture(d, orig, origTip); return o; },
   load: function (s) {
     s = s || {};
     if (window.SOFframe.endEdit) window.SOFframe.endEdit();
@@ -585,7 +667,21 @@ window.SOFframe = {
     if (SH && SH.changed) SH.changed();
   },
   select: select,
+  blockState: blockState,
+  act: act,
   insert: insertKind,
+  preview: preview, previewing: function () { return pv; },
+  tips: function () { return tipEls().map(function (t, n) { return { n: n, label: labelOf(t), text: t.getAttribute('data-tip') }; }); },
+  tipSet: function (n, v, live) { var t = tipEls()[n]; return t ? setTipEl(t, v, live) : false; },
+  tipGo: function (n) {
+    var t = tipEls()[n]; if (!t) return;
+    var dt = t.closest('details'); if (dt && !dt.open && t !== dt && !t.closest('summary')) dt.open = true;
+    t.scrollIntoView({ block: 'center' });
+    if (SH && SH.reveal) { var u = docRect(t); SH.reveal({ l: u.l - scrollX, r: u.r - scrollX, t: u.t - scrollY, b: u.b - scrollY }); } // phone: out from under the sheet
+    flash(t);
+  },
+  setListen: setListen,
+  setTip: function (id, v, live) { var e = byId(id); return e ? setTipEl(e, v, live) : false; },
   closeAdd: function () { if (addFor) { addFor = null; draw(); } },
   selected: function () { return sel.slice(); },
   group: group,
@@ -604,7 +700,7 @@ window.SOFframe = {
   setMargin: function (key, px) { st.site = M.setMargin(st.site, scr(), key, px); emit('model'); },
   setIx: function (patch, live) { st.site = M.setIx(st.site, patch); emit('model', live); },
   setEn: function (id, v, live) { st.page = M.setEn(st.page, id, v); emit('model', live); },
-  label: function (id) { var e = byId(id); if (!e) return id; var t = (e.innerText || e.textContent || '').trim().replace(/\s+/g, ' '); return t ? (t.length > 24 ? t.slice(0, 23) + '…' : t) : e.tagName === 'FORM' ? 'form' : id; },
+  label: blockLabel,
   replay: function () {
     [].forEach.call(d.querySelectorAll('#info .wrap,#book h1,.qf,[data-b]'), function (x) { x.style.animationName = 'none'; void x.offsetWidth; x.style.animationName = ''; });
   }

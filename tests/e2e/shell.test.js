@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
-const { serve, browser } = require('../helpers.js');
+const { serve, browser, menuItem } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -92,6 +92,8 @@ test('zoom buttons change the label, Fit returns to fit', async () => {
 
 test('ctrl+wheel zoom keeps the point under the cursor within 2px', async () => {
   const { ctx, page } = await open('services', { viewport: { width: 1000, height: 700 } });
+  await page.evaluate(() => SOFshell.pinch(1, 100, 100)); // the board scrolls in both directions, so a point can stay put
+  await page.evaluate(() => { const s = document.querySelector('#stage'); s.scrollTo(200, 200); });
   const before = await frameRect(page);
   const z0 = await page.evaluate(() => SOFshell.zoom);
   // synthetic ctrl+wheel over the frame area (a real wheel over the iframe goes to the page; frame.js forwards it via SOFshell.wheel)
@@ -107,6 +109,8 @@ test('ctrl+wheel zoom keeps the point under the cursor within 2px', async () => 
 
 test('SOFshell.wheel and pinch keep the frame point fixed', async () => {
   const { ctx, page } = await open('services', { viewport: { width: 1000, height: 700 } });
+  await page.evaluate(() => SOFshell.pinch(1, 100, 100));
+  await page.evaluate(() => { const s = document.querySelector('#stage'); s.scrollTo(200, 200); });
   for (const act of ['wheel', 'pinch']) {
     const r0 = await frameRect(page), z0 = await page.evaluate(() => SOFshell.zoom);
     await page.evaluate((a) => (a === 'wheel' ? SOFshell.wheel(-100, 400, 300) : SOFshell.pinch(SOFshell.zoom * 1.5, 400, 300)), act);
@@ -153,18 +157,18 @@ test('desk-drag pan stops when released over the iframe (no stuck pan)', async (
   await ctx.close();
 });
 
-test('unknown page shows the page list; Styles and help cards toggle; reset clears sof-edit keys', async () => {
+test('unknown page shows the page list; the help card toggles; reset clears sof-edit keys', async () => {
   const { ctx, page } = await open('nope');
   assert.ok(await page.isVisible('#pages'));
   assert.ok((await page.$$('#pages a')).length >= 6);
   await page.click('#pages a[href="#info"]');
   await page.waitForFunction(() => SOFshell.page === 'info');
-  await page.click('#tsBtn');
-  assert.ok(await page.isVisible('#ts'));
   await page.click('#helpBtn');
-  assert.ok(!(await page.isVisible('#ts')) && await page.isVisible('#help'));
+  assert.ok(await page.isVisible('#help'));
+  await page.click('#helpBtn');
+  assert.ok(!(await page.isVisible('#help')));
   await page.evaluate(() => { localStorage.setItem('sof-edit-x', '1'); localStorage.setItem('keep', '1'); });
-  await page.click('#acctBtn');
+  await menuItem(page, '#acctBtn');
   await page.click('#reset'); // asks first
   await page.locator('#resetCard').waitFor();
   await Promise.all([page.waitForNavigation(), page.click('#resetGo')]);

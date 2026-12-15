@@ -40,7 +40,7 @@ test('the pill names the page; picking Flyers from the card switches to it', asy
   await ctx.close();
 });
 
-test('phone: the page card is a bottom sheet listing French pages, and the pill fits the screen', async () => {
+test('phone: the page card is a bottom sheet listing French pages, and the page button fits the screen', async () => {
   const { ctx, page } = await open(Object.assign({}, devices['iPhone 13']));
   await page.click('#pgBtn');
   const card = await page.locator('#pgCard').boundingBox();
@@ -50,7 +50,7 @@ test('phone: the page card is a bottom sheet listing French pages, and the pill 
   await page.click('#pgCard a[href="#test/fr/services"]');
   await page.waitForFunction(() => SOFshell.page === 'test/fr/services' && SOFshell.ready, null, { timeout: 8000 });
   assert.match((await page.textContent('#pgBtn')).trim(), /^Services · FR\s*▾$/);
-  const r = await page.evaluate(() => ({ pill: document.querySelector('.fl.tl').getBoundingClientRect().right, sw: document.documentElement.scrollWidth, h: document.querySelector('#pgBtn').getBoundingClientRect().height }));
+  const r = await page.evaluate(() => ({ pill: document.querySelector('#pgBtn').getBoundingClientRect().right, sw: document.documentElement.scrollWidth, h: document.querySelector('#pgBtn').getBoundingClientRect().height }));
   assert.ok(r.pill <= 390, 'pill right edge ' + r.pill);
   assert.ok(r.sw <= 390, 'no horizontal overflow ' + r.sw);
   assert.ok(r.h >= 40);

@@ -38,23 +38,24 @@ var LS = 'sof-edit-screen';
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
 try { var saved = localStorage.getItem(LS); if (saved === 'desktop' || saved === 'phone') screen = saved; } catch (e) { /* private mode */ }
 var zoom = null, sc = 1, token = 0;
-var S = { screen: screen, page: '', zoom: 1, ready: false };
+var S = { screen: screen, page: '', zoom: 1, ready: false, preview: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
+var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#moreBtn', '#more'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
-  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : Math.max(p + 96, parseFloat(cs.paddingTop) + 104); // phone: a sheet scrolls over the board instead of shrinking the fit; narrow desktop: room for the second pill row
+  var v = narrow() ? parseFloat(cs.paddingTop) + 150 : parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); // phone: room for the collapsed inspector sheet and the zoom pill (an open sheet scrolls over the board instead of shrinking the fit)
   return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - v) / d[1]);
 };
-/* The part of the page frame (in frame px) not under a pill or a sheet; phone only (null = no limit). */
+/* The part of the page frame (in frame px) not under the inspector sheet, a card or the zoom pill; phone only (null = no limit). */
 S.visible = function () {
   if (!narrow()) return null;
-  var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), tr = $('.tr').getBoundingClientRect(), zm = $('.zm').getBoundingClientRect();
+  var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), zm = $('.zm').getBoundingClientRect(), ins = $('#insp').getBoundingClientRect();
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
   var vv = window.visualViewport, kb = vv ? vv.offsetTop + vv.height : Infinity; // iOS: the on-screen keyboard shrinks the visual viewport, not the layout one
-  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4, kb - 4);
+  var it = window.SOFinsp && SOFinsp.isOpen() && !$('#insp').classList.contains('typ') && !$('#insp').classList.contains('kbl') ? innerHeight - $('#insp').offsetHeight : ins.top; // an open sheet slides up: use where it ends, not where it is mid-slide
+  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, it - 4, sh - 4, kb - 4);
   return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
 };
 /* Scroll the board so a block (frame px rect) is not left under a pill or sheet. */
@@ -63,14 +64,8 @@ S.reveal = function (u) {
   var d = function (lo, hi, vlo, vhi) { return lo < vlo ? lo - vlo : hi > vhi ? Math.min(hi - vhi, lo - vlo) : 0; };
   stage.scrollTop += d(u.t, u.b, v.t, v.b) * sc; stage.scrollLeft += d(u.l, u.r, v.l, v.r) * sc;
 };
-/* The board's top padding: under the right pill whenever it sits on a second row (phone, where it also wraps, and narrow desktop windows); '' keeps the stylesheet's. */
-function padTop() {
-  var b = Math.ceil($('.tr').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8);
-  return narrow() || b > 72 ? b + 'px' : '';
-}
 function lay() {
   var d = SIZE[S.screen];
-  $('.pad').style.paddingTop = padTop();
   sc = zoom == null ? fitSc() : zoom;
   S.zoom = sc;
   fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
@@ -97,24 +92,27 @@ function fit() { zoom = null; lay(); }
 S.wheel = function (dy, x, y) { var p = fromFrame(x, y); setZoom(sc * step(dy), p[0], p[1]); };
 S.pinch = function (scale, x, y) { var p = fromFrame(x, y); setZoom(scale, p[0], p[1]); };
 S.key = function (k) { if (k === '0') fit(); else setZoom(k === '-' ? sc / 1.25 : sc * 1.25); };
-S.changed = function () { drawStyles(); pill(); saveSoon(); };
+S.changed = function () { S.drawPage(); pill(); saveSoon(); };
 S.histChanged = function () { pill(); saveSoon(); };
-S.undo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.undo(); };
-S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.redo(); };
+S.undo = function () { var f = S.ready && !S.preview && frameApi(); if (f && f.history) f.history.undo(); };
+S.redo = function () { var f = S.ready && !S.preview && frameApi(); if (f && f.history) f.history.redo(); };
 /* "Services", "Home · FR"; the test suite's live-page mode shows the raw path */
 function pgName(p) {
   if (LIVE_OK) return p;
   var m = /^test\/(fr\/)?(.*)$/.exec(p), n = m[2] === 'index' ? 'Home' : m[2].charAt(0).toUpperCase() + m[2].slice(1);
   return n + (m[1] ? ' · FR' : '');
 }
+S.pgName = pgName;
 function pgSync() {
   $('#pgLbl').textContent = S.page ? pgName(S.page) : 'Pages';
+  if (S.head) S.head();
   [].forEach.call($('#pgList').children, function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 function pill() {
   pgSync();
   var h = S.ready && frameApi(); h = h && h.history;
-  $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
+  $('#undo').disabled = S.preview || !(h && h.canUndo()); $('#redo').disabled = S.preview || !(h && h.canRedo());
+  $('#pvBtn').disabled = !S.ready; $('#pvBtn').setAttribute('aria-pressed', String(S.preview));
   $('#pubDot').hidden = !isDirty();
   $('#pubXDot').hidden = !isDirtyX();
   pubLabel(); addSync();
@@ -123,7 +121,7 @@ function pill() {
 function addSync() {
   var doc = null; try { doc = S.ready && fr.contentDocument; } catch (e) { /* frame not ready */ }
   var ok = !!(doc && doc.querySelector('#info .wrap')), b = $('#addBtn');
-  b.disabled = !ok; b.title = ok ? 'Add a block' : 'Nothing can be added on this page';
+  b.disabled = !ok || S.preview; b.title = ok ? 'Add a block' : 'Nothing can be added on this page';
   if (!ok && !$('#add').hidden) { $('#add').hidden = true; b.setAttribute('aria-expanded', false); sheetSync(); } // a click would not reach a disabled button
 }
 $('#undo').onclick = function () { S.undo(); };
@@ -343,7 +341,7 @@ function storeToken(t, auth) {
 function clearToken() { try { localStorage.removeItem(TOKEN); localStorage.removeItem(AUTH); } catch (e) { /* ignore */ } refreshToken(); }
 function refreshToken() {
   var on = !!getToken(); $('#tokOut').hidden = !on;
-  $('#acctLg').textContent = on ? 'Account' : 'Sign in'; $('#acctSh').textContent = on ? '●' : '○';
+  $('#acctLg').textContent = on ? 'Account' : 'Sign in';
   $('#acctBtn').setAttribute('aria-label', on ? 'Account' : 'Sign in'); $('#acctBtn').title = on ? 'Account' : 'Sign in'; $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID';
 }
 function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
@@ -583,7 +581,7 @@ function pubLabel() {
   var lbl = function (l, sh) { return '<span class="lg">' + l + '</span><span class="sh">' + sh + '</span>'; };
   if (t === 'Publish') $('#pubLbl').innerHTML = lbl('Publish ' + own, own === 'test' ? 'Publish' : 'Live'); else $('#pubLbl').textContent = t;
   $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Go live') : lbl('Publish test', 'Test');
-  $('#publish').title = 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
+  $('#publish').title = (t === 'Publish' ? '' : t + '. ') + 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
   $('#publishX').title = own === 'test' ? (isDirtyX() ? 'Live is behind test. Promote to make live the same as this test page' : 'Make the live page the same as this test page') : 'Publish to the test pages';
   $('#publishX').hidden = !S.page || NO_LIVE(S.page);
   var a = $('#publish'), b = $('#publishX'); // the page's own button first
@@ -741,6 +739,7 @@ function loadPage() {
   var known = PAGES.indexOf(p) >= 0;
   if (known && !isTest(p) && !LIVE_OK) { location.replace('#test/' + p); return; } // hashchange loads the test twin
   $('#pages').hidden = known;
+  if (S.preview) { S.preview = false; $('#stage').classList.remove('preview'); $('#pvbar').classList.remove('on'); } // a new page starts as an editor, not a preview
   $('#savedLbl').hidden = true; S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
   if (!known) { S.page = ''; drain(); return; }
   S.page = p;
@@ -762,7 +761,7 @@ function loadPage() {
       .then(function () {
         if (my !== token) return;
         S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null; xBase = pubBase;
-        liveBehind = false; drawStyles(); pill(); checkLive(); if (!$('#ver').hidden) drawVersions();
+        liveBehind = false; S.drawPage(); pill(); checkLive(); if (!$('#ver').hidden) drawVersions();
         startDraft(p, pending, my);
       });
   });
@@ -777,7 +776,7 @@ function setScreen(v) {
   zoom = null; lay();
   try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* frame not ready */ }
   var f = S.ready && frameApi(); if (f) { f.render(); }
-  drawStyles(); pill();
+  S.drawPage(); pill();
 }
 $('#vDesk').onclick = function () { setScreen('desktop'); };
 $('#vPhone').onclick = function () { setScreen('phone'); };
@@ -793,154 +792,102 @@ fr.addEventListener('load', function () {
 });
 
 /* ---- cards ---- */
-var KEYS = [['heading', 'Heading'], ['sub', 'Subheading'], ['body', 'Body']];
-var DEF = { heading: 29, sub: 16, body: 16 };
-var MG = [['top', 'Top', 4], ['side', 'Sides', 4], ['width', 'Text width', 20]];
 var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
-function build() {
-  if ($('#tsl').firstChild) return;
-  $('#tsl').innerHTML = KEYS.map(function (k) {
-    return '<div class="r" data-style="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Smaller ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="Bigger ' + k[1] + '">+</button></div>';
-  }).join('');
-  $('#ixl').innerHTML =
-    '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
-    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="none">None</option></select></label>' +
-    '<div class="r bzr"><span>Curve</span></div><div class="bzw"><svg id="bz" viewBox="0 -10 150 160" aria-label="Easing curve: drag the two handles"></svg><div class="bzn">' +
-    ['x1', 'y1', 'x2', 'y2'].map(function (n, k) { return '<label>' + n + '<input type="number" id="bz' + k + '" step="0.01" ' + (k % 2 ? 'min="-1" max="2"' : 'min="0" max="1"') + '></label>'; }).join('') + '</div></div>';
-  $('#mgl').innerHTML = MG.map(function (k) {
-    return '<div class="r" data-mg="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Less ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="More ' + k[1] + '">+</button></div>';
-  }).join('') + '<button type="button" class="lnk" id="mgReset">Reset margins on this screen</button>';
-  $('#mgl').addEventListener('click', function (e) {
-    var f = frameApi(); if (!f) return;
-    if (e.target.id === 'mgReset') { MG.forEach(function (k) { f.setMargin(k[0], null); }); return; }
-    var b = e.target.closest('button[data-a]'); if (!b) return;
-    var key = b.parentNode.getAttribute('data-mg'), step = MG.filter(function (k) { return k[0] === key; })[0][2];
-    f.setMargin(key, M.marginOf(f.state().site, S.screen, key) + (b.getAttribute('data-a') === 'up' ? step : -step));
-  });
-  $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>' +
-    '<div class="tlx" id="tlx"></div><p class="tlv" id="tlv">Entrance: drag a bar to delay a block, drag its end to change how long it takes. Tap a name to select it, double-tap a bar to remove it.</p>';
-  bzWire(); tlWire();
-  $('#tsl').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-a]'), f = frameApi(); if (!b || !f) return;
-    var key = b.parentNode.getAttribute('data-style'), st = f.state().site, cur = ((st.styles[S.screen] || {})[key]) || DEF[key];
-    f.setStyle(key, Math.max(8, Math.min(120, cur + (b.getAttribute('data-a') === 'up' ? 1 : -1))));
-  });
-  var ix = function (id, key, conv, live) { // sliders are live while dragging; their release ('change') is the history step
-    $(id).addEventListener('input', function (e) { var f = frameApi(), p = {}; p[key] = conv ? conv(e.target.value) : e.target.value; if (f) f.setIx(p, live); });
-    if (live) $(id).addEventListener('change', function () { var f = frameApi(); if (f && f.history) f.history.commit(); });
-  };
-  ix('#ixMs', 'hoverMs', Number, true); ix('#ixHov', 'hover'); ix('#anFade', 'fadeMs', Number, true);
-  $('#ixHov').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ hover: this.value }); });
-  $('#anFade').addEventListener('change', function () { var f = frameApi(); if (f) f.replay(); });
-  $('#anReplay').onclick = function () { playHead(); };
+S.frameApi = frameApi;
+/* The inspector's mode, decided here and nowhere else: Preview while the visitor view is on (it wins over everything), else Typing while a block's text is being edited, else Block while blocks are selected, else Page. Each mode's panel file registers
+   S.panels[mode] = {head() -> [kicker, title, tail], key() -> string, show()}: show() renders the sections, and runs again only when key()
+   changes (a different kind of block, a section that appears or goes), so a control in use is not rebuilt. */
+S.panels = {};
+S.mode = function () { var f = S.ready && frameApi(); return S.preview ? 'preview' : f && f.editing && f.editing() ? 'typing' : f && f.selected().length ? 'block' : 'page'; };
+/* Preview (the top bar's button, Escape, or the panel's Back to editing): the frame stops editing and the page behaves as for a visitor. */
+var pvT = 0;
+S.setPreview = function (on) {
+  on = !!on && S.ready; if (on === S.preview) return;
+  var f = frameApi();
+  S.preview = on;
+  closeAll();
+  if (f && f.preview) f.preview(on);
+  $('#stage').classList.toggle('preview', on);
+  var bar = $('#pvbar'); clearTimeout(pvT); bar.classList.toggle('on', on);
+  if (on) pvT = setTimeout(function () { bar.classList.remove('on'); }, 3200);
+  addSync(); pill(); S.drawPage();
+};
+function closeAll() { // a preview starts clean: no card, no open sheet
+  S.closeCards(); var I = window.SOFinsp; if (I && narrow()) { I.lock(false); I.close(); } $('#insp').classList.remove('typ');
 }
-/* ---- curve: two handles of a cubic-bezier (x1 y1 x2 y2), the site's --ez ---- */
-var BZ_X = function (v) { return 20 + v * 110; }, BZ_Y = function (v) { return 130 - v * 110; };
-function bezNow() { var f = frameApi(), ix = (f && f.state().site.ix) || {}; if (M.bezOf(ix.bez)) return ix.bez.slice(); var e = M.EASE[ix.ease || 'smooth'] || ''; var m = /cubic-bezier\(([^)]+)\)/.exec(e); return m ? m[1].split(',').map(Number) : [0, 0, 1, 1]; }
-function bzDraw(b) {
-  var X = BZ_X, Y = BZ_Y;
-  $('#bz').innerHTML = '<path class="gr" d="M20 20H130M20 75H130M75 20V130"/><path class="ax" d="M20 130H130M20 20V130"/>' +
-    '<line class="hl" x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(b[0]) + '" y2="' + Y(b[1]) + '"/><line class="hl" x1="' + X(1) + '" y1="' + Y(1) + '" x2="' + X(b[2]) + '" y2="' + Y(b[3]) + '"/>' +
-    '<path class="cv" d="M' + X(0) + ' ' + Y(0) + 'C' + X(b[0]) + ' ' + Y(b[1]) + ' ' + X(b[2]) + ' ' + Y(b[3]) + ' ' + X(1) + ' ' + Y(1) + '"/>' +
-    '<circle data-h="0" cx="' + X(b[0]) + '" cy="' + Y(b[1]) + '" r="7"/><circle data-h="1" cx="' + X(b[2]) + '" cy="' + Y(b[3]) + '" r="7"/>';
-  b.forEach(function (v, k) { var f = $('#bz' + k); if (document.activeElement !== f) f.value = +v.toFixed(2); });
+$('#pvBtn').onclick = function () { S.setPreview(!S.preview); };
+addEventListener('keydown', function (e) { if (S.preview && e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); S.setPreview(false); } });
+var shown = '', autoOpen = false;
+S.head = function () { var p = S.panels[S.mode()], h = p && window.SOFinsp && p.head(); if (h) SOFinsp.setHeader(h[0], h[1], h[2]); };
+S.drawPage = function () { // every model, selection or screen change comes here
+  var m = S.mode(), p = S.panels[m]; if (!p || !window.SOFinsp) return;
+  S.head();
+  $('#insp').classList.toggle('blk', m === 'block'); // phone: a block panel leaves the block room above the sheet (the Page panel uses the full height)
+  var k = m + '|' + (p.key ? p.key() : '');
+  if (k !== shown) { shown = k; p.show(); } else SOFinsp.refresh();
+};
+/* Selecting blocks opens the phone sheet on the Block panel (after the double-tap window, so a double-tap to type still lands on the block
+   and a drag is not interrupted); leaving the selection closes it again if the selection opened it. */
+var openT = 0;
+/* Typing starts or ends (SOFframe.host.typing). Phone: the sheet stays open in its compact Typing form just above the on-screen keyboard
+   (kbSync), and folds down again when typing ends. */
+S.typing = function (on) {
+  clearTimeout(openT); autoOpen = false;
+  var I = window.SOFinsp, ph = narrow() && !!I;
+  $('#insp').classList.toggle('typ', on && ph);
+  if (ph) { if (on) I.lock(true); else { I.lock(false); I.close(); } }
+  S.kbSync();
+  S.drawPage();
+};
+S.textChanged = function () { if (S.mode() === 'typing') SOFinsp.refresh(); }; // the selection moved: Bold, Link ... follow it
+S.focusLink = function () { if (S.focusLinkField) S.focusLinkField(); }; // set by the Typing panel
+/* Phone: lift the sheet by the height the on-screen keyboard takes off the visual viewport (a fixed box stays under it on iOS). */
+S.kbSync = function () {
+  var vv = window.visualViewport, i = $('#insp'), typ = i.classList.contains('typ'), a = document.activeElement;
+  var field = narrow() && !!a && i.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'range'; // a field of the sheet has the keyboard: the sheet rises above it too
+  var kb = (typ || field) && vv ? Math.max(0, Math.round(innerHeight - vv.offsetTop - vv.height)) : 0;
+  i.classList.toggle('kbl', field && !typ);
+  i.style.setProperty('--kb', kb + 'px'); i.style.setProperty('--vvh', (vv ? Math.round(vv.height) : innerHeight) + 'px'); S.kb = kb;
+};
+S.selChanged = function () {
+  var was = shown.split('|')[0] || 'page';
+  S.drawPage();
+  var m = S.mode();
+  clearTimeout(openT);
+  if (!window.SOFinsp || !narrow()) return;
+  if (m === 'block' && !SOFinsp.isOpen()) openT = setTimeout(function () {
+    var f = frameApi();
+    if (S.mode() !== 'block' || SOFinsp.isOpen() || !f || (f.editing && f.editing()) || (f.dragging && f.dragging())) return;
+    autoOpen = true; SOFinsp.open();
+  }, 550);
+  else if (m === 'page' && was === 'block' && autoOpen) SOFinsp.close();
+  if (m === 'page') autoOpen = false;
+};
+/* ---- cards ---- (the page panel, the old Styles card, lives in page-panel.js and the inspector) */
+function sheetSync() { // phone: shrink the board above an open sheet (a card, or the inspector opened)
+  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], ph = narrow();
+  var h = !ph ? 0 : open ? $(open[1]).offsetHeight : window.SOFinsp && SOFinsp.isOpen() ? $('#insp').offsetHeight + (S.kb || 0) : 0;
+  document.body.classList.toggle('sheet', h > 0);
+  document.body.style.setProperty('--sh', h + 'px');
+  try { var fa = fr.contentWindow.SOFframe; if (h && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
 }
-function bzSet(b, live) { var f = frameApi(); if (!f) return; f.setIx({ bez: b.map(function (v) { return Math.round(v * 100) / 100; }) }, live); bzDraw(b); }
-function bzWire() {
-  $('#bz').addEventListener('pointerdown', function (e) {
-    var c = e.target.closest('circle[data-h]'); if (!c) return; e.preventDefault();
-    var svg = $('#bz'), h = +c.getAttribute('data-h'), b = bezNow();
-    var mv = function (ev) {
-      var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; var q = p.matrixTransform(svg.getScreenCTM().inverse());
-      b[h * 2] = clamp((q.x - 20) / 110, 0, 1); b[h * 2 + 1] = clamp((130 - q.y) / 110, -0.5, 1.5); bzSet(b, true);
-    };
-    var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); var f = frameApi(); if (f && f.history) f.history.commit(); playHead(); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  });
-  [0, 1, 2, 3].forEach(function (k) {
-    $('#bz' + k).addEventListener('change', function () { var b = [0, 1, 2, 3].map(function (j) { return +$('#bz' + j).value || 0; }); b[0] = clamp(b[0], 0, 1); b[2] = clamp(b[2], 0, 1); bzSet(b); playHead(); });
-  });
-}
-/* ---- entrance timeline: one bar per block (delay, duration) ---- */
-var tlScale = 2000;
-function tlDraw() {
-  var f = frameApi(); if (!f || !$('#tlx')) return;
-  var en = f.state().page.en || {}, ids = f.blocks(), fade = ((f.state().site.ix || {}).fadeMs) == null ? 200 : f.state().site.ix.fadeMs;
-  var end = 2000; ids.forEach(function (id) { var e = en[id]; if (e) end = Math.max(end, e.d + e.t + 300); }); tlScale = Math.ceil(end / 500) * 500;
-  var pct = function (v) { return (v / tlScale * 100).toFixed(3) + '%'; }, tk = []; for (var t = 0; t <= tlScale; t += 500) tk.push('<span style="left:' + pct(t) + '">' + t / 1000 + 's</span>');
-  var on = f.selected();
-  $('#tlx').style.setProperty('--tick', (500 / tlScale * 100).toFixed(3) + '%');
-  $('#tlx').innerHTML = '<div class="rw rul"><span></span><div class="tk">' + tk.join('') + '</div></div>' + ids.map(function (id) {
-    var e = en[id], v = e || { d: 0, t: fade };
-    return '<div class="rw' + (on.indexOf(id) >= 0 ? ' on' : '') + '" data-id="' + id + '"><button type="button" class="tn" title="' + id + '">' + esc(f.label(id)) + '</button><div class="tk"><i class="bar' + (e ? '' : ' gh') + '" style="left:' + pct(v.d) + ';width:' + pct(v.t) + '"><b class="e"></b></i></div></div>';
-  }).join('') + '<div class="phw"><i class="ph" id="ph"></i></div>';
-}
-function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function tlWire() {
-  var tlx = $('#tlx');
-  tlx.addEventListener('click', function (e) { var n = e.target.closest('.tn'), f = frameApi(); if (n && f) { f.select([n.parentNode.getAttribute('data-id')]); tlDraw(); } });
-  tlx.addEventListener('dblclick', function (e) { var b = e.target.closest('.bar'), f = frameApi(); if (b && f) { f.setEn(b.closest('.rw').getAttribute('data-id'), null); tlDraw(); } });
-  tlx.addEventListener('pointerdown', function (e) {
-    var bar = e.target.closest('.bar'), f = frameApi(); if (!bar || !f) return; e.preventDefault();
-    var row = bar.closest('.rw'), id = row.getAttribute('data-id'), Wd = bar.parentNode.getBoundingClientRect().width, endH = e.target.classList.contains('e');
-    var en = f.state().page.en || {}, fade = ((f.state().site.ix || {}).fadeMs) == null ? 200 : f.state().site.ix.fadeMs, r0 = en[id] || { d: 0, t: fade }, x0 = e.clientX, d = r0.d, t = r0.t;
-    var mv = function (ev) {
-      var dm = Math.round((ev.clientX - x0) / Wd * tlScale / 10) * 10; if (endH) t = Math.max(50, r0.t + dm); else d = Math.max(0, r0.d + dm);
-      bar.classList.remove('gh'); bar.style.left = (d / tlScale * 100) + '%'; bar.style.width = (t / tlScale * 100) + '%';
-      f.setEn(id, { d: d, t: t }, true); $('#tlv').textContent = f.label(id) + ': starts at ' + d + 'ms, lasts ' + t + 'ms';
-    };
-    var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (f.history) f.history.commit(); playHead(); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  });
-}
-function playHead() {
-  var f = frameApi(); if (f) f.replay(); var ph = $('#ph'); if (!ph) return;
-  ph.style.transition = 'none'; ph.style.left = '0'; ph.style.opacity = '1'; void ph.offsetWidth;
-  ph.style.transition = 'left ' + tlScale + 'ms linear'; ph.style.left = '100%';
-  clearTimeout(playHead.t); playHead.t = setTimeout(function () { ph.style.opacity = '0'; }, tlScale + 200);
-}
-/* ---- the Styles card's sections: fold (native details) and move with the grip; order kept on this device ---- */
-var SEC_KEY = 'sof-edit-sections';
-function secWire() {
-  var ts = $('#ts'), ord; try { ord = JSON.parse(localStorage.getItem(SEC_KEY)) || []; } catch (e) { ord = []; }
-  var all = [].slice.call(ts.querySelectorAll(':scope>details'));
-  all.forEach(function (x) { var s = x.querySelector('summary'); x.setAttribute('data-k', s.textContent); s.insertAdjacentHTML('beforeend', '<span class="grip" aria-label="Move section" title="Drag to move">⋮⋮</span>'); });
-  all.slice().sort(function (a, b) { var i = ord.indexOf(a.getAttribute('data-k')), j = ord.indexOf(b.getAttribute('data-k')); return (i < 0 ? 99 + all.indexOf(a) : i) - (j < 0 ? 99 + all.indexOf(b) : j); }).forEach(function (x) { ts.appendChild(x); });
-  ts.addEventListener('click', function (e) { if (e.target.closest('.grip')) e.preventDefault(); }, true);
-  ts.addEventListener('pointerdown', function (e) {
-    var g = e.target.closest('summary .grip'); if (!g) return; e.preventDefault();
-    var x = g.closest('details'), y0 = e.clientY, top0 = x.getBoundingClientRect().top; x.classList.add('drag');
-    var mv = function (ev) {
-      x.style.transform = ''; var p = x.previousElementSibling, n = x.nextElementSibling, nat = x.getBoundingClientRect().top, mid = ev.clientY - y0 + top0 + x.offsetHeight / 2;
-      if (p && p.tagName === 'DETAILS' && mid < p.getBoundingClientRect().top + p.offsetHeight / 2) ts.insertBefore(x, p);
-      else if (n && n.tagName === 'DETAILS' && mid > n.getBoundingClientRect().top + n.offsetHeight / 2) ts.insertBefore(n, x);
-      nat = x.getBoundingClientRect().top; x.style.transform = 'translateY(' + (ev.clientY - y0 - (nat - top0)) + 'px)';
-    };
-    var up = function () {
-      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); x.classList.remove('drag'); x.style.transform = '';
-      try { localStorage.setItem(SEC_KEY, JSON.stringify([].map.call(ts.querySelectorAll(':scope>details'), function (q) { return q.getAttribute('data-k'); }))); } catch (_) { /* private mode */ }
-    };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  });
-}
-secWire();
-function drawStyles() {
-  if ($('#ts').hidden || !S.ready) return;
-  var f = frameApi(); if (!f) return;
-  build();
-  var site = f.state().site, st = site.styles[S.screen] || {}, ix = site.ix || {};
-  KEYS.forEach(function (k) { $('#tsl [data-style="' + k[0] + '"] output').textContent = (st[k[0]] || DEF[k[0]]) + 'px'; });
-  MG.forEach(function (k) { $('#mgl [data-mg="' + k[0] + '"] output').textContent = M.marginOf(site, S.screen, k[0]) + 'px'; });
-  $('#mgl [data-mg="width"]').hidden = S.screen === 'phone'; // the phone column is narrower than any width limit
-  $('#ixMs').value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = $('#ixMs').value + 'ms';
-  $('#ixHov').value = ix.hover || 'fill'; bzDraw(bezNow()); tlDraw();
-  $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
-}
-function sheetSync() { // phone: shrink the board above an open sheet
-  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0];
-  document.body.classList.toggle('sheet', !!open && narrow());
-  document.body.style.setProperty('--sh', open && narrow() ? $(open[1]).offsetHeight + 72 + 'px' : '0px');
-  try { var fa = fr.contentWindow.SOFframe; if (open && narrow() && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
+window.addEventListener('sof-insp', sheetSync);
+/* Phone: a field in the sheet (an Info label, a link) takes the keyboard: the sheet rises above it and the field scrolls into view once it is up. */
+$('#ib').addEventListener('focusin', function (e) {
+  var t = e.target;
+  if (!narrow() || !/^(INPUT|TEXTAREA)$/.test(t.tagName) || t.type === 'range') return;
+  S.kbSync(); sheetSync();
+  [60, 400].forEach(function (ms) { setTimeout(function () { if (document.activeElement === t) t.scrollIntoView({ block: 'nearest' }); }, ms); });
+});
+$('#ib').addEventListener('focusout', function () { setTimeout(function () { S.kbSync(); sheetSync(); }, 0); });
+$('#insp').addEventListener('transitionend', function (e) { if (e.target === this && e.propertyName === 'transform') sheetSync(); });
+new ResizeObserver(sheetSync).observe($('#insp'));
+/* Desktop popovers: the page list and + Add hang under their own button; the others sit at the bar's right edge (stylesheet). Phone cards are bottom sheets (stylesheet). */
+function popPlace(btn, card) {
+  card.style.left = card.style.right = '';
+  if (narrow() || card.hidden || (btn !== '#addBtn' && btn !== '#pgBtn')) return;
+  card.style.right = 'auto';
+  card.style.left = Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, $(btn).getBoundingClientRect().left)) + 'px';
 }
 pops.forEach(function (pr) {
   new ResizeObserver(sheetSync).observe($(pr[1]));
@@ -948,9 +895,10 @@ pops.forEach(function (pr) {
   $(pr[0]).onclick = function () {
     var open = $(pr[1]).hidden;
     pops.forEach(function (q) { $(q[1]).hidden = true; $(q[0]).setAttribute('aria-expanded', false); });
-    $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
+    $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open); popPlace(pr[0], $(pr[1]));
+    if (open && narrow() && window.SOFinsp) SOFinsp.close(); // one sheet at a time
     var fa = open && frameApi(); if (fa && fa.closeAdd) fa.closeAdd(); // one menu at a time: the frame's + menu closes under a card
-    drawStyles(); sheetSync();
+    sheetSync();
   };
 });
 S.closeCards = function () { pops.forEach(function (q) { if (!$(q[1]).hidden) $(q[0]).click(); }); };
@@ -1033,13 +981,13 @@ $('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) draw
 new ResizeObserver(lay).observe(stage);
 if (window.visualViewport) { // phone: the keyboard opening or closing moves the bottom of the visible board; the docked bar follows it
   var vvB = null, vvMove = function () {
+    S.kbSync(); sheetSync();
     var v = S.visible(), b = v && Math.round(v.b);
     if (b === vvB) return; vvB = b;
     try { var fa = fr.contentWindow.SOFframe; if (v && fa) fa.redraw(); } catch (e) { /* frame not ready */ }
   };
   visualViewport.addEventListener('resize', vvMove); visualViewport.addEventListener('scroll', vvMove);
 }
-new ResizeObserver(function () { if ($('.pad').style.paddingTop !== padTop()) lay(); }).observe($('.tr')); // the pill wrapping or moving to a second row moves the board down or up
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
 lay();
 window.SOFshell = S;

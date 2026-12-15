@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { devices } = require('playwright');
-const { browser, mockGitHub } = require('../tests/helpers.js');
+const { browser, mockGitHub, act } = require('../tests/helpers.js');
 
 const ROOT = process.env.SOF_SITE || path.join(__dirname, '..'); /* tests point this at their frozen fixture site */
 const HEAD_ID = 'process', P = 'a-sound-identity-for';
@@ -22,6 +22,12 @@ async function attach(s) {
   s.fr = findFrame(s.page);
   await s.fr.waitForFunction(() => window.SOFframe && window.SOFframe.edit && document.querySelector('[data-b=process]'));
   return s.fr;
+}
+/* The inspector's Page panel: a phone's sheet is collapsed to its header until tapped (a no-op on desktop or when open) */
+async function openInspector(page) {
+  if (await page.evaluate(() => matchMedia('(max-width:600px)').matches && !document.querySelector('#insp').classList.contains('open'))) {
+    await page.click('#ih'); await page.waitForFunction(() => !document.querySelector('#ib').inert); await page.waitForTimeout(450);
+  }
 }
 async function switchTo(s, screen) {
   const cur = await s.page.evaluate(() => SOFshell.screen);
@@ -65,7 +71,7 @@ async function dragBlock(s, id, dx, dy) {
     await s.page.mouse.move(a.x + 2, a.y + 1); await s.page.mouse.move(to.x, to.y, { steps: 8 }); await s.page.mouse.up();
   }
 }
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
+/* the typing buttons and the block actions are both the inspector's (Typing and Block panels) */
 const pick = (s, id, word) => s.fr.evaluate(([id, w]) => {
   const el = document.querySelector('[data-b="' + id + '"]');
   const tw = document.createTreeWalker(el, 4); let n;
@@ -88,7 +94,7 @@ async function runFlow(s, hooks) {
   await s.fr.waitForFunction(() => SOFframe.state().page.phone.process);
   // 2. bold a word in a paragraph (text is shared, so it shows on both screens)
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.waitForSelector('#sof-tb [data-a=edit]');
+  await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=edit]'));
   assertOk.ok(await act(s, 'edit'));
   await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
   assertOk.ok(await pick(s, P, 'Music'));
@@ -96,14 +102,14 @@ async function runFlow(s, hooks) {
   assertOk.ok(await act(s, 'done'));
   // 3. Desktop: Body size + in the Styles card
   await switchTo(s, 'desktop');
-  await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts:not([hidden])');
-  await s.page.click('#ts [data-style="body"] [data-a="up"]');
+  await s.fr.evaluate(() => SOFframe.select([])); // nothing selected: the inspector shows the Page panel
+  await openInspector(s.page);
+  await s.page.click('#ib [data-style="body"] [data-a="up"]');
   assertOk.strictEqual((await state(s)).site.styles.desktop.body, 17);
   if (hooks.styles) await hooks.styles(s);
-  await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts', { state: 'hidden' });
   // 4. edit a word of text
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.waitForSelector('#sof-tb [data-a=edit]');
+  await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=edit]'));
   assertOk.ok(await act(s, 'edit'));
   await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
   assertOk.ok(await pick(s, P, 'curated'));
@@ -137,4 +143,4 @@ async function liveContext(env, srvUrl, files, width) {
   return { ctx, page };
 }
 
-module.exports = { ENVS, ROOT, HEAD_ID, P, realFiles, open, runFlow, liveContext, switchTo, state };
+module.exports = { ENVS, ROOT, HEAD_ID, P, realFiles, open, runFlow, liveContext, switchTo, state, openInspector };
