@@ -619,14 +619,25 @@ function restoreDom(s) {
 
 /* ---- Preview: the page as a visitor sees it. Selection, handles, markers and the editing styles are off, so the site's own listeners (the label that
    follows the pointer, dropdowns, hover looks) work; links and the form still go nowhere (the click and submit handlers above). ---- */
+var pvSnap = null;
 function preview(on) {
   on = !!on; if (on === pv) return;
   if (on) {
+    // what a visitor does here (open a dropdown, play a mini player) is not an edit: remember each block to put it back on leaving
+    pvSnap = blocks().map(function (e) { return { e: e, open: e.hasAttribute('open'), html: e.innerHTML }; });
     if (window.SOFframe.endEdit) window.SOFframe.endEdit();
     endDrag(false); mq = null; addFor = null; hov = null; clearTimeout(hovT); flashEl = null;
     if (sel.length) select([]);
     pv = true; edit.disabled = true; ov.style.display = gd.style.display = 'none'; draw();
   } else {
+    [].forEach.call(d.querySelectorAll('audio,video'), function (m) { try { m.pause(); } catch (x) { /* nothing playing */ } });
+    (pvSnap || []).forEach(function (b) {
+      if (b.e.tagName === 'DETAILS') { b.e._a && b.e._a.forEach(function (a) { a.cancel(); }); b.e._s = null; } // the site's dropdown animation state
+      if (b.e.tagName === 'DETAILS' && b.e.hasAttribute('open') !== b.open) { if (b.open) b.e.setAttribute('open', ''); else b.e.removeAttribute('open'); }
+      if (b.e.innerHTML !== b.html) b.e.innerHTML = b.html; // nested dropdowns, a mini player's progress, the listen preview: back to how they were
+    });
+    pvSnap = null;
+    var tp = d.getElementById('tip'); if (tp) tp.className = '';
     pv = false; edit.disabled = false; ov.style.display = gd.style.display = ''; draw();
   }
 }

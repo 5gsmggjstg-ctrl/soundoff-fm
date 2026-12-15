@@ -279,6 +279,54 @@ test('desktop: Escape and the top bar button also leave Preview, and Undo is not
   await s.ctx.close();
 });
 
+test('desktop: what a visitor does in Preview (dropdowns, a mini player) is undone on leaving and never published', async () => {
+  const s = await open('desktop');
+  // a mini player block (a five-second silent WAV) after the closed dropdown, and a copy of that dropdown
+  const wav = await s.fr.evaluate(() => {
+    const n = 40000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44); let t = ''; b.forEach((c) => { t += String.fromCharCode(c); });
+    return 'data:audio/wav;base64,' + btoa(t);
+  });
+  // the fixture site's site.js predates the mini players: bring in the staging site's player handlers
+  const ts = read('test/site.js'), mp = ts.slice(ts.indexOf('/* mini players'), ts.indexOf('/* listen switcher'));
+  await s.fr.evaluate((code) => { (0, eval)(code); }, mp);
+  await s.fr.evaluate((src) => {
+    const m = document.createElement('div'); m.className = 'mp'; m.setAttribute('data-b', 'tune');
+    m.innerHTML = '<audio preload="none" src="' + src + '"></audio><button type="button" aria-label="Play">▶</button><span class="mn">Tune</span><span class="mb"><i></i></span><span class="mtm">0:00</span>';
+    document.querySelector('[data-b="setlist-fine-dining"]').after(m);
+    SOFframe.select(['setlist-fine-dining']); SOFframe.act('dup');
+  }, wav);
+  const copy = await s.fr.evaluate(() => SOFframe.selected()[0]);
+  assert.ok(/setlist-fine-dining-copy/.test(copy));
+  await s.fr.evaluate(() => SOFframe.select([]));
+  const doc = await s.fr.evaluate(() => document.querySelector('[data-b="tune"]').innerHTML);
+  await s.page.click('#pvBtn');
+  await s.page.waitForFunction(() => SOFshell.preview === true);
+  const click = async (q) => {
+    await s.fr.$eval(q, (e) => e.scrollIntoView({ block: 'center' }));
+    const c = await s.fr.$eval(q, (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const f = await s.page.$eval('#fr', (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, k: r.width / e.offsetWidth }; });
+    await s.page.mouse.click(f.x + c.x * f.k, f.y + c.y * f.k);
+  };
+  await click('[data-b="' + copy + '"] summary');
+  await s.fr.waitForFunction((id) => document.querySelector('[data-b="' + id + '"]').open, copy);
+  await s.fr.evaluate(() => document.querySelector('[data-b="tune"] button').click()); // the sticky-text overlay of the fixture page covers it at this spot
+  await s.fr.waitForFunction(() => !document.querySelector('[data-b="tune"] audio').paused && document.querySelector('[data-b="tune"] button').textContent !== '▶');
+  await s.page.click('#pvBtn');
+  await s.page.waitForFunction(() => SOFshell.preview === false);
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="tune"] audio').paused), true, 'audio stops on leaving Preview');
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="tune"]').innerHTML), doc, 'the player is as it was');
+assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').hasAttribute('open'), copy), false, 'the dropdown is closed again');
+  assert.strictEqual(await s.fr.evaluate(() => SOFframe.history.canUndo()), true);
+  await publish(s);
+  const h = s.gh.files['services.html'], t = h.slice(h.indexOf('data-b="tune"') - 20, h.indexOf('data-b="tune"') + 600);
+  assert.ok(/<details data-b="setlist-fine-dining-copy"[^>]*>/.test(h) && !/<details data-b="setlist-fine-dining-copy"[^>]* open/.test(h), 'the copy is published closed');
+  assert.ok(/<button type="button" aria-label="Play">▶<\/button>/.test(t) && /<i><\/i>/.test(t) && /0:00/.test(t), 'the player is published as it was: ' + t);
+  await s.ctx.close();
+});
+
 test('desktop: a labelled word underlines and a dot marks every label while editing, neither in Preview, and neither reaches the saved text', async () => {
   const s = await open('desktop');
   await s.fr.evaluate((id) => {
