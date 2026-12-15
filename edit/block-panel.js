@@ -1,11 +1,11 @@
 /* Inspector, Block mode (one or more blocks selected): Size, Image / Audio, Style, Arrange and, for a block with one, Entrance.
    It replaces the floating block toolbar: everything reads SOFframe.blockState() and acts through SOFframe.act(), so each change is one
    history step exactly as the toolbar's buttons were. Loads after shell.js, insp.js and page-panel.js.
-   Room is left between Style and Arrange for the Info label section (a later task adds it to blockSections()). */
+   Info label (one block selected) sits between Style and Arrange. */
 (function () {
 'use strict';
 var S = window.SOFshell, I = window.SOFinsp, M = window.SOF && window.SOF.model;
-if (!S || !I || !M) return;
+if (!S || !I || !M || !window.SOFinfo) return;
 var frameApi = S.frameApi;
 var ICON = {
   all: '<path d="M4 7h2M4 12h2M4 17h2M9 7h11M9 12h11M9 17h11"/>',
@@ -73,6 +73,16 @@ function drawStyle(el, s) {
   $$(el, '[data-r=edit]').hidden = !s.editable;
 }
 
+/* ---- Info label (the text the site shows next to the pointer over this block; empty means none) ---- */
+var tipBox = null;
+function buildInfo(el) {
+  tipBox = window.SOFinfo.box(el, 'What should this tell people?', 'Info label for this block');
+  el.insertAdjacentHTML('beforeend', '<p class="note">Shows on hover, or on tap on phone. Leave empty for none. To label only some words, choose <b>Edit text</b> and highlight them.</p>');
+  tipBox.ta.addEventListener('input', function () { var f = frameApi(), s = state(); if (f && s && s.tip != null) f.setTip(s.ids[0], tipBox.ta.value, true); }); // live; its release is the history step
+  tipBox.ta.addEventListener('change', function () { var f = frameApi(); if (f && f.history) f.history.commit(); });
+}
+function drawInfo(el, s) { tipBox.set(s.tip); }
+
 /* ---- Arrange ---- */
 function buildArrange(el) {
   el.innerHTML = '<div class="tg">' + chip('group', 'Group', 'w', 'grp') + chip('ungroup', 'Ungroup', 'w', 'grp') + chip('dup', 'Duplicate', 'w', 'dup') +
@@ -115,7 +125,7 @@ function blockSections() {
   if (s.kind) out.push(sec('size', 'Size', '', buildSize, drawSize));
   if (s.media) out.push(mediaSection(s.media));
   else out.push(sec('style', 'Style', '', buildStyle, drawStyle));
-  // Info label: a later task adds its section here
+  if (s.tip != null) out.push(sec('info', 'Info label', 'whole block', buildInfo, drawInfo));
   out.push(sec('arrange', 'Arrange', '', buildArrange, drawArrange));
   if (s.en) out.push(sec('entrance', 'Entrance', 'this block', buildEntrance, drawEntrance));
   return out;
@@ -124,7 +134,7 @@ function blockSections() {
 S.panels.block = {
   head: function () { var s = state(); return s ? [s.n > 1 ? 'Selection' : 'Block', s.name, s.n > 1 ? '× ' + s.n : ''] : ['Block', '']; },
   key: function () { // what makes the set of sections differ: a different kind of block, or one that has or lacks an entrance
-    var s = state(); return s ? [s.kind, s.media, s.editable, s.en ? 'en' : '', s.n > 1 ? 'm' : '1'].join(',') : '';
+    var s = state(); return s ? [s.kind, s.media, s.editable, s.en ? 'en' : '', s.n > 1 ? 'm' : '1', s.tip != null ? 'tip' : ''].join(',') : '';
   },
   show: function () { I.render('block', blockSections()); }
 };

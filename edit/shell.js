@@ -38,7 +38,7 @@ var LS = 'sof-edit-screen';
 var screen = innerWidth < 600 ? 'phone' : 'desktop';
 try { var saved = localStorage.getItem(LS); if (saved === 'desktop' || saved === 'phone') screen = saved; } catch (e) { /* private mode */ }
 var zoom = null, sc = 1, token = 0;
-var S = { screen: screen, page: '', zoom: 1, ready: false };
+var S = { screen: screen, page: '', zoom: 1, ready: false, preview: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
 var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#moreBtn', '#more'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
@@ -54,7 +54,7 @@ S.visible = function () {
   var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), zm = $('.zm').getBoundingClientRect(), ins = $('#insp').getBoundingClientRect();
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
   var vv = window.visualViewport, kb = vv ? vv.offsetTop + vv.height : Infinity; // iOS: the on-screen keyboard shrinks the visual viewport, not the layout one
-  var it = window.SOFinsp && SOFinsp.isOpen() && !$('#insp').classList.contains('typ') ? innerHeight - $('#insp').offsetHeight : ins.top; // an open sheet slides up: use where it ends, not where it is mid-slide
+  var it = window.SOFinsp && SOFinsp.isOpen() && !$('#insp').classList.contains('typ') && !$('#insp').classList.contains('kbl') ? innerHeight - $('#insp').offsetHeight : ins.top; // an open sheet slides up: use where it ends, not where it is mid-slide
   var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, it - 4, sh - 4, kb - 4);
   return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
 };
@@ -94,8 +94,8 @@ S.pinch = function (scale, x, y) { var p = fromFrame(x, y); setZoom(scale, p[0],
 S.key = function (k) { if (k === '0') fit(); else setZoom(k === '-' ? sc / 1.25 : sc * 1.25); };
 S.changed = function () { S.drawPage(); pill(); saveSoon(); };
 S.histChanged = function () { pill(); saveSoon(); };
-S.undo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.undo(); };
-S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.redo(); };
+S.undo = function () { var f = S.ready && !S.preview && frameApi(); if (f && f.history) f.history.undo(); };
+S.redo = function () { var f = S.ready && !S.preview && frameApi(); if (f && f.history) f.history.redo(); };
 /* "Services", "Home · FR"; the test suite's live-page mode shows the raw path */
 function pgName(p) {
   if (LIVE_OK) return p;
@@ -111,7 +111,8 @@ function pgSync() {
 function pill() {
   pgSync();
   var h = S.ready && frameApi(); h = h && h.history;
-  $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
+  $('#undo').disabled = S.preview || !(h && h.canUndo()); $('#redo').disabled = S.preview || !(h && h.canRedo());
+  $('#pvBtn').disabled = !S.ready; $('#pvBtn').setAttribute('aria-pressed', String(S.preview));
   $('#pubDot').hidden = !isDirty();
   $('#pubXDot').hidden = !isDirtyX();
   pubLabel(); addSync();
@@ -120,7 +121,7 @@ function pill() {
 function addSync() {
   var doc = null; try { doc = S.ready && fr.contentDocument; } catch (e) { /* frame not ready */ }
   var ok = !!(doc && doc.querySelector('#info .wrap')), b = $('#addBtn');
-  b.disabled = !ok; b.title = ok ? 'Add a block' : 'Nothing can be added on this page';
+  b.disabled = !ok || S.preview; b.title = ok ? 'Add a block' : 'Nothing can be added on this page';
   if (!ok && !$('#add').hidden) { $('#add').hidden = true; b.setAttribute('aria-expanded', false); sheetSync(); } // a click would not reach a disabled button
 }
 $('#undo').onclick = function () { S.undo(); };
@@ -738,6 +739,7 @@ function loadPage() {
   var known = PAGES.indexOf(p) >= 0;
   if (known && !isTest(p) && !LIVE_OK) { location.replace('#test/' + p); return; } // hashchange loads the test twin
   $('#pages').hidden = known;
+  if (S.preview) { S.preview = false; $('#stage').classList.remove('preview'); $('#pvbar').classList.remove('on'); } // a new page starts as an editor, not a preview
   $('#savedLbl').hidden = true; S.ready = false; armed = false; S.draftsReady = false; clearTimeout(saveT); saveT = 0; showCard(false); pill();
   if (!known) { S.page = ''; drain(); return; }
   S.page = p;
@@ -792,11 +794,29 @@ fr.addEventListener('load', function () {
 /* ---- cards ---- */
 var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
 S.frameApi = frameApi;
-/* The inspector's mode, decided here and nowhere else: Typing while a block's text is being edited, else Block while blocks are selected, else Page. Each mode's panel file registers
+/* The inspector's mode, decided here and nowhere else: Preview while the visitor view is on (it wins over everything), else Typing while a block's text is being edited, else Block while blocks are selected, else Page. Each mode's panel file registers
    S.panels[mode] = {head() -> [kicker, title, tail], key() -> string, show()}: show() renders the sections, and runs again only when key()
    changes (a different kind of block, a section that appears or goes), so a control in use is not rebuilt. */
 S.panels = {};
-S.mode = function () { var f = S.ready && frameApi(); return f && f.editing && f.editing() ? 'typing' : f && f.selected().length ? 'block' : 'page'; };
+S.mode = function () { var f = S.ready && frameApi(); return S.preview ? 'preview' : f && f.editing && f.editing() ? 'typing' : f && f.selected().length ? 'block' : 'page'; };
+/* Preview (the top bar's button, Escape, or the panel's Back to editing): the frame stops editing and the page behaves as for a visitor. */
+var pvT = 0;
+S.setPreview = function (on) {
+  on = !!on && S.ready; if (on === S.preview) return;
+  var f = frameApi();
+  S.preview = on;
+  closeAll();
+  if (f && f.preview) f.preview(on);
+  $('#stage').classList.toggle('preview', on);
+  var bar = $('#pvbar'); clearTimeout(pvT); bar.classList.toggle('on', on);
+  if (on) pvT = setTimeout(function () { bar.classList.remove('on'); }, 3200);
+  addSync(); pill(); S.drawPage();
+};
+function closeAll() { // a preview starts clean: no card, no open sheet
+  S.closeCards(); var I = window.SOFinsp; if (I && narrow()) { I.lock(false); I.close(); } $('#insp').classList.remove('typ');
+}
+$('#pvBtn').onclick = function () { S.setPreview(!S.preview); };
+addEventListener('keydown', function (e) { if (S.preview && e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); S.setPreview(false); } });
 var shown = '', autoOpen = false;
 S.head = function () { var p = S.panels[S.mode()], h = p && window.SOFinsp && p.head(); if (h) SOFinsp.setHeader(h[0], h[1], h[2]); };
 S.drawPage = function () { // every model, selection or screen change comes here
@@ -823,9 +843,11 @@ S.textChanged = function () { if (S.mode() === 'typing') SOFinsp.refresh(); }; /
 S.focusLink = function () { if (S.focusLinkField) S.focusLinkField(); }; // set by the Typing panel
 /* Phone: lift the sheet by the height the on-screen keyboard takes off the visual viewport (a fixed box stays under it on iOS). */
 S.kbSync = function () {
-  var vv = window.visualViewport, i = $('#insp'), typ = i.classList.contains('typ');
-  var kb = typ && vv ? Math.max(0, Math.round(innerHeight - vv.offsetTop - vv.height)) : 0;
-  i.style.setProperty('--kb', kb + 'px'); S.kb = kb;
+  var vv = window.visualViewport, i = $('#insp'), typ = i.classList.contains('typ'), a = document.activeElement;
+  var field = narrow() && !!a && i.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'range'; // a field of the sheet has the keyboard: the sheet rises above it too
+  var kb = (typ || field) && vv ? Math.max(0, Math.round(innerHeight - vv.offsetTop - vv.height)) : 0;
+  i.classList.toggle('kbl', field && !typ);
+  i.style.setProperty('--kb', kb + 'px'); i.style.setProperty('--vvh', (vv ? Math.round(vv.height) : innerHeight) + 'px'); S.kb = kb;
 };
 S.selChanged = function () {
   var was = shown.split('|')[0] || 'page';
@@ -850,6 +872,14 @@ function sheetSync() { // phone: shrink the board above an open sheet (a card, o
   try { var fa = fr.contentWindow.SOFframe; if (h && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
 }
 window.addEventListener('sof-insp', sheetSync);
+/* Phone: a field in the sheet (an Info label, a link) takes the keyboard: the sheet rises above it and the field scrolls into view once it is up. */
+$('#ib').addEventListener('focusin', function (e) {
+  var t = e.target;
+  if (!narrow() || !/^(INPUT|TEXTAREA)$/.test(t.tagName) || t.type === 'range') return;
+  S.kbSync(); sheetSync();
+  [60, 400].forEach(function (ms) { setTimeout(function () { if (document.activeElement === t) t.scrollIntoView({ block: 'nearest' }); }, ms); });
+});
+$('#ib').addEventListener('focusout', function () { setTimeout(function () { S.kbSync(); sheetSync(); }, 0); });
 $('#insp').addEventListener('transitionend', function (e) { if (e.target === this && e.propertyName === 'transform') sheetSync(); });
 new ResizeObserver(sheetSync).observe($('#insp'));
 /* Desktop popovers: the page list and + Add hang under their own button; the others sit at the bar's right edge (stylesheet). Phone cards are bottom sheets (stylesheet). */

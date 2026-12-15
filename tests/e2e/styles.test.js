@@ -148,15 +148,15 @@ test('desktop: inspector sections move with the grip, renumber, fold, and keep b
   await openStyles(s);
   const order = () => s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k')));
   const nums = () => s.page.$$eval('#ib>.sec>h3 b', (x) => x.map((d) => d.textContent));
-  assert.deepStrictEqual(await order(), ['type', 'hover', 'entrance', 'margins']);
-  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04']);
+  assert.deepStrictEqual(await order(), ['type', 'tips', 'hover', 'entrance', 'margins']);
+  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04', '05']);
   const g = await (await s.page.$('#ib>.sec:first-of-type .grip')).boundingBox();
   await s.page.mouse.move(g.x + 4, g.y + 4); await s.page.mouse.down();
   await s.page.mouse.move(g.x + 4, g.y + 300, { steps: 12 }); await s.page.mouse.up();
   const after = await order();
-  assert.notDeepStrictEqual(after, ['type', 'hover', 'entrance', 'margins']);
+  assert.notDeepStrictEqual(after, ['type', 'tips', 'hover', 'entrance', 'margins']);
   assert.notStrictEqual(after[0], 'type');
-  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04'], 'numbers follow the position');
+  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04', '05'], 'numbers follow the position');
   assert.deepStrictEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit-sections')).order.page), after);
   await s.page.click('#ib>.sec[data-k="hover"]>h3 .t'); // a real click on a title folds it
   assert.ok(await s.page.$eval('#ib>.sec[data-k="hover"]', (e) => e.classList.contains('closed')));
@@ -176,7 +176,7 @@ test('desktop: an old Styles-card order in sof-edit-sections is ignored, not fat
   await s.page.evaluate(() => localStorage.setItem('sof-edit-sections', JSON.stringify(['Margins', 'Text sizes'])));
   await s.page.reload();
   await s.page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
-  assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['type', 'hover', 'entrance', 'margins']);
+  assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['type', 'tips', 'hover', 'entrance', 'margins']);
   await s.ctx.close();
 });
 

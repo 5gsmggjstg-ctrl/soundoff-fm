@@ -81,12 +81,18 @@ function state(a) {
    selection made in the text is kept (saved) and the commands that need it use that. */
 function textState() {
   if (!editId) return null;
-  var r = curRange() || saved, n = selEl(), a = n && inside(n) && n.closest('a'), bs = F.blockState && F.blockState();
+  var r = curRange() || saved, n = selEl(), a = n && inside(n) && n.closest('a'), bs = F.blockState && F.blockState(), tp = tipAtSel();
   return {
     id: editId, name: bs ? bs.name : 'Block', al: U.fmtOf(editId).al || null,
     b: state('b'), i: state('i'), u: state('u'), accent: state('accent'), link: !!a, href: a ? a.getAttribute('href') : '',
-    words: !!(r && !r.collapsed)
+    words: !!(r && !r.collapsed), tip: tp ? tp.getAttribute('data-tip') : null // tip: the Info label of the words the caret or selection is in
   };
+}
+/* the labelled words (a span with data-tip inside the text) that hold the selection, or null */
+function tipAtSel() {
+  var r = curRange() || saved; if (!r || !tgt) return null;
+  var n = r.commonAncestorContainer, e = n.nodeType === 1 ? n : n.parentElement, t = e && e.closest('[data-tip]');
+  return t && t !== tgt && tgt.contains(t) ? t : null;
 }
 function pressed() {
   if (!editId) return;
@@ -113,6 +119,33 @@ function clear() {
   d.execCommand('removeFormat');
   hit.forEach(unwrap);
   prune();
+}
+/* Info label on the selected words: they are wrapped in <span data-tip="...">; a label on words that already have one is changed or removed */
+function tipAdd(v) {
+  v = String(v || '').trim();
+  var r = curRange() || saved;
+  if (!v || !r || r.collapsed || tipAtSel()) return false;
+  tgt.focus({ preventScroll: true }); sel().removeAllRanges(); sel().addRange(r);
+  var sp = d.createElement('span'); sp.setAttribute('data-tip', v);
+  try { try { r.surroundContents(sp); } catch (x) { sp.appendChild(r.extractContents()); r.insertNode(sp); } } catch (e) { return false; }
+  prune();
+  var nr = d.createRange(); nr.selectNodeContents(sp); sel().removeAllRanges(); sel().addRange(nr); saved = nr.cloneRange();
+  commit(); F.redraw();
+  return true;
+}
+function tipSet(v) { // v: the new text; empty changes nothing (Remove label is its own button)
+  var t = tipAtSel(); v = String(v || '').trim();
+  if (!t || !v) return false;
+  t.setAttribute('data-tip', v); commit(); F.redraw();
+  return true;
+}
+function tipDel() {
+  var t = tipAtSel(); if (!t) return false;
+  var r = d.createRange(), a = t.firstChild, z = t.lastChild;
+  unwrap(t); tgt.normalize();
+  if (a && z && a.isConnected && z.isConnected) { try { r.setStartBefore(a); r.setEndAfter(z); saved = r; tgt.focus({ preventScroll: true }); sel().removeAllRanges(); sel().addRange(r); } catch (e) { /* keep the caret where it is */ } }
+  commit(); F.redraw();
+  return true;
 }
 function restore() { // back in the text with the selection the writer had made there
   tgt.focus({ preventScroll: true });
@@ -147,6 +180,9 @@ function act(a, v) {
   if (a === 'done') { end(); return true; }
   if (a === 'link') return applyLink(v);
   if (a === 'unlink') { unlink(); return true; }
+  if (a === 'tipadd') return tipAdd(v);
+  if (a === 'tipset') return tipSet(v);
+  if (a === 'tipdel') return tipDel();
   if (a.indexOf('al-') === 0) {
     var al = a.slice(3);
     U.setFmt([editId], { al: U.fmtOf(editId).al === al ? null : al });
@@ -180,7 +216,8 @@ d.addEventListener('paste', function (e) {
   if (plain()) { d.execCommand('insertText', false, t.replace(/\s*[\r\n]+\s*/g, ' ')); return; }
   t.split(/\r?\n/).forEach(function (line, i) { if (i) d.execCommand('insertLineBreak'); if (line) d.execCommand('insertText', false, line); });
 }, true);
-d.addEventListener('click', function (e) { // site.js closes an open dropdown on a body tap; in the editor a body tap is for editing
+d.addEventListener('click', function (e) { // site.js closes an open dropdown on a body tap; in the editor a body tap is for editing (not in Preview: that is the site's own)
+  if (F.previewing && F.previewing()) return;
   if (e.target.closest && !e.target.closest('a') && e.target.closest('details[open]>p')) e.stopPropagation();
 }, true);
 d.addEventListener('click', function (e) { // a tap in an editing dropdown title must not toggle it
@@ -188,6 +225,7 @@ d.addEventListener('click', function (e) { // a tap in an editing dropdown title
 }, true);
 d.addEventListener('pointerdown', function (e) {
   down = null;
+  if (F.previewing && F.previewing()) { last = null; return; }
   if (e.target.closest && e.target.closest('#sof-ov')) return;
   if (editId) { if (!el.contains(e.target)) end(); return; }
   if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) { last = null; return; } // modifier taps are selection gestures

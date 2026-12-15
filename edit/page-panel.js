@@ -1,10 +1,11 @@
-/* Inspector, Page mode (nothing selected): the site-wide design, in four sections: Type, Hover, Entrance, Margins.
-   Everything here edits the design model through SOFframe (setStyle, setIx, setEn, setMargin), so each change is one history step
+/* Inspector, Page mode (nothing selected): the site-wide design, in five sections: Type, Info labels, Hover, Entrance, Margins.
+   The Info labels section edits the page's labels (data-tip) through SOFframe.tipSet.
+   Everything else here edits the design model through SOFframe (setStyle, setIx, setEn, setMargin), so each change is one history step
    and reaches the published design files exactly as the old Styles card's did. Loads after shell.js and insp.js. */
 (function () {
 'use strict';
 var S = window.SOFshell, I = window.SOFinsp, M = window.SOF && window.SOF.model;
-if (!S || !I || !M) return;
+if (!S || !I || !M || !window.SOFinfo) return;
 var $ = function (q) { return document.querySelector(q); };
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
 var frameApi = S.frameApi;
@@ -173,6 +174,55 @@ function drawMargins(el, site) {
   el.querySelector('[data-mg="width"]').hidden = S.screen === 'phone'; // the phone column is narrower than any width limit
 }
 
+/* ---- Info labels: every label on the page (a block's, a word's, the form's button), click one to edit it here ---- */
+var openTip = -1;
+var TIP_X = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+var TIP_GO = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+function buildTips(el) {
+  el.innerHTML = '<div data-r="list"></div><p class="note">Same as the submit button: follows the pointer on hover, <b>tap to show, tap again to hide</b> on phone.</p>';
+  el.addEventListener('click', function (e) {
+    var f = frameApi(); if (!f) return;
+    var o = e.target.closest('[data-tipo]'), g = e.target.closest('[data-tipgo]'), x = e.target.closest('[data-tipdel]');
+    if (o) { var n = +o.getAttribute('data-tipo'); openTip = openTip === n ? -1 : n; drawTips(el, true); if (openTip >= 0) { f.tipGo(openTip); var ta = el.querySelector('textarea'); if (ta) ta.focus(); } }
+    else if (g) f.tipGo(+g.getAttribute('data-tipgo'));
+    else if (x) { f.tipSet(+x.getAttribute('data-tipdel'), ''); if (f.history) f.history.commit(); openTip = -1; drawTips(el, true); }
+  });
+  el.addEventListener('input', function (e) { // live: the field's text is the label (an empty field changes nothing: Remove is its own button)
+    var f = frameApi(); if (!f || !e.target.matches('textarea') || openTip < 0) return;
+    var v = e.target.value; if (v.trim()) f.tipSet(openTip, v, true);
+  });
+  el.addEventListener('change', function (e) { var f = frameApi(); if (f && f.history && e.target.matches('textarea')) f.history.commit(); });
+}
+function drawTips(el, force) {
+  var f = S.ready && frameApi(), list = el.querySelector('[data-r=list]'); if (!f || !list) return;
+  var tips = f.tips(), h = el.parentNode.querySelector('h3 .x');
+  if (h) h.textContent = tips.length + ' on page';
+  if (openTip >= tips.length) openTip = -1;
+  if (!force && list.contains(document.activeElement)) { // typing in the open label: only its heading and preview follow
+    var li = list.querySelector('li.open'), t = tips[openTip];
+    if (li && t) { li.querySelector('em').textContent = t.text; li.querySelector('.lab').textContent = t.text; }
+    return;
+  }
+  list.textContent = '';
+  if (!tips.length) {
+    var em = document.createElement('div'); em.className = 'empty'; em.textContent = 'No labels yet. Select a block, or highlight words while typing, then add one.';
+    list.appendChild(em); return;
+  }
+  var ul = document.createElement('ul'); ul.className = 'tl'; list.appendChild(ul);
+  tips.forEach(function (t) {
+    var li = document.createElement('li'); li.className = openTip === t.n ? 'open' : '';
+    li.innerHTML = '<button type="button" class="hd" data-tipo="' + t.n + '" aria-expanded="' + (openTip === t.n) + '"><i></i><span><b></b><em></em></span></button>';
+    li.querySelector('b').textContent = t.label; li.querySelector('em').textContent = t.text;
+    if (openTip === t.n) {
+      var ed = document.createElement('div'); ed.className = 'ed'; li.appendChild(ed);
+      var bx = window.SOFinfo.box(ed, 'Label text', 'Info label text for ' + t.label); bx.set(t.text);
+      ed.insertAdjacentHTML('beforeend', '<div class="btnrow"><button type="button" class="chip w" data-tipgo="' + t.n + '">' + TIP_GO + 'Show on page</button>' +
+        '<button type="button" class="chip dang" data-tipdel="' + t.n + '" aria-label="Remove label">' + TIP_X + '</button></div>');
+    }
+    ul.appendChild(li);
+  });
+}
+
 var siteNow = function () { var f = frameApi(); return f && S.ready ? f.state().site : null; };
 function sec(id, title, note, build, draw) {
   return { id: id, title: title, note: note, build: build, draw: function (el) { var site = siteNow(); if (site) draw(el, site); } };
@@ -182,6 +232,7 @@ S.panels.page = {
   show: function () {
     I.render('page', [
       sec('type', 'Type', 'whole page', buildType, drawType),
+      { id: 'tips', title: 'Info labels', note: '0 on page', build: buildTips, draw: function (el) { drawTips(el); } },
       sec('hover', 'Hover', '', buildHover, drawHover),
       sec('entrance', 'Entrance', 'on load', buildEntrance, drawEntrance),
       sec('margins', 'Margins', 'this screen', buildMargins, drawMargins)

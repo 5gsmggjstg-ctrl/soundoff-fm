@@ -11,6 +11,7 @@ var st = { page: M.emptyPage(), site: M.emptySite(), text: {} };
 var orig = [], origOuter = {}, origInner = {}; // the file's own blocks: ids, and their HTML to bring back after a Delete or text change
 var sel = [], listeners = [], drag = null, mq = null, blockClick = false;
 var touches = {}, nTouch = 0, pinch = null, raf = 0;
+var pv = false, flashEl = null, flashT = 0, origTip = {}; // pv: Preview (the page as a visitor sees it); origTip: the file's own Info labels
 var hov = null, hovT = 0, addFor = null; // desktop: the block under the pointer; addFor: the block whose + menu is open
 var NAMES = { heading: 'Heading', sub: 'Subheading', body: 'Body' };
 
@@ -44,8 +45,11 @@ function content(el) { // content box of an element, doc px
 function entry(id) { return (st.page[scr()] || {})[id] || {}; }
 
 /* ---- live CSS ---- */
+var base = d.createElement('style'); base.id = 'sof-base'; // stays on in Preview: a pinch moves the board, not the page's own zoom
+base.textContent = 'html{touch-action:pan-x pan-y}';
+d.head.appendChild(base);
 var edit = d.createElement('style'); edit.id = 'sof-edit';
-edit.textContent = 'html{touch-action:pan-x pan-y}' +
+edit.textContent =
   'body>main#info [data-b],#book>[data-b]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}' +
   'body>main#info [data-b]:hover,#book>[data-b]:hover{outline:1px dashed rgba(255,255,255,.45);outline-offset:3px}' +
   '#book>[data-b]:hover{outline-color:rgba(0,0,0,.5)}' +
@@ -59,7 +63,10 @@ edit.textContent = 'html{touch-action:pan-x pan-y}' +
   '#sof-ad.sof-ph::after{content:"";position:absolute;inset:calc(-8px / var(--z,1))}' +
   '#sof-am{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;padding:4px;pointer-events:auto;transform-origin:0 0;font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
   '#sof-am button{flex:none;min-height:40px;padding:0 12px;font:inherit;text-align:left;white-space:nowrap;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}#sof-am button:hover{background:#e8e8e8}#sof-am.sof-ph{height:auto;overflow-y:auto;touch-action:pan-y}#sof-am.sof-ph button{min-height:44px}' +
-  '#sof-gd .g{position:absolute;background:' + YELLOW + '}';
+  '#sof-gd .g{position:absolute;background:' + YELLOW + '}' +
+  '#info span[data-tip]{text-decoration:underline dotted currentColor 2px}' + // a labelled word: seen only while editing (this sheet is off in Preview)
+  '#sof-ov .sof-dt{position:absolute;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:orangered;box-shadow:0 0 0 2px #000}' +
+  '#sof-ov .sof-fl{position:absolute;box-sizing:border-box;border-radius:3px;animation:sof-fl 1.2s ease-out both}@keyframes sof-fl{0%,40%{box-shadow:0 0 0 6px rgba(255,69,0,.55)}100%{box-shadow:0 0 0 14px rgba(255,69,0,0)}}';
 d.head.appendChild(edit);
 var live = d.createElement('style'); live.id = 'sof-live';
 d.head.appendChild(live);
@@ -117,6 +124,13 @@ function box(cls, r, pad) {
 function schedule() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
 function draw() {
   ov.textContent = '';
+  if (pv) return; // Preview: no selection, handles or markers over the page
+  tipEls().forEach(function (t) { // a dot after every Info label
+    var rs = t.getClientRects(); if (!rs.length) return;
+    var q = rs[rs.length - 1], x = d.createElement('i'); x.className = 'sof-dt';
+    x.style.left = q.right + scrollX + 5 / zoom() + 'px'; x.style.top = rs[0].top + scrollY + 2 / zoom() + 'px'; ov.appendChild(x);
+  });
+  if (flashEl && flashEl.isConnected) { var fb = box('sof-fl', docRect(flashEl), 3); fb.style.cssText += ';border:2px solid ' + BLUE; }
   (st.page.groups || []).forEach(function (g) {
     var rs = g.map(byId).filter(Boolean).map(docRect);
     if (rs.length > 1) box('gp', union(rs), 8);
@@ -213,9 +227,32 @@ function blockState() {
     grouped: isGroupSel(), canGroup: sel.length > 1 && !isGroupSel(),
     moved: sel.some(hasMods), canDup: tag !== 'FORM',
     dropdown: one && k === 'sub', open: one && k === 'sub' ? openNow(sel[0]) : false,
-    en: one ? (st.page.en && st.page.en[sel[0]]) || null : null
+    en: one ? (st.page.en && st.page.en[sel[0]]) || null : null,
+    tip: one ? e0.getAttribute('data-tip') || '' : null // the block's own Info label (null: more than one block selected)
   };
 }
+/* ---- Info labels: data-tip on a block, on words inside its text (a span), or on a form's button. The site shows the text in #tip. ---- */
+function tipEls() { return [].filter.call(d.querySelectorAll('[data-tip]'), function (t) { return !t.closest('.cl') && !t.closest('#sof-ov') && !!blockOf(t); }); }
+function unwrapEl(n) { while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n); n.remove(); }
+/* Set (or, with '', remove) an element's label. On a block or inside a form it is a struct change (saved as struct.tip); inside text it is part
+   of the block's text, so the block's text is saved again. live: still typing in the field (history settles on its release). */
+function setTipEl(el, v, live) {
+  var b = el && blockOf(el); if (!b) return false;
+  v = String(v == null ? '' : v).trim();
+  if (el === b || b.tagName === 'FORM') { var k = ST.tipKey(b, el); if (!k) return false; ST.setTips(d, (function (o) { o[k] = v; return o; })({})); emit('model', live); return true; }
+  if (v) el.setAttribute('data-tip', v);
+  else if (el.tagName === 'SPAN' && el.attributes.length === 1) unwrapEl(el); // a label's own wrapper goes with it
+  else el.removeAttribute('data-tip');
+  st.text[idOf(b)] = ST.cleanInner(b); emit('text');
+  return true;
+}
+function blockLabel(id) { var e = byId(id); if (!e) return id; var t = (e.innerText || e.textContent || '').trim().replace(/\s+/g, ' '); return t ? (t.length > 24 ? t.slice(0, 23) + '…' : t) : e.tagName === 'FORM' ? 'form' : id; }
+function labelOf(t) {
+  var b = blockOf(t), s = t.tagName === 'BUTTON' && t.type === 'submit' ? 'Submit button' : (t.innerText || t.textContent || '').trim().replace(/\s+/g, ' ');
+  if (!s && b) s = t === b ? blockLabel(idOf(b)) : t.tagName.toLowerCase();
+  return s.length > 34 ? s.slice(0, 33) + '…' : s;
+}
+function flash(el) { flashEl = el; clearTimeout(flashT); flashT = setTimeout(function () { flashEl = null; draw(); }, 1300); draw(); }
 function openNow(id) { var e = byId(id); return e.hasAttribute('data-ed-open') ? e.getAttribute('data-ed-open') === '1' : e.hasAttribute('open'); }
 function uniq(base) {
   var n = 1, id = base;
@@ -423,6 +460,7 @@ d.addEventListener('pointerdown', function (e) {
     touches[e.pointerId] = 1; nTouch = Object.keys(touches).length;
     if (nTouch > 1) { endDrag(false); mq = null; return; }
   }
+  if (pv) return; // Preview: the page's own listeners (the site's label, dropdowns) get the touch untouched
   if (nTouch > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
   if (e.target.closest && e.target.closest('#sof-ad,#sof-am')) return;
   if (addFor) { addFor = null; draw(); }
@@ -472,7 +510,7 @@ function pointerEnd(e) {
 }
 /* desktop hover: the + follows the block under the mouse and waits a moment when the mouse leaves, so it can be reached */
 d.addEventListener('pointermove', function (e) {
-  if (e.pointerType !== 'mouse' || drag || mq || (SH && SH.visible && SH.visible())) return;
+  if (pv || e.pointerType !== 'mouse' || drag || mq || (SH && SH.visible && SH.visible())) return;
   if (window.SOFframe.editing && window.SOFframe.editing()) return;
   var t = e.target, el = t && t.closest && !t.closest('#sof-ov') ? blockOf(t) : null;
   if (t && t.closest && t.closest('#sof-ov')) { clearTimeout(hovT); return; }
@@ -489,7 +527,8 @@ d.addEventListener('click', function (e) {
   // the page's own link handlers (site.js page transitions, popups) must never run in the editor: they would leave it
   if (blockClick || link) e.stopPropagation();
 }, true);
-d.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+// the form never sends from the editor (not while editing, not in Preview): the site's own submit handler does not run either
+d.addEventListener('submit', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
 
 /* ---- zoom forwarding: gestures over the frame never reach the shell ---- */
 d.addEventListener('wheel', function (e) {
@@ -513,6 +552,7 @@ d.addEventListener('keydown', function (e) {
   var k = e.key;
   if ((e.ctrlKey || e.metaKey) && ['=', '+', '-', '0'].indexOf(k) >= 0 && SH) { e.preventDefault(); SH.key(k === '+' ? '=' : k); return; }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && (k || '').toLowerCase() === 's' && SH && SH.save) { e.preventDefault(); SH.save(); return; }
+  if (pv) { if (k === 'Escape' && SH && SH.setPreview) SH.setPreview(false); return; }
   if (k === 'Escape' && addFor) { addFor = null; draw(); } else if (k === 'Escape' && sel.length) select([]);
 });
 
@@ -523,6 +563,7 @@ if (window.ResizeObserver) new ResizeObserver(schedule).observe(d.body);
 /* ---- structure and text back into the DOM (Undo, Redo, draft restore) ---- */
 orig = blocks().map(idOf);
 blocks().forEach(function (e) { origOuter[idOf(e)] = ST.cleanOuter(e); origInner[idOf(e)] = ST.cleanInner(e); });
+origTip = ST.tipsOf(d);
 function innerOf(html) { var t = d.createElement('template'); t.innerHTML = html; return t.content.firstElementChild ? ST.cleanInner(t.content.firstElementChild) : ''; }
 function restoreDom(s) {
   var mine = blocks().map(idOf).filter(function (i) { return orig.indexOf(i) < 0; }); // created in this editor session
@@ -532,18 +573,34 @@ function restoreDom(s) {
     if (want == null) want = s.added && s.added[id] != null ? innerOf(s.added[id]) : origInner[id];
     if (want != null && ST.cleanInner(e) !== want) e.innerHTML = want;
   });
+  ST.setTips(d, s.tip || {}, origTip); // after the blocks' insides are back: a label changed since the start goes back to the file's, unless the snapshot has it
+}
+
+/* ---- Preview: the page as a visitor sees it. Selection, handles, markers and the editing styles are off, so the site's own listeners (the label that
+   follows the pointer, dropdowns, hover looks) work; links and the form still go nowhere (the click and submit handlers above). ---- */
+function preview(on) {
+  on = !!on; if (on === pv) return;
+  if (on) {
+    if (window.SOFframe.endEdit) window.SOFframe.endEdit();
+    endDrag(false); mq = null; addFor = null; hov = null; clearTimeout(hovT); flashEl = null;
+    if (sel.length) select([]);
+    pv = true; edit.disabled = true; ov.style.display = gd.style.display = 'none'; draw();
+  } else {
+    pv = false; edit.disabled = false; ov.style.display = gd.style.display = ''; draw();
+  }
 }
 
 /* After a successful publish the file on main is what the page now is: new blocks become the file's own, so a later Delete removes them. */
 function rebase() {
   orig = blocks().map(idOf); origOuter = {}; origInner = {};
   blocks().forEach(function (e) { origOuter[idOf(e)] = ST.cleanOuter(e); origInner[idOf(e)] = ST.cleanInner(e); });
+  origTip = ST.tipsOf(d);
 }
 
 window.SOFframe = {
   rebase: rebase,
   /* page, site, text (innerHTML of edited blocks) and struct (see lib/struct.js: block order, added blocks, open-by-default) */
-  state: function () { var o = clone(st); o.struct = ST.capture(d, orig); return o; },
+  state: function () { var o = clone(st); o.struct = ST.capture(d, orig, origTip); return o; },
   load: function (s) {
     s = s || {};
     if (window.SOFframe.endEdit) window.SOFframe.endEdit();
@@ -560,6 +617,17 @@ window.SOFframe = {
   blockState: blockState,
   act: act,
   insert: insertKind,
+  preview: preview, previewing: function () { return pv; },
+  tips: function () { return tipEls().map(function (t, n) { return { n: n, label: labelOf(t), text: t.getAttribute('data-tip') }; }); },
+  tipSet: function (n, v, live) { var t = tipEls()[n]; return t ? setTipEl(t, v, live) : false; },
+  tipGo: function (n) {
+    var t = tipEls()[n]; if (!t) return;
+    var dt = t.closest('details'); if (dt && !dt.open && t !== dt && !t.closest('summary')) dt.open = true;
+    t.scrollIntoView({ block: 'center' });
+    if (SH && SH.reveal) { var u = docRect(t); SH.reveal({ l: u.l - scrollX, r: u.r - scrollX, t: u.t - scrollY, b: u.b - scrollY }); } // phone: out from under the sheet
+    flash(t);
+  },
+  setTip: function (id, v, live) { var e = byId(id); return e ? setTipEl(e, v, live) : false; },
   closeAdd: function () { if (addFor) { addFor = null; draw(); } },
   selected: function () { return sel.slice(); },
   group: group,
@@ -578,7 +646,7 @@ window.SOFframe = {
   setMargin: function (key, px) { st.site = M.setMargin(st.site, scr(), key, px); emit('model'); },
   setIx: function (patch, live) { st.site = M.setIx(st.site, patch); emit('model', live); },
   setEn: function (id, v, live) { st.page = M.setEn(st.page, id, v); emit('model', live); },
-  label: function (id) { var e = byId(id); if (!e) return id; var t = (e.innerText || e.textContent || '').trim().replace(/\s+/g, ' '); return t ? (t.length > 24 ? t.slice(0, 23) + '…' : t) : e.tagName === 'FORM' ? 'form' : id; },
+  label: blockLabel,
   replay: function () {
     [].forEach.call(d.querySelectorAll('#info .wrap,#book h1,.qf,[data-b]'), function (x) { x.style.animationName = 'none'; void x.offsetWidth; x.style.animationName = ''; });
   }

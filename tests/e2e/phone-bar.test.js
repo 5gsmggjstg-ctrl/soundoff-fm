@@ -138,9 +138,10 @@ test('phone: the Typing sheet controls are 40px and take real taps (no floating 
   await s.page.waitForTimeout(450);
   assert.strictEqual(await s.fr.$('#sof-tb'), null, 'no floating text bar');
   assert.strictEqual(await s.page.textContent('#kick'), 'Typing');
-  const hs = await s.page.$$eval('#ib button, #ib input, #grab', (bs) => bs.filter((e) => e.offsetParent).map((e) => ({ a: e.getAttribute('data-a') || e.id || e.tagName, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width })));
+  const hs = await s.page.$$eval('#ib button, #ib input, #ib textarea, #grab', (bs) => bs.filter((e) => e.offsetParent).map((e) => ({ a: e.getAttribute('data-a') || e.id || e.tagName, field: /^(INPUT|TEXTAREA)$/.test(e.tagName), h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width })));
   assert.ok(hs.length >= 10, 'controls ' + JSON.stringify(hs));
-  hs.forEach((b) => assert.ok(b.h >= 40 && b.w >= 40 - 0.5 || b.a === 'INPUT', b.a + ' too small ' + b.w + 'x' + b.h));
+  // every control is 40px tall; buttons 40px wide too (a field is as wide as its row)
+  hs.forEach((b) => assert.ok(b.h >= 40 - 0.01 && (b.field || b.w >= 40 - 0.5), b.a + ' too small ' + b.w + 'x' + b.h));
   await tapShell(s, '#ib [data-a=done]');
   await s.fr.waitForFunction(() => !SOFframe.editing());
   await s.ctx.close();

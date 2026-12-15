@@ -133,7 +133,11 @@ test('phone: every visible button, input and grip in the sheet is at least 40px 
   const s = await open('phone');
   await s.page.$$eval('#ib>.sec.closed>h3 .t', (t) => t.forEach((e) => e.click()));
   assert.strictEqual(await s.page.$$eval('#ib>.sec.closed', (x) => x.length), 0, 'all sections open');
-  const small = await s.page.$$eval('#ib button, #ib input, #ib .grip, #grab', (els) => els
+  await s.fr.evaluate(() => SOFframe.setTip('process', 'A label')); // one open label in the Info labels list: its heading, field and buttons count too
+  await s.page.waitForSelector('#ib [data-tipo="0"]');
+  await s.page.$eval('#ib [data-tipo="0"]', (e) => e.click());
+  await s.page.waitForSelector('#ib .tl li.open textarea');
+  const small = await s.page.$$eval('#ib button, #ib input, #ib textarea, #ib .grip, #grab', (els) => els
     .filter((e) => (e.offsetParent || e.id === 'grab') && e.getBoundingClientRect().height > 0)
     .map((e) => ({ n: e.tagName + '.' + e.className + '#' + e.id, h: e.getBoundingClientRect().height }))
     .filter((r) => r.h < 40 - 0.01));
@@ -155,7 +159,7 @@ test('phone: a section moves with a real drag on its grip, renumbers, and keeps 
   const order = () => s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k')));
   const nums = () => s.page.$$eval('#ib>.sec>h3 b', (x) => x.map((d) => d.textContent));
   await s.page.$$eval('#ib>.sec:not(.closed)>h3 .t', (t) => t.forEach((e) => e.click())); // fold all so the drag stays on screen
-  assert.deepStrictEqual(await order(), ['type', 'hover', 'entrance', 'margins']);
+  assert.deepStrictEqual(await order(), ['type', 'tips', 'hover', 'entrance', 'margins']);
   await s.page.$eval('#ib>.sec:first-of-type .grip', (e) => e.scrollIntoView({ block: 'center' }));
   const g = await s.page.locator('#ib>.sec:first-of-type .grip').boundingBox();
   const x = g.x + g.width / 2, y = g.y + g.height / 2;
@@ -163,7 +167,7 @@ test('phone: a section moves with a real drag on its grip, renumbers, and keeps 
   await s.page.mouse.move(x, y + 120, { steps: 12 }); await s.page.mouse.up();
   const after = await order();
   assert.notStrictEqual(after[0], 'type', 'the first section moved down: ' + after);
-  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04']);
+  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04', '05']);
   assert.deepStrictEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit-sections')).order.page), after);
   await s.page.reload();
   await s.page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });

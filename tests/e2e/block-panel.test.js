@@ -49,7 +49,7 @@ for (const env of ['desktop', 'phone']) {
     await pick(s, 'process');
     assert.strictEqual(await s.page.textContent('#kick'), 'Block');
     assert.strictEqual(await s.page.textContent('#ttl'), 'Heading');
-    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'arrange']);
+    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'info', 'arrange']);
     assert.ok(!(await s.page.$('#sof-tb')) && !(await s.fr.$('#sof-tb')), 'no floating block toolbar');
     await pick(s, 'step-live');
     assert.strictEqual(await s.page.textContent('#ttl'), 'Subheading');
@@ -158,7 +158,7 @@ for (const env of ['desktop', 'phone']) {
     await s.fr.waitForSelector('figure.ed-img[data-b="image"] img[src^="data:image/"]');
     await pick(s, 'image');
     assert.strictEqual(await s.page.textContent('#ttl'), 'Image');
-    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['media', 'arrange']);
+    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['media', 'info', 'arrange']);
     const before = await s.fr.$eval('[data-b="image"] img', (i) => i.src);
     const [fc2] = await Promise.all([s.page.waitForEvent('filechooser'), tap(s, A('img'))]);
     const png2 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFUlEQVR42mP8z8Dwn4EIwDiqkL4KAHFSBAFr+Hn1AAAAAElFTkSuQmCC', 'base64');
@@ -216,7 +216,7 @@ test('phone: every visible button and input in Block mode is at least 40px tall,
     await pick(s, ...ids);
     if (ids[0] === 'process') { await s.fr.evaluate(() => SOFframe.setEn('process', { d: 100, t: 300 })); await s.page.waitForSelector('#ib [data-en="d"]'); }
     await s.page.$$eval('#ib>.sec.closed>h3 .t', (t) => t.forEach((e) => e.click()));
-    const small = await s.page.$$eval('#ib button, #ib input, #ib .grip', (els) => els
+    const small = await s.page.$$eval('#ib button, #ib input, #ib textarea, #ib .grip', (els) => els
       .filter((e) => e.offsetParent && e.getBoundingClientRect().height > 0)
       .map((e) => ({ n: e.tagName + '.' + e.className + '[' + (e.getAttribute('data-a') || '') + ']', h: e.getBoundingClientRect().height }))
       .filter((r) => r.h < 40 - 0.01));

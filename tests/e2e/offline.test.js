@@ -339,6 +339,8 @@ test('every script the editor page loads is in the worker\'s offline list (block
   const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => '/edit/' + m[1]);
   assert.ok(srcs.includes('/edit/block-panel.js'));
   assert.ok(srcs.includes('/edit/text-panel.js'));
+  assert.ok(srcs.includes('/edit/info-label.js'));
+  assert.ok(srcs.includes('/edit/preview-panel.js'));
   srcs.forEach((u) => assert.ok(sw.includes("'" + u + "'"), u + ' is not in sw.js EDITOR'));
   assert.ok(sw.includes("var CACHE = 'sof-edit-v19'"), 'CACHE stays v19');
 });
