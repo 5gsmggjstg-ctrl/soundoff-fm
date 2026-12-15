@@ -279,6 +279,18 @@ test('desktop: Escape and the top bar button also leave Preview, and Undo is not
   await s.ctx.close();
 });
 
+test('desktop: entering Preview while typing in a dropdown leaves no editing marks behind on leaving', async () => {
+  const s = await open('desktop');
+  await s.fr.evaluate(() => { SOFframe.select(['setlist-fine-dining']); SOFframe.act('edit'); });
+  await s.fr.waitForFunction(() => !!document.querySelector('[data-b="setlist-fine-dining"] [contenteditable="true"]'));
+  await s.page.click('#pvBtn');
+  await s.page.waitForFunction(() => SOFshell.preview === true);
+  await s.page.click('#pvBtn');
+  await s.page.waitForFunction(() => SOFshell.preview === false);
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelectorAll('[data-b] [contenteditable], [data-b][contenteditable], [data-b] [spellcheck]').length), 0, 'no contenteditable/spellcheck left in any block');
+  await s.ctx.close();
+});
+
 test('desktop: what a visitor does in Preview (dropdowns, a mini player) is undone on leaving and never published', async () => {
   const s = await open('desktop');
   // a mini player block (a five-second silent WAV) after the closed dropdown, and a copy of that dropdown

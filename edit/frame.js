@@ -624,10 +624,11 @@ function preview(on) {
   on = !!on; if (on === pv) return;
   if (on) {
     // what a visitor does here (open a dropdown, play a mini player) is not an edit: remember each block to put it back on leaving
-    pvSnap = blocks().map(function (e) { return { e: e, open: e.hasAttribute('open'), html: e.innerHTML }; });
     if (window.SOFframe.endEdit) window.SOFframe.endEdit();
     endDrag(false); mq = null; addFor = null; hov = null; clearTimeout(hovT); flashEl = null;
     if (sel.length) select([]);
+    // snapshot only after typing has ended, so its contenteditable marks are not put back on leaving
+    pvSnap = blocks().map(function (e) { return { e: e, open: e.hasAttribute('open'), html: e.innerHTML }; });
     pv = true; edit.disabled = true; ov.style.display = gd.style.display = 'none'; draw();
   } else {
     [].forEach.call(d.querySelectorAll('audio,video'), function (m) { try { m.pause(); } catch (x) { /* nothing playing */ } });
