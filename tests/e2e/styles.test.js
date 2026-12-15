@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { devices } = require('playwright');
-const { serve, browser } = require('../helpers.js');
+const { serve, browser, stylesBtn } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -35,7 +35,7 @@ const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => 
 const addText = async (s) => { await s.page.click('#addBtn'); await s.page.click('#add [data-k=text]'); };
 const cs = (s, q, prop) => s.fr.evaluate(([q, p]) => getComputedStyle(document.querySelector(q))[p], [q, prop]);
 const B = (id) => 'body>main#info [data-b="' + id + '"]';
-const openStyles = async (s) => { await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts:not([hidden])'); };
+const openStyles = async (s) => { await stylesBtn(s.page); await s.page.waitForSelector('#ts:not([hidden])'); };
 
 test('desktop: + twice on a heading overrides to 31 for desktop only; Apply to all sets the site style and clears overrides', async () => {
   const s = await open(ENVS.desktop);

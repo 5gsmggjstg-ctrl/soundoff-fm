@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, stylesBtn } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -157,7 +157,7 @@ test('Undo restores text (and Redo reapplies it)', async () => {
 
 test('slider drags are one history step', async () => {
   const s = await open();
-  await s.page.click('#tsBtn');
+  await stylesBtn(s.page);
   await s.page.click('#ts details:nth-of-type(2) summary');
   await s.page.waitForSelector('#ixMs');
   await s.page.evaluate(() => { const r = document.querySelector('#ixMs'); [100, 200, 300, 400].forEach((v) => { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }); r.dispatchEvent(new Event('change', { bubbles: true })); });

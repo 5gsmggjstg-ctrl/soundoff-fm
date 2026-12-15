@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, menuItem } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
 const ROOT = require('../helpers').SITE;
@@ -247,7 +247,7 @@ test('Ctrl+S publishes from the shell and from inside the page; the pill shows a
 test('Account card: Use a token (inline, checked against the owner) and Sign out; the button says Sign in / Account; Reset says it signs out', async () => {
   const s = await open('services', { token: false });
   assert.strictEqual((await s.page.locator('#acctBtn').innerText()).trim(), 'Sign in');
-  await s.page.click('#acctBtn');
+  await menuItem(s.page, '#acctBtn');
   assert.ok((await s.page.locator('#reset').innerText()).toLowerCase().includes('sign out'));
   assert.strictEqual(await s.page.locator('#tokOut').isHidden(), true);
   await s.page.click('#tokUse');
@@ -283,7 +283,7 @@ test('Reset everything asks first; Cancel keeps drafts, the waiting queue and th
     token: await s.page.evaluate(() => localStorage.getItem('sof-edit-token')),
   });
   assert.deepStrictEqual(await kept(), { draft: true, queue: 1, lsQueue: 1, idbQueue: 1, token: 'tok' });
-  await s.page.click('#acctBtn');
+  await menuItem(s.page, '#acctBtn');
   await s.page.click('#reset');
   await s.page.locator('#resetCard').waitFor();
   assert.match(await s.page.locator('#resetMsg').innerText(), /draft/i);

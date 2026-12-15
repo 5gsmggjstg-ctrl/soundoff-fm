@@ -77,7 +77,7 @@ test('desktop: no + while typing, and none for a block outside #info', async () 
 test('desktop: + Add with nothing selected appends a text block at the end of #info .wrap; with a block selected it goes below it', async () => {
   const s = await desktop();
   const last = (await wrapKids(s)).pop();
-  assert.ok(await s.page.$eval('#addBtn', (e) => e.textContent.replace(/\s+/g, ' ').includes('+ Add')));
+  assert.ok(await s.page.$eval('#addBtn', (e) => e.textContent.replace(/\s+/g, ' ').includes('Add') && !!e.querySelector('svg')), '+ Add shows its icon and word on a wide desktop');
   await s.page.click('#addBtn');
   assert.deepStrictEqual(await s.page.$$eval('#add [data-k]', (bs) => bs.map((b) => b.textContent)), ['Text', 'Heading', 'Image', 'Player']);
   await s.page.click('#add [data-k=text]');
@@ -129,7 +129,7 @@ test('phone: + shows under the selected block, inside the visible area above the
   await s.fr.waitForSelector('#sof-ad');
   await s.page.waitForTimeout(250);
   const ad = await screenRect(s.page, '#sof-ad'), tb = await screenRect(s.page, '#sof-tb'), blk = await screenRect(s.page, '[data-b=process]');
-  const tr = await s.page.$eval('.tr', (e) => e.getBoundingClientRect().bottom);
+  const tr = await s.page.$eval('#stage', (e) => e.getBoundingClientRect().top);
   assert.ok(Math.abs(ad.r - ad.l - 24) < 0.6, 'size');
   assert.ok(ad.b <= tb.t && ad.t >= tr && ad.l >= 0 && ad.r <= 390, 'inside the visible area ' + JSON.stringify([ad, tb, tr]));
   assert.ok(ad.t >= blk.b - 24 || ad.l < blk.l + 30, 'at the block or the bar end');
@@ -145,19 +145,22 @@ test('phone: + shows under the selected block, inside the visible area above the
   await s.ctx.close();
 });
 
-test('phone: #addBtn is "+", and the top-right pill stays inside a 390px viewport', async () => {
+test('phone: #addBtn is an icon-only "+", and the top bar stays inside a 390px viewport', async () => {
   const s = await phone();
-  assert.strictEqual(await s.page.$eval('#addBtn', (e) => e.innerText.trim()), '+');
-  const r = await s.page.$eval('.tr', (e) => { const q = e.getBoundingClientRect(); return { l: q.left, r: q.right, sw: e.scrollWidth, cw: e.clientWidth }; });
-  assert.ok(r.l >= 0 && r.r <= 390, 'pill ' + JSON.stringify(r));
-  assert.ok(r.sw <= r.cw, 'pill content overflows ' + JSON.stringify(r));
-  await s.page.evaluate(() => { const l = document.querySelector('#savedLbl'); l.hidden = false; l.textContent = 'Saved'; }); // the widest the pill gets
-  const r2 = await s.page.$eval('.tr', (e) => { const q = e.getBoundingClientRect(); return { l: q.left, r: q.right }; });
-  assert.ok(r2.r <= 390, 'pill with the Saved note ' + JSON.stringify(r2));
+  assert.strictEqual(await s.page.$eval('#addBtn', (e) => e.innerText.trim()), '');
+  assert.ok(await s.page.$eval('#addBtn', (e) => !!e.querySelector('svg') && e.getAttribute('aria-label') === 'Add a block'));
+  const r = await s.page.$eval('header.top', (e) => { const q = e.getBoundingClientRect(); return { l: q.left, r: q.right, sw: e.scrollWidth, cw: e.clientWidth }; });
+  assert.ok(r.l >= 0 && r.r <= 390, 'bar ' + JSON.stringify(r));
+  assert.ok(r.sw <= r.cw, 'bar content overflows ' + JSON.stringify(r));
+  await s.page.evaluate(() => { const l = document.querySelector('#savedLbl'); l.hidden = false; l.textContent = 'Saved'; });
+  const r2 = await s.page.$eval('#savedLbl', (e) => { const q = e.getBoundingClientRect(); return { l: q.left, r: q.right }; });
+  assert.ok(r2.l >= 0 && r2.r <= 390, 'the Saved note ' + JSON.stringify(r2));
   const h = await s.page.$eval('#addBtn', (e) => e.getBoundingClientRect().height);
   assert.ok(h >= 39.5);
+  await s.page.click('#moreBtn');
   const ah = await s.page.$eval('#acctBtn', (e) => ({ h: e.getBoundingClientRect().height, t: e.innerText.trim(), a: e.getAttribute('aria-label') }));
-  assert.ok(ah.h >= 39.5 && ah.t === '●' && ah.a === 'Account', 'account button ' + JSON.stringify(ah));
+  assert.ok(ah.h >= 39.5 && ah.t === 'Account' && ah.a === 'Account', 'account button ' + JSON.stringify(ah));
+  await s.page.click('#moreBtn');
   await s.page.click('#addBtn');
   assert.ok(await s.page.$eval('#add', (e) => !e.hidden));
   const c = await s.page.$eval('#add', (e) => { const q = e.getBoundingClientRect(); return { l: q.left, r: q.right }; });

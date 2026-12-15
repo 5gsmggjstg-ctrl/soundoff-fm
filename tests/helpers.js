@@ -203,4 +203,13 @@ for (const c of CONTENT) fs.rmSync(path.join(SITE, c), { recursive: true, force:
 fs.cpSync(path.join(__dirname, 'fixtures', 'site'), SITE, { recursive: true });
 process.on('exit', () => { try { fs.rmSync(SITE, { recursive: true, force: true }); } catch (e) {} });
 
-module.exports = { serve, browser, closeBrowser, mockGitHub, SITE };
+/* Versions and Account live in the top bar's ⋯ menu: open the menu, then press the item (sel is '#verBtn' or '#acctBtn') */
+async function menuItem(page, sel) { await page.click('#moreBtn'); await page.click(sel); }
+/* The temporary Styles button sits in the inspector: on a phone the sheet is collapsed, so open it first */
+async function stylesBtn(page) {
+  if (await page.evaluate(() => matchMedia('(max-width:600px)').matches && !document.querySelector('#insp').classList.contains('open'))) {
+    await page.click('#ih'); await page.waitForFunction(() => !document.querySelector('#ib').inert);
+  }
+  await page.click('#tsBtn');
+}
+module.exports = { serve, browser, closeBrowser, mockGitHub, SITE, menuItem, stylesBtn };

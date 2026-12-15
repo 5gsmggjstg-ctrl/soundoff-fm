@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, menuItem } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -64,7 +64,7 @@ async function open(opts) {
 }
 const ls = (s, k) => s.page.evaluate((k) => localStorage.getItem(k), k);
 const signInBtn = (s) => s.page.locator('#ghIn');
-async function openHelp(s) { if (await s.page.locator('#acctCard').isHidden()) await s.page.click('#acctBtn'); } // the account card
+async function openHelp(s) { if (await s.page.locator('#acctCard').isHidden()) await menuItem(s.page, '#acctBtn'); } // the account card
 
 test('Sign in with GitHub is hidden while the client id is the placeholder; Use a token instead stays', async () => {
   const s = await open({ clientId: false });

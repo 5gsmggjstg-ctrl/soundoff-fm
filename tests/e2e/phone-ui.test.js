@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { devices } = require('playwright');
-const { serve, browser } = require('../helpers.js');
+const { serve, browser, stylesBtn, menuItem } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -53,9 +53,9 @@ for (const [label, vp] of Object.entries(SIZES)) {
   test(label + ': top controls never overlap, stay in the viewport and are touchable', async () => {
     const s = await open(vp, 'phone');
     const v = await vpOf(s.page);
-    const g1 = await rect(s.page, '.tl'), g2 = await rect(s.page, '.tr');
-    assert.ok(!hit(g1, g2), 'pills overlap ' + JSON.stringify([g1, g2]));
-    const btns = await s.page.$$eval('.fl button', (bs) => bs.map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }).filter((b) => b.w || b.h)); // not shown on this screen (Versions moves into the ? card)
+    const tb = await rect(s.page, 'header.top');
+    assert.ok(tb.l >= 0 && tb.r <= v.w, 'top bar inside the viewport ' + JSON.stringify(tb));
+    const btns = await s.page.$$eval('header.top button', (bs) => bs.map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }).filter((b) => b.w || b.h)); // hidden menu items have no box: Versions and Account are in the ⋯ menu
     btns.forEach((b, i) => {
       assert.ok(b.l >= 0 && b.t >= 0 && b.r <= v.w && b.b <= v.h, b.id + ' outside viewport ' + JSON.stringify(b));
       assert.ok(b.h >= 40 && b.w >= 40, b.id + ' too small ' + b.w + 'x' + b.h);
@@ -70,12 +70,12 @@ for (const [label, vp] of Object.entries(SIZES)) {
     const s = await open(vp, 'phone');
     const v = await vpOf(s.page);
     await selectBlock(s, 'process');
-    await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts:not([hidden])');
+    await stylesBtn(s.page); await s.page.waitForSelector('#ts:not([hidden])');
     await s.page.waitForTimeout(400);
     const c = await rect(s.page, '#ts'), zm = await rect(s.page, '.zm');
     assert.ok(c.h <= v.h * 0.46, 'sheet height ' + c.h + ' of ' + v.h);
     assert.ok(c.l >= 0 && c.r <= v.w && c.l <= 16 && v.w - c.r <= 16, 'sheet is full width ' + JSON.stringify(c));
-    assert.ok(c.b <= zm.t + 1, 'sheet above the zoom pill');
+    assert.ok(c.b >= v.h - 1, 'sheet sits at the bottom of the screen');
     assert.ok(await s.page.$eval('#ts', (e) => getComputedStyle(e).overflowY === 'auto'), 'scrollable');
     await selectBlock(s, 'process');
     const r = await tbRects(s, 'process');
@@ -87,7 +87,7 @@ for (const [label, vp] of Object.entries(SIZES)) {
     await s.page.click('#ts .x'); assert.ok(await s.page.$eval('#ts', (e) => e.hidden));
     await s.page.click('#helpBtn'); await s.page.waitForSelector('#help:not([hidden])');
     const h = await rect(s.page, '#help');
-    assert.ok(h.h <= v.h * 0.46 && h.b <= zm.t + 1 && h.l <= 16, 'help is a sheet');
+    assert.ok(h.h <= v.h * 0.46 && h.b >= v.h - 1 && h.l <= 16, 'help is a sheet');
     await s.page.click('#help .x'); assert.ok(await s.page.$eval('#help', (e) => e.hidden));
     await s.ctx.close();
   });
@@ -102,7 +102,7 @@ for (const [label, vp] of Object.entries(SIZES)) {
     assert.ok(r.tb.l >= 0 && r.tb.t >= 0 && r.tb.r <= v.w && r.tb.b <= v.h, 'toolbar outside viewport ' + JSON.stringify(r.tb));
     assert.ok(r.topIsFrame && r.innerIsTb);
     // with a sheet open too
-    await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts:not([hidden])'); await s.page.waitForTimeout(400);
+    await stylesBtn(s.page); await s.page.waitForSelector('#ts:not([hidden])'); await s.page.waitForTimeout(400);
     await selectBlock(s, 'process');
     const c = await rect(s.page, '#ts'), r2 = await tbRects(s, 'process');
     assert.ok(!hit(r2.tb, c) && !hit(r2.blk, c), 'sheet covers toolbar or block');
@@ -111,32 +111,35 @@ for (const [label, vp] of Object.entries(SIZES)) {
   });
 }
 
-test('desktop 1280 keeps the floating pills at the top corners and the card at the right', async () => {
+test('desktop 1280 keeps the top bar across the top, the inspector at the right and the Styles card beside it', async () => {
   const b = await browser();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await page.goto(srv.url + '/edit/#services');
   await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
-  const a = await rect(page, '.tl'), c = await rect(page, '.tr');
-  assert.ok(a.t === 12 && c.t === 12 && a.l === 12 && Math.round(1280 - c.r) === 12);
+  const a = await rect(page, 'header.top'), i = await rect(page, '#insp');
+  assert.ok(a.t === 0 && a.l === 0 && a.r === 1280, 'top bar spans the window ' + JSON.stringify(a));
+  assert.ok(i.r === 1280 && i.t === a.b && i.w === 320, 'inspector is 320px at the right, under the bar ' + JSON.stringify(i));
   await page.click('#tsBtn');
   const t = await rect(page, '#ts');
-  assert.ok(t.t === 66 && Math.round(1280 - t.r) === 12 && t.w === 300);
+  assert.ok(t.t === 64 && Math.round(i.l - t.r) === 12 && t.w === 300, 'the card hangs under the bar, left of the inspector ' + JSON.stringify(t));
   assert.ok(await page.$eval('#ts .x', (e) => getComputedStyle(e).display === 'none'));
   await ctx.close();
 });
 
-test('320px phone: Versions, Redo, Help and Account stay reachable in the wrapped pill', async () => {
+test('320px phone: Redo, Help and the ⋯ menu stay in the bar; Versions and Account are reachable from it', async () => {
   const { ctx, page } = await open({ width: 320, height: 640 }, 'phone');
   try {
-    for (const id of ['#verBtn', '#redo', '#helpBtn', '#acctBtn']) {
+    for (const id of ['#moreBtn', '#redo', '#helpBtn']) {
       const r = await page.$eval(id, (e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return { l: b.left, r: b.right, h: b.height, d: cs.display, v: cs.visibility }; });
       assert.ok(r.d !== 'none' && r.v !== 'hidden', id + ' visible ' + JSON.stringify(r));
       assert.ok(r.l >= 0 && r.r <= 320, id + ' inside 0..320 ' + JSON.stringify(r));
       assert.ok(r.h >= 40, id + ' at least 40px tall ' + JSON.stringify(r));
     }
-    await page.click('#verBtn');
+    await menuItem(page, '#verBtn');
     await page.waitForFunction(() => !document.querySelector('#ver').hidden);
+    await menuItem(page, '#acctBtn');
+    await page.waitForFunction(() => !document.querySelector('#acctCard').hidden && document.querySelector('#ver').hidden);
   } finally { await ctx.close(); }
 });
 
@@ -153,7 +156,7 @@ test('phone: a test page labels its buttons Publish and Go live', async () => {
 });
 
 for (const w of [375, 390, 430]) {
-  test(w + 'px phone, test page: both pills hold their buttons, no overlap, board not under the pill', async () => {
+  test(w + 'px phone, test page: the top bar holds its buttons, no overlap, board not under the bar', async () => {
     const b = await browser();
     const ctx = await b.newContext(Object.assign({}, devices['iPhone 13'], { viewport: { width: w, height: 800 } }));
     const page = await ctx.newPage();
@@ -163,18 +166,18 @@ for (const w of [375, 390, 430]) {
       await page.waitForTimeout(400);
       const m = await page.evaluate(() => {
         const bx = (e) => { const r = e.getBoundingClientRect(); return { id: e.id || e.textContent, l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height }; };
-        const btns = (q) => [...document.querySelectorAll(q + ' button')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).map(bx);
+        const btns = [...document.querySelectorAll('header.top button')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).map(bx);
         document.querySelector('#stage').scrollTop = 0;
         const f = document.querySelector('#fr').getBoundingClientRect();
-        return { tr: btns('.fl.tr'), tl: btns('.fl.tl'), trBox: bx(document.querySelector('.fl.tr')), tlBox: bx(document.querySelector('.fl.tl')), top: f.top };
+        return { btns, bar: bx(document.querySelector('header.top')), top: f.top };
       });
-      for (const e of m.tr.concat(m.tl)) {
+      for (const e of m.btns) {
         assert.ok(e.l >= 0 && e.r <= w, e.id + ' inside 0..' + w + ' ' + JSON.stringify(e));
         assert.ok(e.h >= 40, e.id + ' at least 40px tall ' + JSON.stringify(e));
       }
-      assert.ok(m.tr.length >= 5, 'right pill keeps its buttons');
-      assert.ok(!hit(m.trBox, m.tlBox), 'pills do not overlap');
-      assert.ok(m.top >= m.trBox.b, 'board top at scroll 0 ' + m.top + ' is not under the pill (bottom ' + m.trBox.b + ')');
+      assert.ok(m.btns.length >= 10, 'the bar keeps its buttons ' + m.btns.length);
+      m.btns.forEach((a, i) => m.btns.slice(i + 1).forEach((o) => assert.ok(!hit(a, o), a.id + ' overlaps ' + o.id)));
+      assert.ok(m.top >= m.bar.b, 'board top at scroll 0 ' + m.top + ' is not under the bar (bottom ' + m.bar.b + ')');
     } finally { await ctx.close(); }
   });
 }

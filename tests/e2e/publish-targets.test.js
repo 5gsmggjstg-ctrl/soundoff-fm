@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, menuItem } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
 const ROOT = require('../helpers').SITE;
@@ -100,7 +100,7 @@ const promote = async (s) => { await s.page.click('#publishX'); await s.page.loc
 
 test('test page: Promote to live asks first, publishes unsaved edits to test, then makes live the same; test button comes first', async () => {
   const s = await open('test/services', both);
-  const order = await s.page.evaluate(() => [...document.querySelector('.tr').children].map((e) => e.id).filter((i) => /^publish/.test(i)));
+  const order = await s.page.evaluate(() => [...document.querySelector('header.top .acts').children].map((e) => e.id).filter((i) => /^publish/.test(i)));
   assert.deepStrictEqual(order, ['publish', 'publishX']);
   assert.strictEqual(await s.page.evaluate(() => document.querySelector('#publishX').textContent), 'Promote to liveGo live');
   await edit(s);
@@ -201,7 +201,7 @@ test('Versions lists every saved version; Restore puts an older one back on test
   await toast(s).filter({ hasText: /^Published(?! to)/ }).locator('a').waitFor();
   const edited = s.gh.files['test/services.html'];
   assert.ok(edited.includes('Edited headline.'));
-  await s.page.click('#verBtn');
+  await menuItem(s.page, '#verBtn');
   await s.page.locator('#verList li .btn').nth(1).waitFor();
   const rows = await s.page.evaluate(() => [...document.querySelectorAll('#verList li')].map((l) => [l.querySelector('small').textContent, l.querySelector('.btn').textContent]));
   assert.deepStrictEqual(rows, [['Edit test/services from the art-board editor', 'Current'], ['initial', 'Restore']]);

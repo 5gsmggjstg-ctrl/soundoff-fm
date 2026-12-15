@@ -7,10 +7,10 @@
    when fetch() rejects (a real network failure), so a slow connection never mixes old cached editor files with new ones. HTTP
    error responses pass through unchanged. Requests with cache:'no-store' are never answered from the cache (baseline() relies on it).
    Never touched: any non-GET request and anything not on this origin (api.github.com included): no respondWith, no caching. */
-var CACHE = 'sof-edit-v18';
+var CACHE = 'sof-edit-v19';
 var EDITOR = [
   '/edit/', '/edit/index.html', '/edit/edit.webmanifest',
-  '/edit/shell.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js',
+  '/edit/shell.js', '/edit/insp.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js',
   '/edit/lib/store.js', '/edit/lib/model.js', '/edit/lib/serialize.js', '/edit/lib/struct.js', '/edit/lib/snap.js', '/edit/lib/github.js',
   '/fonts/courier-prime-400-latin.woff2', '/fonts/courier-prime-700-latin.woff2',
   '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'

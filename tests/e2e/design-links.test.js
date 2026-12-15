@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub } = require('../helpers.js');
+const { serve, browser, mockGitHub, stylesBtn } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
 const ROOT = require('../helpers').SITE;
@@ -105,7 +105,7 @@ test('main\'s design is shown from the model: the design links are off, and Rese
   assert.strictEqual(o.style, 'normal');
   assert.notStrictEqual(o.weight, '700');
 
-  await s.page.click('#tsBtn');
+  await stylesBtn(s.page);
   await s.page.click('#ts summary:has-text("Interactions")');
   assert.strictEqual(await s.page.inputValue('#ixHov'), 'underline');
   await s.page.selectOption('#ixHov', 'fill');

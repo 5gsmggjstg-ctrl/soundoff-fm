@@ -41,20 +41,20 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
+var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#moreBtn', '#more'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
-  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : Math.max(p + 96, parseFloat(cs.paddingTop) + 104); // phone: a sheet scrolls over the board instead of shrinking the fit; narrow desktop: room for the second pill row
+  var v = narrow() ? parseFloat(cs.paddingTop) + 150 : parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); // phone: room for the collapsed inspector sheet and the zoom pill (an open sheet scrolls over the board instead of shrinking the fit)
   return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - v) / d[1]);
 };
-/* The part of the page frame (in frame px) not under a pill or a sheet; phone only (null = no limit). */
+/* The part of the page frame (in frame px) not under the inspector sheet, a card or the zoom pill; phone only (null = no limit). */
 S.visible = function () {
   if (!narrow()) return null;
-  var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), tr = $('.tr').getBoundingClientRect(), zm = $('.zm').getBoundingClientRect();
+  var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), zm = $('.zm').getBoundingClientRect(), ins = $('#insp').getBoundingClientRect();
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
   var vv = window.visualViewport, kb = vv ? vv.offsetTop + vv.height : Infinity; // iOS: the on-screen keyboard shrinks the visual viewport, not the layout one
-  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4, kb - 4);
+  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, ins.top - 4, sh - 4, kb - 4);
   return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
 };
 /* Scroll the board so a block (frame px rect) is not left under a pill or sheet. */
@@ -63,14 +63,8 @@ S.reveal = function (u) {
   var d = function (lo, hi, vlo, vhi) { return lo < vlo ? lo - vlo : hi > vhi ? Math.min(hi - vhi, lo - vlo) : 0; };
   stage.scrollTop += d(u.t, u.b, v.t, v.b) * sc; stage.scrollLeft += d(u.l, u.r, v.l, v.r) * sc;
 };
-/* The board's top padding: under the right pill whenever it sits on a second row (phone, where it also wraps, and narrow desktop windows); '' keeps the stylesheet's. */
-function padTop() {
-  var b = Math.ceil($('.tr').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8);
-  return narrow() || b > 72 ? b + 'px' : '';
-}
 function lay() {
   var d = SIZE[S.screen];
-  $('.pad').style.paddingTop = padTop();
   sc = zoom == null ? fitSc() : zoom;
   S.zoom = sc;
   fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
@@ -109,6 +103,7 @@ function pgName(p) {
 }
 function pgSync() {
   $('#pgLbl').textContent = S.page ? pgName(S.page) : 'Pages';
+  if (window.SOFinsp) SOFinsp.setHeader('Page', S.page ? pgName(S.page) : '');
   [].forEach.call($('#pgList').children, function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 function pill() {
@@ -343,7 +338,7 @@ function storeToken(t, auth) {
 function clearToken() { try { localStorage.removeItem(TOKEN); localStorage.removeItem(AUTH); } catch (e) { /* ignore */ } refreshToken(); }
 function refreshToken() {
   var on = !!getToken(); $('#tokOut').hidden = !on;
-  $('#acctLg').textContent = on ? 'Account' : 'Sign in'; $('#acctSh').textContent = on ? '●' : '○';
+  $('#acctLg').textContent = on ? 'Account' : 'Sign in';
   $('#acctBtn').setAttribute('aria-label', on ? 'Account' : 'Sign in'); $('#acctBtn').title = on ? 'Account' : 'Sign in'; $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID';
 }
 function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
@@ -583,7 +578,7 @@ function pubLabel() {
   var lbl = function (l, sh) { return '<span class="lg">' + l + '</span><span class="sh">' + sh + '</span>'; };
   if (t === 'Publish') $('#pubLbl').innerHTML = lbl('Publish ' + own, own === 'test' ? 'Publish' : 'Live'); else $('#pubLbl').textContent = t;
   $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Go live') : lbl('Publish test', 'Test');
-  $('#publish').title = 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
+  $('#publish').title = (t === 'Publish' ? '' : t + '. ') + 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
   $('#publishX').title = own === 'test' ? (isDirtyX() ? 'Live is behind test. Promote to make live the same as this test page' : 'Make the live page the same as this test page') : 'Publish to the test pages';
   $('#publishX').hidden = !S.page || NO_LIVE(S.page);
   var a = $('#publish'), b = $('#publishX'); // the page's own button first
@@ -850,6 +845,7 @@ function bzWire() {
   $('#bz').addEventListener('pointerdown', function (e) {
     var c = e.target.closest('circle[data-h]'); if (!c) return; e.preventDefault();
     var svg = $('#bz'), h = +c.getAttribute('data-h'), b = bezNow();
+    try { c.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } // the card can sit over the page frame
     var mv = function (ev) {
       var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; var q = p.matrixTransform(svg.getScreenCTM().inverse());
       b[h * 2] = clamp((q.x - 20) / 110, 0, 1); b[h * 2 + 1] = clamp((130 - q.y) / 110, -0.5, 1.5); bzSet(b, true);
@@ -882,6 +878,7 @@ function tlWire() {
   tlx.addEventListener('dblclick', function (e) { var b = e.target.closest('.bar'), f = frameApi(); if (b && f) { f.setEn(b.closest('.rw').getAttribute('data-id'), null); tlDraw(); } });
   tlx.addEventListener('pointerdown', function (e) {
     var bar = e.target.closest('.bar'), f = frameApi(); if (!bar || !f) return; e.preventDefault();
+    try { bar.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } // the card can sit over the page frame
     var row = bar.closest('.rw'), id = row.getAttribute('data-id'), Wd = bar.parentNode.getBoundingClientRect().width, endH = e.target.classList.contains('e');
     var en = f.state().page.en || {}, fade = ((f.state().site.ix || {}).fadeMs) == null ? 200 : f.state().site.ix.fadeMs, r0 = en[id] || { d: 0, t: fade }, x0 = e.clientX, d = r0.d, t = r0.t;
     var mv = function (ev) {
@@ -910,6 +907,7 @@ function secWire() {
   ts.addEventListener('pointerdown', function (e) {
     var g = e.target.closest('summary .grip'); if (!g) return; e.preventDefault();
     var x = g.closest('details'), y0 = e.clientY, top0 = x.getBoundingClientRect().top; x.classList.add('drag');
+    try { g.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } // the card can sit over the page frame: the release must still reach this window
     var mv = function (ev) {
       x.style.transform = ''; var p = x.previousElementSibling, n = x.nextElementSibling, nat = x.getBoundingClientRect().top, mid = ev.clientY - y0 + top0 + x.offsetHeight / 2;
       if (p && p.tagName === 'DETAILS' && mid < p.getBoundingClientRect().top + p.offsetHeight / 2) ts.insertBefore(x, p);
@@ -936,11 +934,21 @@ function drawStyles() {
   $('#ixHov').value = ix.hover || 'fill'; bzDraw(bezNow()); tlDraw();
   $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
 }
-function sheetSync() { // phone: shrink the board above an open sheet
-  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0];
-  document.body.classList.toggle('sheet', !!open && narrow());
-  document.body.style.setProperty('--sh', open && narrow() ? $(open[1]).offsetHeight + 72 + 'px' : '0px');
-  try { var fa = fr.contentWindow.SOFframe; if (open && narrow() && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
+function sheetSync() { // phone: shrink the board above an open sheet (a card, or the inspector opened)
+  var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], ph = narrow();
+  var h = !ph ? 0 : open ? $(open[1]).offsetHeight : window.SOFinsp && SOFinsp.isOpen() ? $('#insp').offsetHeight : 0;
+  document.body.classList.toggle('sheet', h > 0);
+  document.body.style.setProperty('--sh', h + 'px');
+  try { var fa = fr.contentWindow.SOFframe; if (h && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
+}
+window.addEventListener('sof-insp', sheetSync);
+new ResizeObserver(sheetSync).observe($('#insp'));
+/* Desktop popovers: the page list and + Add hang under their own button; the others sit at the bar's right edge (stylesheet). Phone cards are bottom sheets (stylesheet). */
+function popPlace(btn, card) {
+  card.style.left = card.style.right = '';
+  if (narrow() || card.hidden || (btn !== '#addBtn' && btn !== '#pgBtn')) return;
+  card.style.right = 'auto';
+  card.style.left = Math.max(8, Math.min(innerWidth - card.offsetWidth - 8, $(btn).getBoundingClientRect().left)) + 'px';
 }
 pops.forEach(function (pr) {
   new ResizeObserver(sheetSync).observe($(pr[1]));
@@ -948,7 +956,8 @@ pops.forEach(function (pr) {
   $(pr[0]).onclick = function () {
     var open = $(pr[1]).hidden;
     pops.forEach(function (q) { $(q[1]).hidden = true; $(q[0]).setAttribute('aria-expanded', false); });
-    $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
+    $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open); popPlace(pr[0], $(pr[1]));
+    if (open && narrow() && window.SOFinsp) SOFinsp.close(); // one sheet at a time
     var fa = open && frameApi(); if (fa && fa.closeAdd) fa.closeAdd(); // one menu at a time: the frame's + menu closes under a card
     drawStyles(); sheetSync();
   };
@@ -1039,7 +1048,6 @@ if (window.visualViewport) { // phone: the keyboard opening or closing moves the
   };
   visualViewport.addEventListener('resize', vvMove); visualViewport.addEventListener('scroll', vvMove);
 }
-new ResizeObserver(function () { if ($('.pad').style.paddingTop !== padTop()) lay(); }).observe($('.tr')); // the pill wrapping or moving to a second row moves the board down or up
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
 lay();
 window.SOFshell = S;
