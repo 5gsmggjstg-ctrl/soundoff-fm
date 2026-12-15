@@ -244,9 +244,10 @@ test('Ctrl+S publishes from the shell and from inside the page; the pill shows a
   await s.ctx.close();
 });
 
-test('? card: Use a token (inline, checked against the owner) and Sign out; Reset says it signs out', async () => {
+test('Account card: Use a token (inline, checked against the owner) and Sign out; the button says Sign in / Account; Reset says it signs out', async () => {
   const s = await open('services', { token: false });
-  await s.page.click('#helpBtn');
+  assert.strictEqual((await s.page.locator('#acctBtn').innerText()).trim(), 'Sign in');
+  await s.page.click('#acctBtn');
   assert.ok((await s.page.locator('#reset').innerText()).toLowerCase().includes('sign out'));
   assert.strictEqual(await s.page.locator('#tokOut').isHidden(), true);
   await s.page.click('#tokUse');
@@ -258,8 +259,10 @@ test('? card: Use a token (inline, checked against the owner) and Sign out; Rese
   await s.page.click('#tokSave');
   await s.page.waitForFunction(() => localStorage.getItem('sof-edit-token') === 'ghp_x');
   await s.page.locator('#tokOut').waitFor();
+  assert.strictEqual((await s.page.locator('#acctBtn').innerText()).trim(), 'Account');
   await s.page.click('#tokOut');
   await s.page.waitForFunction(() => localStorage.getItem('sof-edit-token') === null);
+  assert.strictEqual((await s.page.locator('#acctBtn').innerText()).trim(), 'Sign in');
   await s.ctx.close();
 });
 
@@ -280,7 +283,7 @@ test('Reset everything asks first; Cancel keeps drafts, the waiting queue and th
     token: await s.page.evaluate(() => localStorage.getItem('sof-edit-token')),
   });
   assert.deepStrictEqual(await kept(), { draft: true, queue: 1, lsQueue: 1, idbQueue: 1, token: 'tok' });
-  await s.page.click('#helpBtn');
+  await s.page.click('#acctBtn');
   await s.page.click('#reset');
   await s.page.locator('#resetCard').waitFor();
   assert.match(await s.page.locator('#resetMsg').innerText(), /draft/i);
@@ -298,11 +301,19 @@ test('Reset everything asks first; Cancel keeps drafts, the waiting queue and th
   await s.ctx.close();
 });
 
+test('help keeps only the how-to: no Reset, token or Versions link', async () => {
+  const s = await open('services');
+  await s.page.click('#helpBtn');
+  for (const id of ['#reset', '#tokUse', '#ghIn', '#verOpen']) assert.strictEqual(await s.page.locator('#help ' + id).count(), 0, id);
+  await s.ctx.close();
+});
+
 test('Publish without a token asks for one and writes nothing', async () => {
   const s = await open('services', { token: false });
   await edit(s);
   await s.page.click('#publish');
   await s.page.locator('#tokField').waitFor();
+  assert.strictEqual(await s.page.locator('#acctCard').isVisible(), true);
   assert.strictEqual(s.gh.commits.length, 0);
   await s.ctx.close();
 });

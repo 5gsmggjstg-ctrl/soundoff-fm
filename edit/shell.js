@@ -41,7 +41,7 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#helpBtn', '#help']];
+var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
@@ -327,10 +327,14 @@ function storeToken(t, auth) {
   lostSignIn = false; refreshToken(); pubLabel();
 }
 function clearToken() { try { localStorage.removeItem(TOKEN); localStorage.removeItem(AUTH); } catch (e) { /* ignore */ } refreshToken(); }
-function refreshToken() { $('#tokOut').hidden = !getToken(); $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID'; }
+function refreshToken() {
+  var on = !!getToken(); $('#tokOut').hidden = !on;
+  $('#acctLg').textContent = on ? 'Account' : 'Sign in'; $('#acctSh').textContent = on ? '●' : '○';
+  $('#acctBtn').setAttribute('aria-label', on ? 'Account' : 'Sign in'); $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID';
+}
 function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
 function needToken() {
-  if ($('#help').hidden) $('#helpBtn').click();
+  if ($('#acctCard').hidden) $('#acctBtn').click();
   $('#tokRow').hidden = false; tokMsg('Paste a GitHub token for ' + G.OWNER + ' to publish.'); $('#tokField').focus();
 }
 $('#tokUse').onclick = function () { $('#tokRow').hidden = !$('#tokRow').hidden; tokMsg(''); if (!$('#tokRow').hidden) $('#tokField').focus(); };
@@ -1009,7 +1013,6 @@ function restore(from, v) {
 $('#verTest').onclick = function () { verOf = 'test'; drawVersions(); };
 $('#verLive').onclick = function () { verOf = 'live'; drawVersions(); };
 $('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) drawVersions(); });
-$('#verOpen').onclick = function () { $('#verBtn').click(); }; // narrow phones keep Versions in the ? card
 
 new ResizeObserver(lay).observe(stage);
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');

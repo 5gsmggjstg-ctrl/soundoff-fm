@@ -164,6 +164,7 @@ test('unknown page shows the page list; Styles and help cards toggle; reset clea
   await page.click('#helpBtn');
   assert.ok(!(await page.isVisible('#ts')) && await page.isVisible('#help'));
   await page.evaluate(() => { localStorage.setItem('sof-edit-x', '1'); localStorage.setItem('keep', '1'); });
+  await page.click('#acctBtn');
   await page.click('#reset'); // asks first
   await page.locator('#resetCard').waitFor();
   await Promise.all([page.waitForNavigation(), page.click('#resetGo')]);

@@ -156,6 +156,8 @@ test('phone: #addBtn is "+", and the top-right pill stays inside a 390px viewpor
   assert.ok(r2.r <= 390, 'pill with the Saved note ' + JSON.stringify(r2));
   const h = await s.page.$eval('#addBtn', (e) => e.getBoundingClientRect().height);
   assert.ok(h >= 39.5);
+  const ah = await s.page.$eval('#acctBtn', (e) => ({ h: e.getBoundingClientRect().height, t: e.innerText.trim(), a: e.getAttribute('aria-label') }));
+  assert.ok(ah.h >= 39.5 && ah.t === '●' && ah.a === 'Account', 'account button ' + JSON.stringify(ah));
   await s.page.click('#addBtn');
   assert.ok(await s.page.$eval('#add', (e) => !e.hidden));
   const c = await s.page.$eval('#add', (e) => { const q = e.getBoundingClientRect(); return { l: q.left, r: q.right }; });
