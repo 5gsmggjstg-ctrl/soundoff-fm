@@ -125,8 +125,11 @@ function buildEntrance(el) {
     '<p class="note">The whole timeline and the curve are in the Page panel (tap empty canvas).</p>';
   var put = function () {
     var f = frameApi(), s = state(); if (!f || !s || !s.en) return;
-    var d = Number($$(el, '[data-en=d]').value), t = Number($$(el, '[data-en=t]').value);
-    f.setEn(s.ids[0], { d: isFinite(d) ? d : s.en.d, t: isFinite(t) ? t : s.en.t });
+    var val = function (k, from, min) { // an empty or invalid field keeps what the block has; never below min
+      var raw = String($$(el, '[data-en=' + k + ']').value).trim(), n = Number(raw);
+      return raw === '' || !isFinite(n) ? from : Math.max(min, n);
+    };
+    f.setEn(s.ids[0], { d: val('d', s.en.d, 0), t: val('t', s.en.t, 50) });
     f.replay();
   };
   el.addEventListener('change', function (e) { if (e.target.matches('input[data-en]')) put(); });

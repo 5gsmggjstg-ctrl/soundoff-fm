@@ -189,6 +189,15 @@ for (const env of ['desktop', 'phone']) {
     await tap(s, '#ib [data-en="d"]');
     await s.page.keyboard.press('Control+A'); await s.page.keyboard.type('350'); await s.page.keyboard.press('Tab');
     assert.deepStrictEqual((await state(s)).page.en.process, { d: 350, t: 400 });
+    await tap(s, '#ib [data-en="d"]');
+    await s.page.keyboard.press('Control+A'); await s.page.keyboard.press('Backspace'); await s.page.keyboard.press('Tab');
+    assert.deepStrictEqual((await state(s)).page.en.process, { d: 350, t: 400 }, 'an empty field keeps the value');
+    await tap(s, '#ib [data-en="t"]');
+    await s.page.keyboard.press('Control+A'); await s.page.keyboard.type('10'); await s.page.keyboard.press('Tab');
+    assert.deepStrictEqual((await state(s)).page.en.process, { d: 350, t: 50 }, 'duration is at least 50');
+    await tap(s, '#ib [data-en="d"]');
+    await s.page.keyboard.press('Control+A'); await s.page.keyboard.type('-20'); await s.page.keyboard.press('Tab');
+    assert.deepStrictEqual((await state(s)).page.en.process, { d: 0, t: 50 }, 'delay is at least 0');
     await tap(s, '#ib [data-en="off"]');
     assert.ok(!(await state(s)).page.en, 'Remove drops the entrance');
     await s.page.waitForFunction(() => !document.querySelector('#ib [data-en="d"]'));

@@ -103,3 +103,40 @@ test('desktop: a drag-selection in the text then a click on Bold applies to thos
   assert.ok((await text(s, P)).includes('<a href="mailto:a@b.co">curated</a>'), await text(s, P));
   await s.ctx.close();
 });
+
+test('desktop: Escape in the Link field goes back to the text with its words still highlighted', async () => {
+  const s = await open({ viewport: { width: 1600, height: 1100 } });
+  await enter(s, 'click');
+  await pick(s, 'Music');
+  await press(s, '#ib .lnkr input', 'click');
+  assert.strictEqual(await s.page.evaluate(() => document.activeElement.matches('#ib .lnkr input')), true);
+  await s.page.keyboard.type('x');
+  await s.page.keyboard.press('Escape');
+  assert.strictEqual(await focused(s), P, 'focus is back in the text');
+  assert.strictEqual(await s.fr.evaluate(() => getSelection().toString()), 'Music', 'and so is the selection');
+  assert.strictEqual(await s.fr.evaluate(() => !!SOFframe.editing()), true, 'Escape in the field does not leave editing');
+  await s.page.keyboard.press('Control+b');
+  assert.ok((await text(s, P)).includes('<b>Music</b>'), 'typing keys act on those words');
+  await s.ctx.close();
+});
+
+test('desktop: words that already hold an Info label cannot get a second one (no label inside a label)', async () => {
+  const s = await open({ viewport: { width: 1600, height: 1100 } });
+  await enter(s, 'click');
+  await pick(s, 'Music');
+  await s.page.waitForSelector('#ib [data-a=tipadd]:not([hidden])');
+  await s.page.fill('#ib [data-r=addbox] textarea', 'one');
+  await press(s, '#ib [data-a=tipadd]', 'click');
+  await s.fr.waitForFunction((id) => !!document.querySelector('[data-b="' + id + '"] span[data-tip]'), P);
+  // a selection from before the labelled word to after it
+  await s.fr.evaluate((id) => {
+    const b = document.querySelector('[data-b="' + id + '"]'), sp = b.querySelector('span[data-tip]'), r = document.createRange();
+    r.setStart(sp.previousSibling, Math.max(0, sp.previousSibling.nodeValue.length - 3)); r.setEnd(sp.nextSibling, 5);
+    const g = getSelection(); g.removeAllRanges(); g.addRange(r);
+  }, P);
+  await s.page.waitForSelector('#ib [data-r=nest]:not([hidden])');
+  assert.strictEqual(await s.page.$eval('#ib [data-a=tipadd]', (e) => e.disabled), true, 'the button is off');
+  assert.strictEqual(await s.fr.evaluate((id) => SOFframe.textAct('tipadd', 'two'), P), false, 'and the action refuses');
+  assert.strictEqual(await s.fr.evaluate((id) => document.querySelectorAll('[data-b="' + id + '"] [data-tip] [data-tip]').length + document.querySelectorAll('[data-b="' + id + '"] span[data-tip]').length, P), 1);
+  await s.ctx.close();
+});

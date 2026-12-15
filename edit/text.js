@@ -85,9 +85,11 @@ function textState() {
   return {
     id: editId, name: bs ? bs.name : 'Block', al: U.fmtOf(editId).al || null,
     b: state('b'), i: state('i'), u: state('u'), accent: state('accent'), link: !!a, href: a ? a.getAttribute('href') : '',
-    words: !!(r && !r.collapsed), tip: tp ? tp.getAttribute('data-tip') : null // tip: the Info label of the words the caret or selection is in
+    words: !!(r && !r.collapsed), nested: nestsTip(r), tip: tp ? tp.getAttribute('data-tip') : null // tip: the Info label of the words the caret or selection is in
   };
 }
+/* the highlighted words already hold (all or part of) a label: a second label there would nest one in the other */
+function nestsTip(r) { return !!(r && !r.collapsed && r.cloneContents().querySelector('[data-tip]')); }
 /* the labelled words (a span with data-tip inside the text) that hold the selection, or null */
 function tipAtSel() {
   var r = curRange() || saved; if (!r || !tgt) return null;
@@ -124,7 +126,7 @@ function clear() {
 function tipAdd(v) {
   v = String(v || '').trim();
   var r = curRange() || saved;
-  if (!v || !r || r.collapsed || tipAtSel()) return false;
+  if (!v || !r || r.collapsed || tipAtSel() || nestsTip(r)) return false;
   tgt.focus({ preventScroll: true }); sel().removeAllRanges(); sel().addRange(r);
   var sp = d.createElement('span'); sp.setAttribute('data-tip', v);
   try { try { r.surroundContents(sp); } catch (x) { sp.appendChild(r.extractContents()); r.insertNode(sp); } } catch (e) { return false; }
@@ -188,6 +190,7 @@ function act(a, v) {
     U.setFmt([editId], { al: U.fmtOf(editId).al === al ? null : al });
     return true;
   }
+  if (a === 'focus') { restore(); return true; } // Escape in the panel's Link field: back to the text with its selection
   restore();
   d.execCommand('styleWithCSS', false, false);
   if (a === 'b') d.execCommand('bold'); else if (a === 'i') d.execCommand('italic'); else if (a === 'u') d.execCommand('underline');

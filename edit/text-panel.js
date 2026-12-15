@@ -44,7 +44,7 @@ function buildLink(el) {
   S.focusLinkField = function () { if (S.mode() === 'typing' && document.body.contains(inp)) { inp.focus(); inp.select(); } };
   inp.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); $$(el, '[data-a=linkok]').click(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); inp.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); inp.blur(); run('focus'); }
   });
 }
 function drawLink(el, s) {
@@ -58,7 +58,7 @@ function drawLink(el, s) {
 var addBox = null, editBox = null;
 function buildInfo(el) {
   el.innerHTML = '<div data-r="none" class="empty">Highlight some words in the page to give them their own label.</div>' +
-    '<div data-r="add"><div data-r="addbox"></div><div class="btnrow"><button type="button" class="chip w pri" data-a="tipadd">Add label to words</button></div></div>' +
+    '<div data-r="add"><div data-r="addbox"></div><p class="note" data-r="nest" hidden>These words already hold a label. Pick words without one, or remove that label first.</p><div class="btnrow"><button type="button" class="chip w pri" data-a="tipadd">Add label to words</button></div></div>' +
     '<div data-r="edit"><div data-r="editbox"></div><div class="btnrow"><button type="button" class="chip w dang" data-a="tipdel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Remove label</button></div></div>';
   addBox = window.SOFinfo.box($$(el, '[data-r=addbox]'), 'What should these words explain?', 'Info label for the highlighted words');
   editBox = window.SOFinfo.box($$(el, '[data-r=editbox]'), 'Label text', 'Info label of these words');
@@ -67,6 +67,7 @@ function buildInfo(el) {
 }
 function drawInfo(el, s) {
   var edit = s.tip != null, add = !edit && s.words;
+  $$(el, '[data-r=nest]').hidden = !s.nested; $$(el, '[data-a=tipadd]').disabled = !!s.nested;
   $$(el, '[data-r=none]').hidden = edit || add; $$(el, '[data-r=add]').hidden = !add; $$(el, '[data-r=edit]').hidden = !edit;
   if (edit) editBox.set(s.tip);
 }
