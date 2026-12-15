@@ -152,7 +152,7 @@ function inInfo(el) { return !!el && !!el.closest('#info'); }
 function plus(tb, u) {
   var v = SH && SH.visible && SH.visible(), id = v ? (sel.length === 1 ? sel[0] : null) : (addFor || hov), el = id && byId(id);
   if (!el || !inInfo(el)) { addFor = null; return; }
-  if (v && !tb) return;
+  if (v && (!tb || menuOpen)) return; // the ⋯ sheet sits above the bar and would sit under the +
   var z = zoom(), r = docRect(el), nx = el.nextElementSibling, s = 24 / z;
   var gap = nx && nx.hasAttribute('data-b') ? Math.max(0, Math.min(40 / z, docRect(nx).t - r.b)) : 12 / z;
   var cx = r.l, cy = r.b + gap / 2;

@@ -54,6 +54,16 @@ test('phone: block bar is one row docked above the zoom pill and clear of the bl
   await s.ctx.close();
 });
 
+test('phone: no + is drawn while the menu sheet is open, so it cannot steal taps from the sheet', async () => {
+  const s = await open();
+  await select(s, 'process');
+  await s.fr.waitForSelector('#sof-ad');
+  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a=more]').click());
+  await s.fr.waitForSelector('#sof-mn button');
+  assert.strictEqual(await s.fr.$$eval('#sof-ad', (e) => e.length), 0);
+  await s.ctx.close();
+});
+
 test('phone: the menu is a sheet above the bar, every item on screen, and Delete works with a real tap', async () => {
   const s = await open();
   await select(s, 'process');
