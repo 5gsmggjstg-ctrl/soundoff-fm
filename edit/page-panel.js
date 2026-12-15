@@ -49,6 +49,7 @@ function buildHover(el) {
 }
 function drawHover(el, site) {
   var ix = site.ix || {}, h = ix.hover || 'fill';
+  if (h === 'glow') h = 'fill'; // no glow button: show Fill pressed, the model stays until a button is picked
   [].forEach.call(el.querySelectorAll('[data-hover]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-hover') === h)); });
   var r = $('#ixMs'); r.value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = r.value + 'ms'; fillR(r);
 }

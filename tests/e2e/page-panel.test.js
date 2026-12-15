@@ -128,3 +128,47 @@ test('phone: sections fold with a tap on the title inside the sheet, and the fol
   assert.strictEqual(await s.page.$eval('#ib>.sec[data-k="type"]>h3', (e) => e.getAttribute('aria-expanded')), 'false');
   await s.ctx.close();
 });
+
+test('phone: every visible button, input and grip in the sheet is at least 40px tall, with every Page section open', async () => {
+  const s = await open('phone');
+  await s.page.$$eval('#ib>.sec.closed>h3 .t', (t) => t.forEach((e) => e.click()));
+  assert.strictEqual(await s.page.$$eval('#ib>.sec.closed', (x) => x.length), 0, 'all sections open');
+  const small = await s.page.$$eval('#ib button, #ib input, #ib .grip', (els) => els
+    .filter((e) => e.offsetParent && !(e.type === 'range') && e.getBoundingClientRect().height > 0)
+    .map((e) => ({ n: e.tagName + '.' + e.className + '#' + e.id, h: e.getBoundingClientRect().height }))
+    .filter((r) => r.h < 40 - 0.01));
+  assert.deepStrictEqual(small, [], 'controls under 40px: ' + JSON.stringify(small));
+  const bar = await s.page.$eval('#ib .tlx .rw:not(.rul) .bar', (e) => { const r = getComputedStyle(e, '::before'); return parseFloat(r.height) || 0; });
+  assert.ok(bar >= 40, 'timeline bar hit area is ' + bar);
+  await s.ctx.close();
+});
+
+test('phone: a section moves with a real drag on its grip, renumbers, and keeps the order across a reload', async () => {
+  const s = await open('phone');
+  const order = () => s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k')));
+  const nums = () => s.page.$$eval('#ib>.sec>h3 b', (x) => x.map((d) => d.textContent));
+  await s.page.$$eval('#ib>.sec:not(.closed)>h3 .t', (t) => t.forEach((e) => e.click())); // fold all so the drag stays on screen
+  assert.deepStrictEqual(await order(), ['type', 'hover', 'entrance', 'margins']);
+  await s.page.$eval('#ib>.sec:first-of-type .grip', (e) => e.scrollIntoView({ block: 'center' }));
+  const g = await s.page.locator('#ib>.sec:first-of-type .grip').boundingBox();
+  const x = g.x + g.width / 2, y = g.y + g.height / 2;
+  await s.page.mouse.move(x, y); await s.page.mouse.down();
+  await s.page.mouse.move(x, y + 120, { steps: 12 }); await s.page.mouse.up();
+  const after = await order();
+  assert.notStrictEqual(after[0], 'type', 'the first section moved down: ' + after);
+  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04']);
+  assert.deepStrictEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit-sections')).order.page), after);
+  await s.page.reload();
+  await s.page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  assert.deepStrictEqual(await order(), after, 'order kept after a reload');
+  await s.ctx.close();
+});
+
+test('desktop: a page whose hover is glow shows Fill pressed and keeps glow in the model', async () => {
+  const s = await open('desktop');
+  await s.fr.evaluate(() => SOFframe.setIx({ hover: 'glow' }, false));
+  await s.page.evaluate(() => SOFinsp.refresh());
+  assert.strictEqual(await s.page.getAttribute('#ib [data-hover="fill"]', 'aria-pressed'), 'true');
+  assert.strictEqual((await site(s)).ix.hover, 'glow');
+  await s.ctx.close();
+});
