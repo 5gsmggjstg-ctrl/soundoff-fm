@@ -61,7 +61,7 @@ test('desktop: double-click enters editing; the inspector switches to Typing; Do
   await enter(s, P);
   assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').getAttribute('contenteditable'), P), 'true');
   for (const a of ['b', 'i', 'u', 'accent', 'linkok', 'clear', 'al-left', 'al-center', 'al-right', 'done']) assert.ok(await has(s, a), a);
-  assert.deepStrictEqual(await s.page.evaluate(() => [document.querySelector('#kick').textContent, document.querySelector('#ttl').textContent]), ['Typing', 'Bodytext']);
+  assert.deepStrictEqual(await s.page.evaluate(() => [document.querySelector('#kick').textContent, document.querySelector('#ttl').textContent]), ['Typing', 'Body text']);
   assert.strictEqual(await s.page.evaluate(() => [].map.call(document.querySelectorAll('#ib>.sec>h3 .t'), (t) => t.textContent).join()), 'Format,Link,Info label');
   assert.ok(await s.page.evaluate(() => /Highlight some words/.test(document.querySelector('#ib').textContent)), 'Info label placeholder');
   assert.ok(!(await has(s, 'up')), 'no Block panel controls while typing');

@@ -97,6 +97,42 @@ for (const [label, vp] of Object.entries(SIZES)) {
   });
 }
 
+test('phone: every inspector input, textarea and select is 16px or larger (iOS zooms the page into smaller ones) in the Page, Block and Typing panels', async () => {
+  const s = await open(null, 'phone');
+  const small = () => s.page.$$eval('#ib input:not([type=range]):not([type=checkbox]):not([type=radio]), #ib textarea, #ib select', (es) => es.map((e) => [e.className || e.type || e.tagName, parseFloat(getComputedStyle(e).fontSize)]).filter((x) => x[1] < 16));
+  const count = () => s.page.$$eval('#ib input, #ib textarea, #ib select', (es) => es.length);
+  await inspector(s.page);
+  assert.ok((await count()) > 0, 'Page panel has fields');
+  assert.deepStrictEqual(await small(), [], 'Page panel');
+  await selectBlock(s, 'process');
+  assert.ok((await count()) > 0, 'Block panel has fields');
+  assert.deepStrictEqual(await small(), [], 'Block panel');
+  await s.fr.evaluate(() => SOFframe.select([]));
+  await s.fr.evaluate(() => SOFframe.select(['a-sound-identity-for']));
+  await s.page.waitForFunction(() => document.querySelector('#kick').textContent === 'Block');
+  await s.page.waitForTimeout(450);
+  await s.page.click('#ib [data-a=edit]');
+  await s.page.waitForSelector('#ib [data-a=done]');
+  assert.ok((await count()) > 0, 'Typing panel has fields');
+  assert.deepStrictEqual(await small(), [], 'Typing panel');
+  await s.ctx.close();
+});
+
+test('phone: dragging the closed sheet by its header starts where it sits (no jump), also with a home-indicator inset', async () => {
+  const s = await open(null, 'phone');
+  await s.page.evaluate(() => { document.querySelector('#insp').style.setProperty('--closed', 'calc(96px + 30px)'); }); // stands in for env(safe-area-inset-bottom)
+  await s.page.waitForTimeout(450);
+  const top0 = (await rect(s.page, '#insp')).t;
+  const hd = await rect(s.page, '#ih');
+  await s.page.mouse.move(hd.l + 100, hd.t + 20);
+  await s.page.mouse.down();
+  await s.page.mouse.move(hd.l + 100, hd.t + 20 - 12);
+  const top1 = (await rect(s.page, '#insp')).t;
+  assert.ok(Math.abs(top1 - (top0 - 12)) <= 1.5, 'the sheet follows the finger from where it sat: ' + top0 + ' -> ' + top1);
+  await s.page.mouse.up();
+  await s.ctx.close();
+});
+
 test('desktop 1280 keeps the top bar across the top, the inspector at the right holding the Page sections', async () => {
   const b = await browser();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });

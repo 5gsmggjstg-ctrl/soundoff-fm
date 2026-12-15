@@ -71,7 +71,7 @@ test('desktop: Bold on three blocks sets fmt.b on all and shows on both screens'
   await sel(s, ids);
   assert.ok(!(await has(s, 'up')), 'mixed styles hide size');
   assert.strictEqual(await s.page.textContent('#kick'), 'Selection');
-  assert.strictEqual(await s.page.textContent('#ttl'), 'Mixed× 3');
+  assert.strictEqual(await s.page.textContent('#ttl'), 'Mixed × 3');
   assert.ok(await act(s, 'b'));
   const m = await st(s);
   ids.forEach((i) => assert.strictEqual(m.page.fmt[i].b, true));

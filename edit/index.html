@@ -125,7 +125,7 @@ iframe{display:block;border:0;background:#000}
 .sv{right:12px;top:calc(100% + 6px)}
 .pad{padding:22px 22px calc(150px + env(safe-area-inset-bottom))}
 body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
-.insp{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:12;width:auto;max-height:calc(100dvh - 150px);border:1px solid var(--ln2);border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -20px 50px #000c;transform:translateY(calc(100% - 96px - env(safe-area-inset-bottom)));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.insp{--closed:calc(96px + env(safe-area-inset-bottom));position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:12;width:auto;max-height:calc(100dvh - 150px);border:1px solid var(--ln2);border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -20px 50px #000c;transform:translateY(calc(100% - var(--closed)));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .insp.open{transform:none}.insp.drag{transition:none}
 .insp.blk{max-height:min(46dvh,calc(100dvh - 150px))}
 .insp.typ,.insp.kbl{transform:none;max-height:max(140px,min(calc(var(--vvh,100dvh) - 170px),calc(var(--vvh,100dvh) * .62)))} /* a field has the keyboard: the sheet grows to the room above it, and scrolls inside */
@@ -145,6 +145,7 @@ body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 .insp .stp button{width:40px;height:40px}
 .insp input[type=range]{height:40px}
 .insp .grab{height:40px}.insp .grab::after{top:18px}
+.insp .num,.insp input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),.insp textarea,.insp select{font-size:16px} /* under 16px iOS zooms the page on focus */
 .insp .num,.insp .chip,.insp .sg button,.insp .fld{min-height:40px}.insp .num{height:40px}.insp .chip{height:40px}
 .insp .sec h3 .grip{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0;margin-right:-8px}
 .insp .tlx .rw{min-height:40px;padding-right:14px}.insp .tlx .rul{min-height:20px}.insp .tlx .tn{min-height:40px}

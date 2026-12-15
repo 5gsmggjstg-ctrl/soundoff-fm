@@ -26,7 +26,9 @@ function set(on) {
 var drag = null;
 function down(e) {
   if (!phone() || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  drag = { y: e.clientY, dy: 0, h: el.offsetHeight };
+  var pr = document.createElement('div'); // how far down "closed" sits: the CSS's --closed (it holds the home indicator's inset)
+  pr.style.cssText = 'position:absolute;visibility:hidden;height:var(--closed)'; el.appendChild(pr);
+  drag = { y: e.clientY, dy: 0, shown: pr.offsetHeight }; pr.remove();
   try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* synthetic pointer */ }
 }
 function move(e) {
@@ -34,7 +36,7 @@ function move(e) {
   drag.dy = e.clientY - drag.y;
   if (Math.abs(drag.dy) < 8) return;
   el.classList.add('drag');
-  var from = opened ? 0 : el.offsetHeight - 78, y = Math.max(0, Math.min(el.offsetHeight - 78, from + drag.dy));
+  var max = Math.max(0, el.offsetHeight - drag.shown), y = Math.max(0, Math.min(max, (opened ? 0 : max) + drag.dy));
   el.style.transform = 'translateY(' + y + 'px)';
 }
 function up() {
@@ -127,7 +129,7 @@ window.SOFinsp = {
   isOpen: function () { return !phone() || opened; },
   setHeader: function (k, t, more) { // more: a dimmer tail after the title ("× 3")
     kick.textContent = k; ttl.textContent = t; ttl.title = t + (more ? ' ' + more : '');
-    if (more) { var m = document.createElement('em'); m.textContent = more; ttl.appendChild(m); }
+    if (more) { var m = document.createElement('em'); m.textContent = ' ' + more; ttl.appendChild(m); }
   }
 };
 sync();
