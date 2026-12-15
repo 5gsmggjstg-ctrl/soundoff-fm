@@ -7,7 +7,7 @@
 'use strict';
 var el = document.getElementById('insp'), grab = document.getElementById('grab'), head = document.getElementById('ih'),
   body = document.getElementById('ib'), kick = document.getElementById('kick'), ttl = document.getElementById('ttl');
-var mq = matchMedia('(max-width:600px)'), opened = false;
+var mq = matchMedia('(max-width:600px)'), opened = false, locked = false; // locked: Typing mode keeps the sheet open above the keyboard
 var phone = function () { return mq.matches; };
 
 function sync() {
@@ -17,7 +17,7 @@ function sync() {
   window.dispatchEvent(new Event('sof-insp'));
 }
 function set(on) {
-  if (!phone() || on === opened) return;
+  if (!phone() || on === opened || locked) return;
   opened = on;
   if (on && window.SOFshell && SOFshell.closeCards) SOFshell.closeCards(); // one sheet at a time
   sync();
@@ -48,7 +48,7 @@ function up() {
   n.addEventListener('pointerup', up); n.addEventListener('pointercancel', function () { drag = null; el.classList.remove('drag'); el.style.transform = ''; });
 });
 grab.addEventListener('click', function (e) { if (e.detail === 0) set(!opened); }); // keyboard: Enter/Space on the handle
-mq.addEventListener('change', function () { opened = false; el.style.transform = ''; sync(); });
+mq.addEventListener('change', function () { opened = locked && phone();  el.style.transform = ''; sync(); });
 
 /* ---- sections ---- */
 var SEC_KEY = 'sof-edit-sections'; // {order: {mode: [ids]}, closed: {mode: {id: true}}}; the old card's plain list of titles is dropped
@@ -107,7 +107,7 @@ body.addEventListener('pointerdown', function (e) {
     x.style.transform = '';
     var p = x.previousElementSibling, n = x.nextElementSibling, mid = ev.clientY - y0 + top0 + x.offsetHeight / 2;
     if (p && mid < p.getBoundingClientRect().top + p.offsetHeight / 2) body.insertBefore(x, p);
-    else if (n && mid > n.getBoundingClientRect().top + n.offsetHeight / 2) body.insertBefore(n, x);
+    else if (n && n.classList.contains('sec') && mid > n.getBoundingClientRect().top + n.offsetHeight / 2) body.insertBefore(n, x);
     x.style.transform = 'translateY(' + (ev.clientY - y0 - (x.getBoundingClientRect().top - top0)) + 'px)';
   };
   var up = function () {
@@ -122,6 +122,7 @@ body.addEventListener('pointerdown', function (e) {
 window.SOFinsp = {
   body: body, render: render, refresh: refresh,
   open: function () { set(true); },
+  lock: function (on) { locked = on && phone(); if (locked && !opened) { opened = true; if (window.SOFshell && SOFshell.closeCards) SOFshell.closeCards(); } sync(); },
   close: function () { set(false); },
   isOpen: function () { return !phone() || opened; },
   setHeader: function (k, t, more) { // more: a dimmer tail after the title ("× 3")

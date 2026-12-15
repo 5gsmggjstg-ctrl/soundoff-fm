@@ -30,7 +30,7 @@ async function open(files) {
   return { ctx, page, fr, gh };
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
-/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
+/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing the Typing panel's buttons answer in the same place */
 const ids = (s) => s.fr.evaluate(() => SOFframe.blocks());
 async function toScreen(s, x, y) {
   const o = await s.page.evaluate(() => { const r = document.querySelector('#fr').getBoundingClientRect(); return { l: r.left, t: r.top, z: SOFshell.zoom }; });
@@ -138,7 +138,7 @@ test('Undo restores text (and Redo reapplies it)', async () => {
   await s.page.mouse.dblclick(c.x, c.y);
   await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
   await s.page.keyboard.type(' HELLO');
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="done"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a="done"]').click());
   await s.page.waitForFunction(() => !document.querySelector('#undo').disabled);
   const edited = await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').innerHTML, P);
   assert.ok(edited.includes('HELLO'));

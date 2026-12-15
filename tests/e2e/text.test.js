@@ -27,7 +27,7 @@ async function open(env) {
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const editing = (s) => s.fr.evaluate(() => SOFframe.editing());
-/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
+/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing the Typing panel's buttons answer in the same place */
 const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
 const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
 /* select the first occurrence of `word` inside block id */
@@ -56,15 +56,19 @@ async function enter(s, id) {
 }
 const text = async (s, id) => (await st(s)).text[id];
 
-test('desktop: double-click enters editing; text toolbar replaces the block toolbar; Done restores it', async () => {
+test('desktop: double-click enters editing; the inspector switches to Typing; Done restores the Block panel', async () => {
   const s = await open(ENVS.desktop);
   await enter(s, P);
   assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').getAttribute('contenteditable'), P), 'true');
-  for (const a of ['b', 'i', 'u', 'accent', 'link', 'clear', 'al-left', 'al-center', 'al-right', 'done']) assert.ok(await has(s, a), a);
-  assert.ok(await s.fr.evaluate(() => !!document.querySelector('#sof-tb [data-a=done]')), 'the text bar is up while typing');
+  for (const a of ['b', 'i', 'u', 'accent', 'linkok', 'clear', 'al-left', 'al-center', 'al-right', 'done']) assert.ok(await has(s, a), a);
+  assert.deepStrictEqual(await s.page.evaluate(() => [document.querySelector('#kick').textContent, document.querySelector('#ttl').textContent]), ['Typing', 'Bodytext']);
+  assert.strictEqual(await s.page.evaluate(() => [].map.call(document.querySelectorAll('#ib>.sec>h3 .t'), (t) => t.textContent).join()), 'Format,Link,Info label');
+  assert.ok(await s.page.evaluate(() => /Highlight some words/.test(document.querySelector('#ib').textContent)), 'Info label placeholder');
+  assert.ok(!(await has(s, 'up')), 'no Block panel controls while typing');
+  assert.strictEqual(await s.fr.$('#sof-tb'), null, 'no floating text bar');
   assert.ok(await act(s, 'done'));
   assert.strictEqual(await editing(s), null);
-  assert.ok(!(await s.fr.$('#sof-tb')), 'Done takes the text bar away');
+  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#kick').textContent), 'Block');
   assert.ok(await has(s, 'up'), 'the Block panel is still there');
   assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').hasAttribute('contenteditable'), P), false);
   await s.ctx.close();
@@ -115,20 +119,16 @@ test('link field: https auto-prefix with target/rel, mailto prefix without, Remo
   const s = await open(ENVS.desktop);
   await enter(s, P);
   await pick(s, P, 'Music');
-  assert.ok(await act(s, 'link'));
-  await s.fr.waitForSelector('#sof-tb input');
-  await s.fr.fill('#sof-tb input', 'soundoff.fm');
+  await s.page.fill('#ib .lnkr input', 'soundoff.fm');
   assert.ok(await act(s, 'linkok'));
   let t = await text(s, P);
   assert.ok(t.includes('<a href="https://soundoff.fm" target="_blank" rel="noopener noreferrer">Music</a>'), t);
   await pick(s, P, 'curated');
-  assert.ok(await act(s, 'link'));
-  await s.fr.fill('#sof-tb input', 'hi@soundoff.fm');
-  await s.fr.press('#sof-tb input', 'Enter');
+  await s.page.fill('#ib .lnkr input', 'hi@soundoff.fm');
+  await s.page.press('#ib .lnkr input', 'Enter');
   t = await text(s, P);
   assert.ok(t.includes('<a href="mailto:hi@soundoff.fm">curated</a>'), t);
   await pick(s, P, 'Music');
-  assert.ok(await act(s, 'link'));
   assert.ok(await act(s, 'unlink'));
   assert.ok(!(await text(s, P)).includes('https://soundoff.fm'));
   await s.ctx.close();
@@ -156,7 +156,7 @@ test('align centre sets shared fmt.al on both screens; heading Enter blocked, pa
   let m = await st(s);
   assert.strictEqual(m.page.fmt[P].al, 'center');
   assert.strictEqual(await editing(s), P);
-  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a=al-center]').getAttribute('aria-pressed')), 'true');
+  assert.strictEqual(await s.page.getAttribute('#ib [data-a=al-center]', 'aria-pressed'), 'true');
   await pick(s, P, 'Music');
   await s.fr.evaluate(() => { const g = getSelection(); g.collapseToEnd(); });
   await s.page.keyboard.press('Enter');

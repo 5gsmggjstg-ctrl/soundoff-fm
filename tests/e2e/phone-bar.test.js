@@ -130,21 +130,23 @@ test('phone: the + menu is full height and an item takes a real tap', async () =
   await s.ctx.close();
 });
 
-test('phone: the typing bar is full height and its buttons take real taps', async () => {
+test('phone: the Typing sheet controls are 40px and take real taps (no floating bar)', async () => {
   const s = await open();
   await select(s, 'process');
   await tapShell(s, '#ib [data-a=edit]');
-  await s.fr.waitForSelector('#sof-tb [data-a=done]');
-  await s.page.waitForTimeout(150);
-  assert.ok(await screenH(s.fr, '#sof-tb') >= 40, 'typing bar height ' + await screenH(s.fr, '#sof-tb'));
-  const done = await tapPoint(s.page, '#sof-tb [data-a=done]');
-  assert.ok(done.hit, 'Done is not what a tap at its centre hits');
-  await s.page.mouse.click(done.x, done.y);
-  await s.fr.waitForFunction(() => !document.querySelector('#sof-tb [data-a=done]'));
+  await s.page.waitForSelector('#ib [data-a=done]');
+  await s.page.waitForTimeout(450);
+  assert.strictEqual(await s.fr.$('#sof-tb'), null, 'no floating text bar');
+  assert.strictEqual(await s.page.textContent('#kick'), 'Typing');
+  const hs = await s.page.$$eval('#ib button, #ib input, #grab', (bs) => bs.filter((e) => e.offsetParent).map((e) => ({ a: e.getAttribute('data-a') || e.id || e.tagName, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width })));
+  assert.ok(hs.length >= 10, 'controls ' + JSON.stringify(hs));
+  hs.forEach((b) => assert.ok(b.h >= 40 && b.w >= 40 - 0.5 || b.a === 'INPUT', b.a + ' too small ' + b.w + 'x' + b.h));
+  await tapShell(s, '#ib [data-a=done]');
+  await s.fr.waitForFunction(() => !SOFframe.editing());
   await s.ctx.close();
 });
 
-test('phone: the typing bar docks above the on-screen keyboard (a smaller visual viewport)', async () => {
+test('phone: the Typing sheet docks above the on-screen keyboard (a smaller visual viewport)', async () => {
   /* Playwright cannot open the iOS keyboard; stand in a visual viewport whose height we set, as the keyboard would */
   const b = await browser();
   const ctx = await b.newContext(Object.assign({}, devices['iPhone 13']));
@@ -167,22 +169,26 @@ test('phone: the typing bar docks above the on-screen keyboard (a smaller visual
   const s = { ctx, page, fr };
   await select(s, 'process');
   await tapShell(s, '#ib [data-a=edit]');
-  await fr.waitForSelector('#sof-tb [data-a=done]');
-  const before = await screenRect(page, '#sof-tb');
+  await page.waitForSelector('#ib [data-a=done]');
+  await page.waitForTimeout(450);
+  const before = await shellRect(page, '#insp');
   const kbTop = await page.evaluate(() => innerHeight) - 336; // an iPhone 13 keyboard is about 336 px tall
-  assert.ok(before.b > kbTop, 'the test needs the bar to start under where the keyboard goes ' + JSON.stringify(before));
+  assert.ok(before.b > kbTop, 'the test needs the sheet to start under where the keyboard goes ' + JSON.stringify(before));
   await page.evaluate(() => window.fakeKeyboard(336));
-  await fr.waitForFunction((k) => {
-    const f = parent.document.querySelector('#fr').getBoundingClientRect(), r = document.querySelector('#sof-tb').getBoundingClientRect();
-    return f.top + r.bottom * parent.SOFshell.zoom <= k;
-  }, kbTop, { timeout: 3000 });
-  assert.ok(await fr.$('#sof-tb [data-a=done]'), 'still typing');
+  await page.waitForFunction((k) => document.querySelector('#insp').getBoundingClientRect().bottom <= k + 0.5, kbTop, { timeout: 3000 });
+  await page.waitForTimeout(450);
+  assert.ok(await fr.evaluate(() => !!SOFframe.editing()), 'still typing');
+  const done = await shellRect(page, '#ib [data-a=done]');
+  assert.ok(done.b <= kbTop && done.t >= 0, 'Done is above the keyboard ' + JSON.stringify(done));
+  const sheetTop0 = (await shellRect(page, '#insp')).t;
   const vb = await page.evaluate(() => document.querySelector('#fr').getBoundingClientRect().top + SOFshell.visible().b * SOFshell.zoom);
-  assert.ok(Math.abs(vb - (kbTop - 4)) < 1, 'visible() stops at the keyboard: ' + vb);
+  assert.ok(vb <= sheetTop0 + 1, 'visible() stops above the sheet and keyboard: ' + vb + ' ' + sheetTop0);
+  const vh = await page.evaluate(() => { const v = SOFshell.visible(); return (v.b - v.t) * SOFshell.zoom; });
+  assert.ok(vh >= 40, 'room is left to see the text being typed: ' + vh);
+  const blk = await page.evaluate(() => { const f = document.querySelector('#fr').getBoundingClientRect(), r = document.querySelector('#fr').contentWindow.document.querySelector('[data-b=process]').getBoundingClientRect(); return { b: f.top + r.bottom * SOFshell.zoom, t: f.top + r.top * SOFshell.zoom }; });
+  const sheetTop = (await shellRect(page, '#insp')).t;
+  assert.ok(blk.b <= sheetTop + 1 && blk.t >= 0, 'the text being typed is not under the sheet ' + JSON.stringify(blk));
   await page.evaluate(() => window.fakeKeyboard(0));
-  await fr.waitForFunction((k) => {
-    const f = parent.document.querySelector('#fr').getBoundingClientRect(), r = document.querySelector('#sof-tb').getBoundingClientRect();
-    return f.top + r.bottom * parent.SOFshell.zoom > k;
-  }, kbTop, { timeout: 3000 });
+  await page.waitForFunction((k) => document.querySelector('#insp').getBoundingClientRect().bottom > k + 20, kbTop, { timeout: 3000 });
   await ctx.close();
 });

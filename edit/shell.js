@@ -54,7 +54,7 @@ S.visible = function () {
   var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), zm = $('.zm').getBoundingClientRect(), ins = $('#insp').getBoundingClientRect();
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
   var vv = window.visualViewport, kb = vv ? vv.offsetTop + vv.height : Infinity; // iOS: the on-screen keyboard shrinks the visual viewport, not the layout one
-  var it = window.SOFinsp && SOFinsp.isOpen() ? innerHeight - $('#insp').offsetHeight : ins.top; // an open sheet slides up: use where it ends, not where it is mid-slide
+  var it = window.SOFinsp && SOFinsp.isOpen() && !$('#insp').classList.contains('typ') ? innerHeight - $('#insp').offsetHeight : ins.top; // an open sheet slides up: use where it ends, not where it is mid-slide
   var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, it - 4, sh - 4, kb - 4);
   return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
 };
@@ -792,11 +792,11 @@ fr.addEventListener('load', function () {
 /* ---- cards ---- */
 var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
 S.frameApi = frameApi;
-/* The inspector's mode, decided here and nowhere else: Block while blocks are selected, else Page. Each mode's panel file registers
+/* The inspector's mode, decided here and nowhere else: Typing while a block's text is being edited, else Block while blocks are selected, else Page. Each mode's panel file registers
    S.panels[mode] = {head() -> [kicker, title, tail], key() -> string, show()}: show() renders the sections, and runs again only when key()
-   changes (a different kind of block, a section that appears or goes), so a control in use is not rebuilt. Typing mode joins here. */
+   changes (a different kind of block, a section that appears or goes), so a control in use is not rebuilt. */
 S.panels = {};
-S.mode = function () { var f = S.ready && frameApi(); return f && f.selected().length ? 'block' : 'page'; };
+S.mode = function () { var f = S.ready && frameApi(); return f && f.editing && f.editing() ? 'typing' : f && f.selected().length ? 'block' : 'page'; };
 var shown = '', autoOpen = false;
 S.head = function () { var p = S.panels[S.mode()], h = p && window.SOFinsp && p.head(); if (h) SOFinsp.setHeader(h[0], h[1], h[2]); };
 S.drawPage = function () { // every model, selection or screen change comes here
@@ -809,7 +809,24 @@ S.drawPage = function () { // every model, selection or screen change comes here
 /* Selecting blocks opens the phone sheet on the Block panel (after the double-tap window, so a double-tap to type still lands on the block
    and a drag is not interrupted); leaving the selection closes it again if the selection opened it. */
 var openT = 0;
-S.typing = function (on) { if (on && narrow() && window.SOFinsp) { clearTimeout(openT); autoOpen = false; SOFinsp.close(); } }; // typing in a block: the sheet folds down
+/* Typing starts or ends (SOFframe.host.typing). Phone: the sheet stays open in its compact Typing form just above the on-screen keyboard
+   (kbSync), and folds down again when typing ends. */
+S.typing = function (on) {
+  clearTimeout(openT); autoOpen = false;
+  var I = window.SOFinsp, ph = narrow() && !!I;
+  $('#insp').classList.toggle('typ', on && ph);
+  if (ph) { if (on) I.lock(true); else { I.lock(false); I.close(); } }
+  S.kbSync();
+  S.drawPage();
+};
+S.textChanged = function () { if (S.mode() === 'typing') SOFinsp.refresh(); }; // the selection moved: Bold, Link ... follow it
+S.focusLink = function () { if (S.focusLinkField) S.focusLinkField(); }; // set by the Typing panel
+/* Phone: lift the sheet by the height the on-screen keyboard takes off the visual viewport (a fixed box stays under it on iOS). */
+S.kbSync = function () {
+  var vv = window.visualViewport, i = $('#insp'), typ = i.classList.contains('typ');
+  var kb = typ && vv ? Math.max(0, Math.round(innerHeight - vv.offsetTop - vv.height)) : 0;
+  i.style.setProperty('--kb', kb + 'px'); S.kb = kb;
+};
 S.selChanged = function () {
   var was = shown.split('|')[0] || 'page';
   S.drawPage();
@@ -827,7 +844,7 @@ S.selChanged = function () {
 /* ---- cards ---- (the page panel, the old Styles card, lives in page-panel.js and the inspector) */
 function sheetSync() { // phone: shrink the board above an open sheet (a card, or the inspector opened)
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], ph = narrow();
-  var h = !ph ? 0 : open ? $(open[1]).offsetHeight : window.SOFinsp && SOFinsp.isOpen() ? $('#insp').offsetHeight : 0;
+  var h = !ph ? 0 : open ? $(open[1]).offsetHeight : window.SOFinsp && SOFinsp.isOpen() ? $('#insp').offsetHeight + (S.kb || 0) : 0;
   document.body.classList.toggle('sheet', h > 0);
   document.body.style.setProperty('--sh', h + 'px');
   try { var fa = fr.contentWindow.SOFframe; if (h && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
@@ -934,6 +951,7 @@ $('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) draw
 new ResizeObserver(lay).observe(stage);
 if (window.visualViewport) { // phone: the keyboard opening or closing moves the bottom of the visible board; the docked bar follows it
   var vvB = null, vvMove = function () {
+    S.kbSync(); sheetSync();
     var v = S.visible(), b = v && Math.round(v.b);
     if (b === vvB) return; vvB = b;
     try { var fa = fr.contentWindow.SOFframe; if (v && fa) fa.redraw(); } catch (e) { /* frame not ready */ }

@@ -1,19 +1,17 @@
 /* In-frame text editing (injected after frame.js): double-tap/click or the Edit button turns a text block
-   contenteditable and swaps the block toolbar for a text toolbar. Result lands in SOFframe.state().text[id]
+   contenteditable and the inspector switches to Typing mode (edit/text-panel.js; this file has the commands, the panel only draws them
+   and calls F.textAct / F.textState). Result lands in SOFframe.state().text[id]
    (innerHTML of the data-b element, editing attributes removed) for serialize.applyTextEdits.
    Output uses <b> <i> <u> <a> and span.accent only. */
 (function () {
 'use strict';
 var F = window.SOFframe, U = F.ui, d = document, W = window;
-var editId = null, el = null, tgt = null, bar = null, linking = null, range = null, last = null, down = null, rt = 0;
-var ORANGE = 'orangered';
+var editId = null, el = null, tgt = null, saved = null, last = null, down = null, rt = 0;
 
 var css = d.createElement('style'); css.id = 'sof-text-css';
 css.textContent =
   '[contenteditable=true]{-webkit-user-select:text!important;user-select:text!important;cursor:text!important;outline:none}' +
-  '[data-b]:is([contenteditable=true],:has([contenteditable=true])){touch-action:auto!important;cursor:text!important;outline:1px solid rgba(61,139,255,.6)!important}' +
-  '#sof-tb input{width:200px;min-height:40px;box-sizing:border-box;padding:0 8px;font:inherit;color:#000;background:#fff;border:1px solid #bbb;border-radius:8px;-webkit-user-select:text;user-select:text}' +
-  '#sof-tb .ac{color:' + ORANGE + ';font-weight:700}';
+  '[data-b]:is([contenteditable=true],:has([contenteditable=true])){touch-action:auto!important;cursor:text!important;outline:1px solid rgba(61,139,255,.6)!important}';
 d.head.appendChild(css);
 
 function sel() { return W.getSelection(); }
@@ -54,7 +52,8 @@ function edit(id, body) {
   [].forEach.call(tgt.querySelectorAll('button,svg,.n'), function (b) { b.setAttribute('contenteditable', 'false'); });
   tgt.setAttribute('contenteditable', 'true'); tgt.setAttribute('spellcheck', 'false');
   editId = id;
-  if (U.host && U.host.typing) U.host.typing(true); // phone: the sheet gets out of the way of the text bar and the keyboard
+  saved = null;
+  if (U.host && U.host.typing) U.host.typing(true); // the shell's inspector switches to Typing mode
   tgt.focus({ preventScroll: true });
   var r = d.createRange(); r.selectNodeContents(tgt); r.collapse(false);
   sel().removeAllRanges(); sel().addRange(r);
@@ -65,38 +64,34 @@ function end() {
   commit();
   [].forEach.call(el.querySelectorAll('[contenteditable],[spellcheck]'), function (x) { x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); });
   tgt.removeAttribute('contenteditable'); tgt.removeAttribute('spellcheck');
-  editId = el = tgt = bar = linking = range = null;
+  editId = el = tgt = saved = null;
   if (d.activeElement && d.activeElement.blur) d.activeElement.blur();
   sel().removeAllRanges();
+  if (U.host && U.host.typing) U.host.typing(false);
   F.redraw();
 }
 
-/* ---- toolbar ---- */
+/* ---- state for the inspector ---- */
 function state(a) {
   if (a === 'accent') { var n = selEl(); return !!(n && inside(n) && n.closest('.accent')); }
   if (a === 'link') { var m = selEl(); return !!(m && inside(m) && m.closest('a')); }
   try { return d.queryCommandState({ b: 'bold', i: 'italic', u: 'underline' }[a]); } catch (e) { return false; }
 }
-function textBar() {
-  var al = U.fmtOf(editId).al, h;
-  if (linking) {
-    h = '<input type="text" inputmode="url" placeholder="' + (range ? 'https://… or name@mail' : 'Select the words first') + '" aria-label="Link address" value="' + linking.value.replace(/"/g, '&quot;') + '">' +
-      U.btn('linkok', 'Apply') + U.btn('unlink', 'Remove') + U.btn('linkx', '✕', 'Cancel');
-  } else {
-    h = U.btn('b', '<b>B</b>', 'Bold', state('b')) + U.btn('i', '<i>I</i>', 'Italic', state('i')) + U.btn('u', '<u>U</u>', 'Underline', state('u')) +
-      U.btn('accent', '<span class="ac">A</span>', 'Orange accent', state('accent')) + U.btn('link', 'Link', 'Link', state('link')) + U.btn('clear', 'Clear', 'Clear formatting') +
-      '<span class="sp"></span>' + U.btn('al-left', '⇤', 'Align left', al === 'left') + U.btn('al-center', '↔', 'Centre', al === 'center') + U.btn('al-right', '⇥', 'Align right', al === 'right') +
-      '<span class="sp"></span>' + U.btn('done', 'Done');
-  }
-  bar = d.createElement('div'); bar.id = 'sof-tb'; bar.innerHTML = h; U.ov.appendChild(bar);
-  U.place(bar, U.docRect(el));
-  if (linking) { var inp = bar.querySelector('input'); inp.addEventListener('input', function () { linking.value = inp.value; }); if (linking.focus) inp.focus(); }
+/* A plain snapshot for the Typing panel (null when not typing). The panel's own field takes focus while a link is typed, so the last
+   selection made in the text is kept (saved) and the commands that need it use that. */
+function textState() {
+  if (!editId) return null;
+  var r = curRange() || saved, n = selEl(), a = n && inside(n) && n.closest('a'), bs = F.blockState && F.blockState();
+  return {
+    id: editId, name: bs ? bs.name : 'Block', al: U.fmtOf(editId).al || null,
+    b: state('b'), i: state('i'), u: state('u'), accent: state('accent'), link: !!a, href: a ? a.getAttribute('href') : '',
+    words: !!(r && !r.collapsed)
+  };
 }
 function pressed() {
-  if (!bar || linking) return;
-  ['b', 'i', 'u', 'accent', 'link'].forEach(function (a) {
-    var b = bar.querySelector('[data-a="' + a + '"]'); if (b) b.setAttribute('aria-pressed', state(a));
-  });
+  if (!editId) return;
+  var r = curRange(); if (r) saved = r.cloneRange();
+  if (U.host && U.host.textChanged) U.host.textChanged();
 }
 
 /* ---- actions ---- */
@@ -119,68 +114,57 @@ function clear() {
   hit.forEach(unwrap);
   prune();
 }
-function openLink() {
-  var r = curRange(), n = selEl(), a = n && inside(n) && n.closest('a');
-  range = r && (!r.collapsed || a) ? r.cloneRange() : null;
-  linking = { value: a ? a.getAttribute('href') : '', focus: true };
-  F.redraw();
+function restore() { // back in the text with the selection the writer had made there
+  tgt.focus({ preventScroll: true });
+  if (!curRange() && saved) { sel().removeAllRanges(); sel().addRange(saved); }
 }
-function applyLink() {
-  var u = (linking && linking.value || '').trim();
-  if (!u || !range) { linking = null; F.redraw(); return; }
+function openLink() { var r = curRange(); if (r) saved = r.cloneRange(); if (U.host && U.host.focusLink) U.host.focusLink(); } // Ctrl/Cmd+K: the panel's address field takes over
+function applyLink(u) {
+  u = (u || '').trim();
+  var r = curRange() || saved;
+  if (!u || !r || (r.collapsed && !(selEl() && selEl().closest('a')))) return false;
   if (!/^(https?:|mailto:|tel:|\/|#)/i.test(u)) u = (/@/.test(u) && !/\//.test(u) ? 'mailto:' : 'https://') + u;
   tgt.focus({ preventScroll: true });
-  sel().removeAllRanges(); sel().addRange(range);
+  sel().removeAllRanges(); sel().addRange(r);
   var n = selEl(), a = n && n.closest('a');
   if (a && tgt.contains(a)) a.setAttribute('href', u); else d.execCommand('createLink', false, u);
   [].forEach.call(tgt.querySelectorAll('a'), function (x) {
     if (x.getAttribute('href') !== u) return;
     if (/^https?:/i.test(u)) { x.setAttribute('target', '_blank'); x.setAttribute('rel', 'noopener noreferrer'); } else { x.removeAttribute('target'); x.removeAttribute('rel'); }
   });
-  linking = null; range = null; commit(); F.redraw();
+  commit(); F.redraw();
+  return true;
 }
 function unlink() {
-  var wasR = range; linking = null; range = null;
-  tgt.focus({ preventScroll: true });
-  if (wasR) { sel().removeAllRanges(); sel().addRange(wasR); }
+  restore();
   var r = curRange();
   [].slice.call(tgt.querySelectorAll('a')).forEach(function (a) { if (!r || r.intersectsNode(a)) unwrap(a); });
   commit(); F.redraw();
 }
-function act(a) {
-  if (a === 'done') return end();
-  if (a === 'linkx') { linking = null; range = null; tgt.focus({ preventScroll: true }); return F.redraw(); }
-  if (a === 'linkok') return applyLink();
-  if (a === 'unlink') return unlink();
-  if (a === 'link') return openLink();
+/* The commands the Typing panel (and the keyboard shortcuts) run. 'link' takes the address in v. */
+function act(a, v) {
+  if (!editId) return false;
+  if (a === 'done') { end(); return true; }
+  if (a === 'link') return applyLink(v);
+  if (a === 'unlink') { unlink(); return true; }
   if (a.indexOf('al-') === 0) {
     var al = a.slice(3);
-    return U.setFmt([editId], { al: U.fmtOf(editId).al === al ? null : al });
+    U.setFmt([editId], { al: U.fmtOf(editId).al === al ? null : al });
+    return true;
   }
-  tgt.focus({ preventScroll: true });
+  restore();
   d.execCommand('styleWithCSS', false, false);
   if (a === 'b') d.execCommand('bold'); else if (a === 'i') d.execCommand('italic'); else if (a === 'u') d.execCommand('underline');
-  else if (a === 'accent') accent(); else if (a === 'clear') clear(); else return;
+  else if (a === 'accent') accent(); else if (a === 'clear') clear(); else return false;
   commit(); F.redraw();
+  return true;
 }
 
 /* ---- events ---- */
-U.ov.addEventListener('mousedown', function (e) { // keep the editor's selection when pressing toolbar buttons
-  if (editId && e.target.closest && e.target.closest('#sof-tb') && e.target.tagName !== 'INPUT') e.preventDefault();
-});
-U.ov.addEventListener('click', function (e) {
-  var b = editId && e.target.closest && e.target.closest('#sof-tb [data-a]');
-  if (b && !b.disabled) { e.stopPropagation(); act(b.getAttribute('data-a')); }
-}, true);
 d.addEventListener('input', function (e) { if (editId && tgt.contains(e.target)) commit(); }, true);
 d.addEventListener('selectionchange', pressed);
 d.addEventListener('keydown', function (e) {
   if (!editId) return;
-  if (e.target && e.target.tagName === 'INPUT') {
-    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); applyLink(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); act('linkx'); }
-    return;
-  }
   var m = e.metaKey || e.ctrlKey, k = (e.key || '').toLowerCase();
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); return; }
   if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!plain()) d.execCommand('insertLineBreak'); return; }
@@ -226,5 +210,6 @@ F.edit = edit;
 F.endEdit = end;
 F.flushEdit = function () { if (editId) commit(); }; // push the in-progress edit into the model without ending it
 F.editing = function () { return editId; };
-F.textBar = textBar;
+F.textState = textState;
+F.textAct = act;
 })();

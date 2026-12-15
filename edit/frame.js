@@ -55,17 +55,10 @@ edit.textContent = 'html{touch-action:pan-x pan-y}' +
   '#sof-ov .mq{position:absolute;border:1px solid ' + BLUE + ';background:rgba(61,139,255,.12)}' +
   '#sof-ov .rz{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:auto;cursor:ew-resize;touch-action:none}' +
   '#sof-ov .rz::after{content:"";position:absolute;left:15px;top:15px;width:10px;height:10px;background:' + BLUE + ';border:2px solid #fff}' +
-  '#sof-tb{position:absolute;width:max-content;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px;pointer-events:auto;transform-origin:0 0;' +
-  'font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
-  '#sof-tb button{min-width:40px;min-height:40px;padding:0 8px;font:inherit;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}' +
-  '#sof-tb button:hover,#sof-tb button[aria-pressed=true]{background:#e8e8e8}' +
-  '#sof-tb .sp{width:1px;align-self:stretch;margin:4px 2px;background:#ddd}' +
   '#sof-ad{position:absolute;box-sizing:border-box;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;font:700 18px/1 "Courier Prime",monospace;color:#000;background:orangered;border:0;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}' +
   '#sof-ad.sof-ph::after{content:"";position:absolute;inset:calc(-8px / var(--z,1))}' +
   '#sof-am{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;padding:4px;pointer-events:auto;transform-origin:0 0;font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
   '#sof-am button{flex:none;min-height:40px;padding:0 12px;font:inherit;text-align:left;white-space:nowrap;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}#sof-am button:hover{background:#e8e8e8}#sof-am.sof-ph{height:auto;overflow-y:auto;touch-action:pan-y}#sof-am.sof-ph button{min-height:44px}' +
-  '#sof-tb.sof-ph{height:auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;scrollbar-width:none;touch-action:pan-x}#sof-tb.sof-ph::-webkit-scrollbar{display:none}' +
-  '#sof-tb.sof-ph>*{flex:none}' +
   '#sof-gd .g{position:absolute;background:' + YELLOW + '}';
 d.head.appendChild(edit);
 var live = d.createElement('style'); live.id = 'sof-live';
@@ -132,7 +125,7 @@ function draw() {
   rects.forEach(function (r) { box('sb', r, 3); });
   if (drag && drag.moved) return;
   var u = rects.length && union(rects);
-  if (window.SOFframe.editing && window.SOFframe.editing()) { if (rects.length) window.SOFframe.textBar(); return; }
+  if (window.SOFframe.editing && window.SOFframe.editing()) { return; } // typing: the inspector's Typing panel has the commands
   if (rects.length && sel.length === 1) {
     var h = d.createElement('i'); h.className = 'rz';
     h.style.left = u.r + 3 + 'px'; h.style.top = (u.t + u.b) / 2 + 'px';
@@ -431,7 +424,7 @@ d.addEventListener('pointerdown', function (e) {
     if (nTouch > 1) { endDrag(false); mq = null; return; }
   }
   if (nTouch > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  if (e.target.closest && e.target.closest('#sof-tb,#sof-ad,#sof-am')) return;
+  if (e.target.closest && e.target.closest('#sof-ad,#sof-am')) return;
   if (addFor) { addFor = null; draw(); }
   var ed = window.SOFframe.editing && window.SOFframe.editing(), ee = ed && byId(ed);
   if (ee && ee.contains(e.target)) return; // text editing: native caret and selection, no drag

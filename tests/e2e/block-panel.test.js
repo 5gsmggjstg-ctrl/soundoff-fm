@@ -103,7 +103,7 @@ for (const env of ['desktop', 'phone']) {
     await tap(s, A('b'));
     assert.ok(!(await state(s)).page.fmt['a-sound-identity-for'].b, 'Bold toggles off');
     await tap(s, A('edit'));
-    await s.fr.waitForSelector('#sof-tb [data-a=done]');
+    await s.page.waitForSelector('#ib [data-a=done]');
     assert.ok(await s.fr.evaluate(() => !!SOFframe.editing()), 'Edit text enters typing');
     await s.ctx.close();
   });

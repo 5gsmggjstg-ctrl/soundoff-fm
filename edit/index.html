@@ -122,6 +122,10 @@ body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 .insp{position:fixed;left:0;right:0;bottom:0;z-index:12;width:auto;max-height:calc(100dvh - 150px);border:1px solid var(--ln2);border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -20px 50px #000c;transform:translateY(calc(100% - 96px - env(safe-area-inset-bottom)));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .insp.open{transform:none}.insp.drag{transition:none}
 .insp.blk{max-height:min(46dvh,calc(100dvh - 150px))}
+.insp.typ{bottom:var(--kb,0px);transform:none;max-height:min(140px,30dvh)}
+.insp.typ .sec{padding:8px 20px 10px}.insp.typ .sec h3{margin-bottom:6px}.insp.typ .ih{height:46px}
+.insp.typ .grab{display:none}.insp.typ .ih{padding-top:8px;padding-right:110px;cursor:default}.insp.typ .ih h2::after{display:none}
+.insp.typ .done{position:absolute;right:12px;top:6px;bottom:auto;z-index:2;padding:0;background:none}.insp.typ .done .chip{width:auto;height:40px;padding:0 20px}
 .insp .grab{display:block;flex:none;width:100%;height:22px;background:none;border:0;position:relative;touch-action:none}
 .insp .grab::after{content:'';position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:#3a3a3a}
 .ih{padding:0 20px 10px;height:54px;overflow:hidden;cursor:pointer;touch-action:none}.ih h2{line-height:1.2}
@@ -191,6 +195,13 @@ input[type=range]::-moz-range-progress{height:3px;border-radius:3px;background:v
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6.5px;border-radius:50%;background:#fff;border:3px solid var(--o);box-shadow:0 2px 6px #0008}
 input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--o)}
 .btnrow{display:flex;gap:8px;margin-top:10px}
+.chip.acc{color:var(--o)}.chip.acc[aria-pressed=true]{background:var(--o);border-color:var(--o);color:#000}
+.fld{width:100%;box-sizing:border-box;padding:9px 10px;background:#0d0d0d;border:1px solid var(--ln2);border-radius:10px;color:#f2f2f2;font:inherit;font-size:16px;line-height:1.35;transition:border-color .15s}
+.fld:focus{outline:0;border-color:var(--o)}.fld::placeholder{color:#4d4d4d}
+.lnkr{display:flex;gap:6px}.lnkr .fld{flex:1;min-width:0;min-height:40px}
+.empty{padding:14px;border:1px dashed var(--ln2);border-radius:11px;color:var(--dim);font-size:12px;line-height:1.5}
+.done{position:sticky;bottom:0;padding:14px 20px;background:linear-gradient(transparent,#070707 30%)}
+.done .chip{width:100%;height:44px}
 .note{margin:10px 0 0;color:var(--dim);font-size:12px;line-height:1.5}
 .bzw{display:flex;gap:12px;align-items:stretch}
 #bz{width:150px;height:150px;flex:none;background:#0b0b0b;border:1px solid var(--ln);border-radius:10px;touch-action:none}
@@ -262,4 +273,5 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 <script src="shell.js"></script>
 <script src="page-panel.js"></script>
 <script src="block-panel.js"></script>
+<script src="text-panel.js"></script>
 </body></html>

@@ -52,7 +52,7 @@ async function ready(s) {
   await s.page.evaluate(() => SOFshell.pinch(1, 640, 400));
   return s;
 }
-/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
+/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing the Typing panel's buttons answer in the same place */
 const select = (s, id) => s.fr.evaluate((i) => SOFframe.select([i]), id);
 const links = (s) => s.fr.evaluate(() => [].map.call(document.querySelectorAll('link[rel=stylesheet][href*="design/"]'), (l) => ({ href: l.getAttribute('href'), disabled: l.disabled || !l.sheet || l.sheet.disabled })));
 /* left offset of step-live from step-listen (its untouched sibling), and the same in the knockout clone */

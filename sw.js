@@ -10,7 +10,7 @@
 var CACHE = 'sof-edit-v19';
 var EDITOR = [
   '/edit/', '/edit/index.html', '/edit/edit.webmanifest',
-  '/edit/shell.js', '/edit/insp.js', '/edit/page-panel.js', '/edit/block-panel.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js',
+  '/edit/shell.js', '/edit/insp.js', '/edit/page-panel.js', '/edit/block-panel.js', '/edit/text-panel.js', '/edit/frame.js', '/edit/text.js', '/edit/history.js',
   '/edit/lib/store.js', '/edit/lib/model.js', '/edit/lib/serialize.js', '/edit/lib/struct.js', '/edit/lib/snap.js', '/edit/lib/github.js',
   '/fonts/courier-prime-400-latin.woff2', '/fonts/courier-prime-700-latin.woff2',
   '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'
