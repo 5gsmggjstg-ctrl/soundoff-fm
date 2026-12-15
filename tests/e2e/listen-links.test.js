@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { devices } = require('playwright');
-const { serve, browser, mockGitHub, inspector, SITE } = require('../helpers.js');
+const { serve, browser, mockGitHub, SITE } = require('../helpers.js');
 
 let srv;
 test.before(async () => { srv = await serve(SITE); });
@@ -70,11 +70,6 @@ async function type(s, q, text, leave) {
   if (text) await s.page.keyboard.type(text); else await s.page.keyboard.press('Backspace');
   if (leave !== false) await s.page.keyboard.press('Tab');
 }
-const toScreen = async (s, x, y) => {
-  const o = await s.page.evaluate(() => { const r = document.querySelector('#fr').getBoundingClientRect(); return { l: r.left, t: r.top, z: SOFshell.zoom }; });
-  return { x: o.l + x * o.z, y: o.t + y * o.z };
-};
-/* the screen point inside a frame element (scrolled into view first) */
 
 const F = (k) => '#ib>.sec[data-k=listen] input[data-ls=' + k + ']';
 const A = (href, text) => '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';

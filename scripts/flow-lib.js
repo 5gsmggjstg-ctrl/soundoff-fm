@@ -71,7 +71,7 @@ async function dragBlock(s, id, dx, dy) {
     await s.page.mouse.move(a.x + 2, a.y + 1); await s.page.mouse.move(to.x, to.y, { steps: 8 }); await s.page.mouse.up();
   }
 }
-/* typing buttons are the text bar's (#sof-tb); block actions are the inspector's Block panel */
+/* the typing buttons and the block actions are both the inspector's (Typing and Block panels) */
 const pick = (s, id, word) => s.fr.evaluate(([id, w]) => {
   const el = document.querySelector('[data-b="' + id + '"]');
   const tw = document.createTreeWalker(el, 4); let n;

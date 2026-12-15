@@ -485,9 +485,10 @@ test('design changed on GitHub after open: Publish anyway merges: main\'s other 
   assert.strictEqual(sj.styles.desktop.heading, 36); assert.strictEqual(sj.ix.hoverMs, 250);
   assert.ok(s.gh.files['design/site.css'].includes('font-size:36px'));
   assert.ok(s.gh.files['services.html'].includes('Edited headline.'));
-  // the editor now shows what is live
-  assert.deepStrictEqual(await s.fr.evaluate(() => SOFframe.state().page.desktop['step-rotate']), { x: 12, y: 3 });
-  assert.strictEqual(await s.fr.evaluate(() => SOFframe.state().site.styles.desktop.heading), 36);
+  // the editor now shows what is live (the frame loads it a moment after the toast)
+  await s.page.waitForFunction(() => { const f = document.querySelector('#fr').contentWindow; try { const st = f.SOFframe.state(); return JSON.stringify(st.page.desktop['step-rotate']) === '{"x":12,"y":3}' && st.site.styles.desktop.heading === 36; } catch (e) { return false; } }, null, { timeout: 8000 });
+  assert.deepStrictEqual(await s.page.evaluate(() => document.querySelector('#fr').contentWindow.SOFframe.state().page.desktop['step-rotate']), { x: 12, y: 3 });
+  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#fr').contentWindow.SOFframe.state().site.styles.desktop.heading), 36);
   assert.strictEqual(await dirty(s), false);
   await s.ctx.close();
 });

@@ -28,8 +28,8 @@ async function open(env) {
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const editing = (s) => s.fr.evaluate(() => SOFframe.editing());
 /* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing the Typing panel's buttons answer in the same place */
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
-const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
+const act = (s, a) => s.fr.evaluate((x) => { const b = parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
+const has = (s, a) => s.fr.evaluate((x) => { const b = parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
 /* select the first occurrence of `word` inside block id */
 const pick = (s, id, word) => s.fr.evaluate(([id, w]) => {
   const el = document.querySelector('[data-b="' + id + '"]');
