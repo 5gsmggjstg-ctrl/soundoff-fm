@@ -192,7 +192,11 @@ test('+ Add is disabled, and says why, on a page with no #info .wrap (Home); it 
     await s.page.evaluate((x) => { location.hash = x; }, '#' + h);
     await s.page.waitForFunction((x) => SOFshell.page === x && SOFshell.ready, h, { timeout: 8000 });
   };
+  await s.page.click('#addBtn');
+  assert.ok(await s.page.$eval('#add', (e) => !e.hidden));
   await go('test/index');
+  assert.ok(await s.page.$eval('#add', (e) => e.hidden), 'the + Add card stayed open on Home');
+  assert.strictEqual(await s.page.$eval('#addBtn', (e) => e.getAttribute('aria-expanded')), 'false');
   const b = await s.page.$eval('#addBtn', (e) => ({ d: e.disabled, t: e.title }));
   assert.ok(b.d, '+ Add is still enabled on Home');
   assert.match(b.t, /Nothing can be added on this page/);

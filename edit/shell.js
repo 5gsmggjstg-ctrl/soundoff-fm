@@ -124,7 +124,7 @@ function addSync() {
   var doc = null; try { doc = S.ready && fr.contentDocument; } catch (e) { /* frame not ready */ }
   var ok = !!(doc && doc.querySelector('#info .wrap')), b = $('#addBtn');
   b.disabled = !ok; b.title = ok ? 'Add a block' : 'Nothing can be added on this page';
-  if (!ok && !$('#add').hidden) b.click();
+  if (!ok && !$('#add').hidden) { $('#add').hidden = true; b.setAttribute('aria-expanded', false); sheetSync(); } // a click would not reach a disabled button
 }
 $('#undo').onclick = function () { S.undo(); };
 $('#redo').onclick = function () { S.redo(); };
