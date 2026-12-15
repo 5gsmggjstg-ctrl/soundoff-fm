@@ -41,7 +41,7 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#helpBtn', '#help']];
+var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
@@ -94,7 +94,18 @@ S.changed = function () { drawStyles(); pill(); saveSoon(); };
 S.histChanged = function () { pill(); saveSoon(); };
 S.undo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.undo(); };
 S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.redo(); };
+/* "Services", "Home · FR"; the test suite's live-page mode shows the raw path */
+function pgName(p) {
+  if (LIVE_OK) return p;
+  var m = /^test\/(fr\/)?(.*)$/.exec(p), n = m[2] === 'index' ? 'Home' : m[2].charAt(0).toUpperCase() + m[2].slice(1);
+  return n + (m[1] ? ' · FR' : '');
+}
+function pgSync() {
+  $('#pgLbl').textContent = S.page ? pgName(S.page) : 'Pages';
+  [].forEach.call($('#pgList').children, function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
 function pill() {
+  pgSync();
   var h = S.ready && frameApi(); h = h && h.history;
   $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
   $('#pubDot').hidden = !isDirty();
@@ -923,6 +934,8 @@ pops.forEach(function (pr) {
     drawStyles(); sheetSync();
   };
 });
+/* Page switcher: choosing a page changes the hash, so the usual page load (and its drafts) takes over */
+$('#pgList').addEventListener('click', function (e) { if (e.target.closest('a')) $('#pgBtn').click(); });
 /* + Add: Text, Heading, Image or Player, below the selected block or at the end of the page */
 $('#add .am').addEventListener('click', function (e) {
   var b = e.target.closest('button[data-k]'), f = frameApi(); if (!b || !f) return;
@@ -943,7 +956,9 @@ $('#resetGo').onclick = function () {
 };
 PAGES.filter(function (p) { return LIVE_OK || isTest(p); }).forEach(function (p) {
   var a = document.createElement('a'); a.href = '#' + p; a.textContent = LIVE_OK ? p : pageName(p.slice(5)); $('#pages').appendChild(a);
+  var b = document.createElement('a'); b.href = '#' + p; b.textContent = pgName(p); $('#pgList').appendChild(b);
 });
+pgSync();
 
 /* ---- Versions: every commit that touched the page on main (test or live), newest first. Restore copies a version into the test
    page (live is untouched until Promote), so going back is always possible and live still has one way in. ---- */

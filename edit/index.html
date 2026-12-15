@@ -36,6 +36,8 @@ iframe{display:block;border:0;background:#000}
 .fl button{min-height:40px;padding:0 14px;font:inherit;color:#ddd;background:none;border:0;border-radius:999px;cursor:pointer}
 .fl button:hover{color:var(--o)}.fl button[aria-pressed=true],.fl button[aria-expanded=true]{background:var(--o);color:#000}
 .fl button:disabled{opacity:.35;cursor:default}.fl button:disabled:hover{color:#ddd}
+.card.pg{right:auto;left:12px}.card .am a{display:flex;align-items:center;min-height:44px;padding:0 12px;color:#eee;text-decoration:none;border-bottom:1px solid #2a2a2a}.card .am a:last-child{border:0}.card .am a[aria-current=page]{color:var(--o)}
+#pgLbl{display:inline-block;max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .tl{top:12px;left:12px}.tr{top:12px;right:12px}
 .card{position:fixed;z-index:8;top:66px;right:12px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 140px);overflow:auto;padding:6px 14px 12px;background:rgba(0,0,0,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid #333;border-radius:16px;box-shadow:0 12px 32px #000a}
 .card details{border-bottom:1px solid #2a2a2a;padding:4px 0}.card details:last-child{border:0}
@@ -98,7 +100,7 @@ body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 .card summary .grip{margin-left:auto;padding:4px 4px 4px 10px;color:#666;cursor:grab;touch-action:none;font-weight:400}
 .card summary .grip:hover{color:orangered}.card details.drag{position:relative;z-index:3;background:#151515;box-shadow:0 10px 30px #000c}
 </style></head><body>
-<div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true" aria-label="Desktop screen"><span class="lg">Desktop</span><span class="sh">Desk</span></button><button id="vPhone" aria-pressed="false" aria-label="Phone screen">Phone</button></div>
+<div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true" aria-label="Desktop screen"><span class="lg">Desktop</span><span class="sh">Desk</span></button><button id="vPhone" aria-pressed="false" aria-label="Phone screen">Phone</button><button id="pgBtn" aria-expanded="false" aria-label="Switch page" title="Switch page"><span id="pgLbl"></span> ▾</button></div>
 <div class="fl tr"><span id="savedLbl" class="sv" hidden aria-live="polite"></span><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)"><span id="pubLbl">Publish</span><i id="pubDot" class="dot" hidden></i></button><button id="publishX" class="pub alt"><span id="pubXLbl">Promote to live</span><i id="pubXDot" class="dot" hidden></i></button><button id="addBtn" aria-expanded="false" aria-label="Add a block" title="Add a block"><span class="lg">+ Add</span><span class="sh">+</span></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="verBtn" aria-expanded="false" aria-label="Versions" title="Versions"><span class="lg">Versions</span><span class="sh">⟲</span></button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
 <div class="card help" id="help" hidden><button type="button" class="x" aria-label="Close">✕</button><b>The art board</b>
 <ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li><li>You edit the test pages. <b>Publish test</b> saves to soundoff.fm/test. <b>Promote to live</b> makes soundoff.fm the same as test. A <span class="y">yellow dot</span> means that one does not have your latest edits yet.</li><li><b>Versions</b> lists every saved version. Restore puts one back on test; live changes only when you Promote.</li></ul>
@@ -106,6 +108,8 @@ body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 <div><button id="ghIn" class="lnk" hidden>Sign in with GitHub</button> <button id="tokUse" class="lnk">Use a token instead</button> <button id="tokOut" class="lnk" hidden>Sign out</button></div>
 <div class="tok" id="tokRow" hidden><input id="tokField" type="password" autocomplete="off" aria-label="GitHub token" placeholder="GitHub token"><button type="button" id="tokSave">Save</button></div><p class="msg" id="tokMsg" hidden></p>
 <button id="reset" class="lnk">Reset everything and sign out</button></div>
+<div class="card pg" id="pgCard" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Pages</b>
+<div class="am" id="pgList"></div></div>
 <div class="card add" id="add" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Add a block</b>
 <div class="am"><button type="button" data-k="text">Text</button><button type="button" data-k="heading">Heading</button><button type="button" data-k="image">Image</button><button type="button" data-k="player">Player</button></div></div>
 <div class="card ts" id="ts" hidden><button type="button" class="x" aria-label="Close">✕</button>
