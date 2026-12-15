@@ -342,5 +342,8 @@ test('every script the editor page loads is in the worker\'s offline list (block
   assert.ok(srcs.includes('/edit/info-label.js'));
   assert.ok(srcs.includes('/edit/preview-panel.js'));
   srcs.forEach((u) => assert.ok(sw.includes("'" + u + "'"), u + ' is not in sw.js EDITOR'));
+  // every font the editor page itself asks for is in the list that must install (EDITOR), not the best-effort one (SITE)
+  const editor = sw.slice(sw.indexOf('var EDITOR'), sw.indexOf('var SITE'));
+  [...html.matchAll(/url\((\/fonts\/[^)]+)\)/g)].forEach((m) => assert.ok(editor.includes("'" + m[1] + "'"), m[1] + ' is not in sw.js EDITOR'));
   assert.ok(sw.includes("var CACHE = 'sof-edit-v19'"), 'CACHE stays v19');
 });
