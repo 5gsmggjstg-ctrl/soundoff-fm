@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub, inspector } = require('../helpers.js');
+const { serve, browser, mockGitHub, inspector, act } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -31,8 +31,6 @@ async function open(files) {
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 /* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
-const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
 const ids = (s) => s.fr.evaluate(() => SOFframe.blocks());
 async function toScreen(s, x, y) {
   const o = await s.page.evaluate(() => { const r = document.querySelector('#fr').getBoundingClientRect(); return { l: r.left, t: r.top, z: SOFshell.zoom }; });

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub, inspector } = require('../helpers.js');
+const { serve, browser, mockGitHub, inspector, act } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
 const ROOT = require('../helpers').SITE;
@@ -53,8 +53,6 @@ async function ready(s) {
   return s;
 }
 /* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
-const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
 const select = (s, id) => s.fr.evaluate((i) => SOFframe.select([i]), id);
 const links = (s) => s.fr.evaluate(() => [].map.call(document.querySelectorAll('link[rel=stylesheet][href*="design/"]'), (l) => ({ href: l.getAttribute('href'), disabled: l.disabled || !l.sheet || l.sheet.disabled })));
 /* left offset of step-live from step-listen (its untouched sibling), and the same in the knockout clone */

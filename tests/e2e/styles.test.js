@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { devices } = require('playwright');
-const { serve, browser, inspector } = require('../helpers.js');
+const { serve, browser, inspector, act, has } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -28,8 +28,6 @@ async function open(env, hash) {
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const sel = (s, ids) => s.fr.evaluate((i) => SOFframe.select(i), ids);
 /* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
-const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
 const addText = async (s) => { await s.page.click('#addBtn'); await s.page.click('#add [data-k=text]'); };
 const cs = (s, q, prop) => s.fr.evaluate(([q, p]) => getComputedStyle(document.querySelector(q))[p], [q, prop]);
 const B = (id) => 'body>main#info [data-b="' + id + '"]';

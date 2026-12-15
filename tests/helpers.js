@@ -212,4 +212,7 @@ async function inspector(page) {
     await page.waitForTimeout(450); // the sheet slides up
   }
 }
-module.exports = { serve, browser, closeBrowser, mockGitHub, SITE, menuItem, inspector };
+/* Inspector/text-bar button helpers: act() presses a visible, enabled [data-a] button (false if absent, disabled or hidden); has() only checks it */
+const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
+const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
+module.exports = { serve, browser, closeBrowser, mockGitHub, SITE, menuItem, inspector, act, has };

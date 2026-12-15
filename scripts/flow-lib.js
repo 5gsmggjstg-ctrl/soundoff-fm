@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { devices } = require('playwright');
-const { browser, mockGitHub } = require('../tests/helpers.js');
+const { browser, mockGitHub, act } = require('../tests/helpers.js');
 
 const ROOT = process.env.SOF_SITE || path.join(__dirname, '..'); /* tests point this at their frozen fixture site */
 const HEAD_ID = 'process', P = 'a-sound-identity-for';
@@ -72,7 +72,6 @@ async function dragBlock(s, id, dx, dy) {
   }
 }
 /* typing buttons are the text bar's (#sof-tb); block actions are the inspector's Block panel */
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
 const pick = (s, id, word) => s.fr.evaluate(([id, w]) => {
   const el = document.querySelector('[data-b="' + id + '"]');
   const tw = document.createTreeWalker(el, 4); let n;
