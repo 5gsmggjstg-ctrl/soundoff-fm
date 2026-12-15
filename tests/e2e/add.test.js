@@ -18,7 +18,7 @@ async function open(opts) {
   await ctx.addInitScript(() => { try { localStorage.setItem('sof-edit-token', 'tok'); } catch (e) { /* ignore */ } });
   const page = await ctx.newPage();
   const gh = await mockGitHub(page, {
-    'test/services.html': read('test/services.html'), 'test/info.html': read('test/info.html'),
+    'test/services.html': read('test/services.html'), 'test/info.html': read('test/info.html'), 'test/index.html': read('test/index.html'),
     'test/design/services.css': HEADER, 'test/design/site.css': HEADER, 'test/design/site.json': '{"v":1}\n',
   });
   await page.goto(srv.url + '/edit/#test/services');
@@ -182,5 +182,38 @@ test('no + or menu element is written into the published HTML', async () => {
   const html = s.gh.files['test/services.html'];
   assert.ok(html.includes('data-b="new-text"'), 'the new block is published');
   assert.ok(!/sof-ad|sof-am|sof-ov|sof-tb/.test(html), 'no editor control in the published page');
+  await s.ctx.close();
+});
+
+test('+ Add is disabled, and says why, on a page with no #info .wrap (Home); it comes back on the next page', async () => {
+  const s = await desktop();
+  assert.strictEqual(await s.page.$eval('#addBtn', (e) => e.disabled), false);
+  const go = async (h) => {
+    await s.page.evaluate((x) => { location.hash = x; }, '#' + h);
+    await s.page.waitForFunction((x) => SOFshell.page === x && SOFshell.ready, h, { timeout: 8000 });
+  };
+  await go('test/index');
+  const b = await s.page.$eval('#addBtn', (e) => ({ d: e.disabled, t: e.title }));
+  assert.ok(b.d, '+ Add is still enabled on Home');
+  assert.match(b.t, /Nothing can be added on this page/);
+  await go('test/services');
+  assert.deepStrictEqual(await s.page.$eval('#addBtn', (e) => ({ d: e.disabled, t: e.title })), { d: false, t: 'Add a block' });
+  await s.ctx.close();
+});
+
+test('phone: the frame\'s + menu and a shell card are never open together', async () => {
+  const s = await phone();
+  await s.fr.evaluate(() => SOFframe.select(['process']));
+  await s.fr.waitForSelector('#sof-ad');
+  await s.fr.evaluate(() => document.querySelector('#sof-ad').click());
+  await s.fr.waitForSelector('#sof-am');
+  await s.page.click('#addBtn');
+  assert.ok(await s.page.$eval('#add', (e) => !e.hidden), 'the + Add sheet did not open');
+  await s.fr.waitForFunction(() => !document.querySelector('#sof-am'));
+  await s.fr.waitForSelector('#sof-ad');
+  await s.fr.evaluate(() => document.querySelector('#sof-ad').click());
+  await s.fr.waitForSelector('#sof-am');
+  assert.ok(await s.page.$eval('#add', (e) => e.hidden), 'the + Add sheet stayed open under the frame\'s menu');
+  assert.strictEqual(await s.page.$eval('#addBtn', (e) => e.getAttribute('aria-expanded')), 'false');
   await s.ctx.close();
 });

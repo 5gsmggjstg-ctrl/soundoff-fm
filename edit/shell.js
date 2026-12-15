@@ -117,7 +117,14 @@ function pill() {
   $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
   $('#pubDot').hidden = !isDirty();
   $('#pubXDot').hidden = !isDirtyX();
-  pubLabel();
+  pubLabel(); addSync();
+}
+/* + Add needs a column to add into: pages without #info .wrap (Home) get a disabled button that says why */
+function addSync() {
+  var doc = null; try { doc = S.ready && fr.contentDocument; } catch (e) { /* frame not ready */ }
+  var ok = !!(doc && doc.querySelector('#info .wrap')), b = $('#addBtn');
+  b.disabled = !ok; b.title = ok ? 'Add a block' : 'Nothing can be added on this page';
+  if (!ok && !$('#add').hidden) b.click();
 }
 $('#undo').onclick = function () { S.undo(); };
 $('#redo').onclick = function () { S.redo(); };
@@ -942,9 +949,11 @@ pops.forEach(function (pr) {
     var open = $(pr[1]).hidden;
     pops.forEach(function (q) { $(q[1]).hidden = true; $(q[0]).setAttribute('aria-expanded', false); });
     $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
+    var fa = open && frameApi(); if (fa && fa.closeAdd) fa.closeAdd(); // one menu at a time: the frame's + menu closes under a card
     drawStyles(); sheetSync();
   };
 });
+S.closeCards = function () { pops.forEach(function (q) { if (!$(q[1]).hidden) $(q[0]).click(); }); };
 /* Page switcher: choosing a page changes the hash, so the usual page load (and its drafts) takes over */
 $('#pgList').addEventListener('click', function (e) { if (e.target.closest('a')) $('#pgBtn').click(); });
 /* + Add: Text, Heading, Image or Player, below the selected block or at the end of the page */

@@ -352,7 +352,11 @@ function act(a) {
 ov.addEventListener('click', function (e) {
   var t = e.target.closest ? e.target : null, b = t && t.closest('#sof-tb [data-a],#sof-mn [data-a]'), k = t && t.closest('#sof-am [data-k]');
   if (b && !b.disabled && sel.length) act(b.getAttribute('data-a'));
-  else if (t && t.closest('#sof-ad')) { var id = t.closest('#sof-ad').getAttribute('data-for'); addFor = addFor === id ? null : id; menuOpen = false; draw(); }
+  else if (t && t.closest('#sof-ad')) {
+    var id = t.closest('#sof-ad').getAttribute('data-for'); addFor = addFor === id ? null : id; menuOpen = false;
+    if (addFor && SH && SH.closeCards) SH.closeCards(); // one menu at a time: the shell's card would sit over this one on phone
+    draw();
+  }
   else if (k) { var el = byId(k.parentNode.getAttribute('data-for')); if (el) insertBelow(k.getAttribute('data-k'), el); }
 });
 function guides(xs, ys) {
@@ -582,6 +586,7 @@ window.SOFframe = {
   },
   select: select,
   insert: insertKind,
+  closeAdd: function () { if (addFor) { addFor = null; draw(); } },
   selected: function () { return sel.slice(); },
   group: group,
   ungroup: ungroup,
