@@ -133,10 +133,41 @@ test('Promote from a test page that differs from live: the dot shows on open; li
   const body = (t) => /<body\b[^>]*>([\s\S]*)<\/body>/.exec(t)[1];
   const head = (t) => t.slice(0, t.indexOf('<body'));
   assert.strictEqual(s.gh.commits.length, 1);
-  assert.strictEqual(body(s.gh.files['services.html']), body(testHtml));
+  assert.strictEqual(body(s.gh.files['services.html']), body(testHtml).replace(/href="\/test\//g, 'href="/')); // test links become live links
   assert.strictEqual(head(s.gh.files['services.html']), head(live));
   assert.strictEqual(s.gh.files['design/services.json'], M.stringify(PM));
   await s.page.waitForFunction(() => document.querySelector('#pubXDot').hidden);
+  await s.ctx.close();
+});
+
+test('Promote turns the test page links (/test/...) into live links; the test page keeps them', async () => {
+  const testHtml = read('test/services.html').replace(/(<p data-b="a-sound-identity-for"[^>]*>)/, '$1<a href="/test/flyers">flyers</a> ');
+  const s = await open('test/services', { files: Object.assign({}, repo(''), repo('test/'), { 'test/services.html': testHtml }) });
+  await promote(s);
+  await toast(s).filter({ hasText: 'Promoted to live' }).waitFor();
+  const live = s.gh.files['services.html'];
+  assert.ok(live.includes('<a href="/flyers">flyers</a>'));
+  assert.ok(!live.includes('href="/test/'), 'a /test/ link reached live');
+  assert.strictEqual(s.gh.files['test/services.html'], testHtml);
+  await s.ctx.close();
+});
+
+test('French pages stay on test: they open in the editor, publish under test/fr/, and have no Promote', async () => {
+  const fr = read('test/fr/services.html');
+  const s = await open('test/fr/services', { files: Object.assign({}, repo('test/'), {
+    'test/fr/services.html': fr, 'test/design/fr/services.css': HEADER,
+  }) });
+  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#publishX').hidden), true);
+  const FP = 'a-sound-identity-for-copy';
+  await drag(s, FP, 60, 40);
+  await setText(s, FP, '<span class="accent">Edited headline.</span> de l’ouverture à la fermeture.');
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.deepStrictEqual(Object.keys(s.gh.commits[0].files).sort(), ['test/design/fr/services.css', 'test/design/fr/services.json', 'test/fr/services.html']);
+  assert.ok(s.gh.files['test/fr/services.html'].includes('Edited headline.'));
+  assert.ok(s.gh.files['test/fr/services.html'].includes('<html lang="fr-CA">'));
+  assert.ok(!Object.keys(s.gh.files).some((k) => /^(fr\/|design\/fr\/)/.test(k)), 'nothing French reached live');
+  assert.ok(await s.page.evaluate(() => [...document.querySelectorAll('#pages a')].some((a) => a.getAttribute('href') === '#test/fr/services')));
   await s.ctx.close();
 });
 
@@ -153,7 +184,7 @@ test('the editor edits only test: a live page opens its test twin and the page l
   await page.evaluate(() => { location.hash = ''; });
   await page.locator('#pages a').first().waitFor();
   const links = await page.evaluate(() => [...document.querySelectorAll('#pages a')].map((a) => a.getAttribute('href')));
-  assert.deepStrictEqual(links, ['#test/index', '#test/services', '#test/info', '#test/flyers']);
+  assert.deepStrictEqual(links, ['#test/index', '#test/services', '#test/info', '#test/flyers', '#test/fr/index', '#test/fr/services', '#test/fr/info', '#test/fr/flyers']);
   assert.strictEqual(gh.commits.length, 0);
   await ctx.close();
 });

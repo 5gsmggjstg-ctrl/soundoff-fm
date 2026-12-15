@@ -523,3 +523,32 @@ test('nothing readable at open: a text-only edit still publishes the HTML and le
   assert.strictEqual(s.gh.files['design/site.json'], s.original['design/site.json']);
   await s.ctx.close();
 });
+
+test('Add heading, image and mini player below: an image becomes a media/ file and the page points at it', async () => {
+  const s = await open('services');
+  const more = async (a) => {
+    await s.fr.evaluate(() => SOFframe.select(['step-live']));
+    await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
+    return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
+  };
+  assert.ok(await more('addh'));
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="new-heading"]').tagName), 'H1');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const [fc] = await Promise.all([s.page.waitForEvent('filechooser'), more('addimg')]);
+  await fc.setFiles({ name: 'pic.png', mimeType: 'image/png', buffer: png });
+  await s.fr.waitForSelector('figure.ed-img[data-b="image"] img[src^="data:image/"]');
+  const [fc2] = await Promise.all([s.page.waitForEvent('filechooser'), more('addmp')]);
+  await fc2.setFiles({ name: 'Tune one.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ID3fakeaudio') });
+  await s.fr.waitForSelector('.mp[data-b="player"] audio[src^="data:audio/mpeg"]', { state: 'attached' });
+  assert.strictEqual(await s.fr.evaluate(() => document.querySelector('.mp .mn').textContent), 'Tune one');
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  const c = s.gh.commits[0].files, h = s.gh.files['services.html'];
+  const media = Object.keys(c).filter((p) => p.startsWith('media/'));
+  assert.strictEqual(media.length, 2, 'two media files: ' + media.join(', '));
+  assert.ok(media.some((p) => p.endsWith('.mp3')));
+  assert.ok(!h.includes('data:image') && !h.includes('data:audio'), 'no data: URLs left in the page');
+  media.forEach((p) => assert.ok(h.includes('src="/' + p + '"'), p + ' is referenced'));
+  assert.ok(h.includes('data-b="new-heading"'));
+  await s.ctx.close();
+});

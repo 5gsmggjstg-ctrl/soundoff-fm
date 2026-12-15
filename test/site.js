@@ -47,16 +47,17 @@ sy('pr');d.addEventListener('toggle',function(e){var x=e.target;if(x.tagName==='
 var API='https://guestlist-eta.vercel.app/api/submit',f=d.querySelector('.qf');
 if(f){
 var started=Date.now(),btn=f.querySelector('button'),lab=btn.firstElementChild,st=f.querySelector('.st'),txt=lab.textContent,
-fail='Not sent. Write info@soundOFF.fm instead.';
+FR=/^fr/.test(d.documentElement.lang),
+fail=FR?'Pas envoyé. Écrivez plutôt à info@soundOFF.fm.':'Not sent. Write info@soundOFF.fm instead.';
 f.addEventListener('submit',function(e){
 e.preventDefault();
 if(btn.disabled)return;
 var o={form:'consult',started:started};
 new FormData(f).forEach(function(v,k){o[k]=v});
-btn.disabled=true;lab.textContent='___SENDING__';st.textContent='';
+btn.disabled=true;lab.textContent=FR?'___ENVOI__':'___SENDING__';st.textContent='';
 fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})
 .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(r.status===400&&j.error?j.error:fail)})})
-.then(function(){f.innerHTML='<p>___RECEIVED___ A confirmation is on its way to your inbox.</p>'})
+.then(function(){f.innerHTML=FR?'<p>___REÇU___ Une confirmation s\'en vient dans votre boîte de réception.</p>':'<p>___RECEIVED___ A confirmation is on its way to your inbox.</p>'})
 .catch(function(er){st.textContent=er.name==='TypeError'?fail:er.message;btn.disabled=false;lab.textContent=txt});
 });
 }
@@ -70,6 +71,7 @@ if(im){fitw();addEventListener('resize',fitw);if(d.fonts)d.fonts.ready.then(fitw
 if(im&&vn&&CSS.supports('animation-timeline:scroll()')){var cc=d.createElement('div'),rq=0;cc.className='cl';var ks=d.createElement('style');d.head.appendChild(ks);cc.setAttribute('aria-hidden','true');cc.inert=true;d.body.insertBefore(cc,vn);
 var bl=function(){rq=0;fitw();var k=im.cloneNode(true),w=d.createElement('div');
 [].forEach.call(k.querySelectorAll('.ph,.ca'),function(e){e.remove()});
+[].forEach.call(k.querySelectorAll('[data-gen] iframe'),function(e){var g=d.createElement('div');g.style.height=e.height+'px';e.replaceWith(g)}); /* the knockout copy keeps the preview's space but never loads it twice */
 [].forEach.call(k.querySelectorAll('h1,details>p,.wrap>p,summary .lb>span'),function(e){var s=d.createElement('span');s.className='ln';while(e.firstChild)s.appendChild(e.firstChild);e.appendChild(s)});
 w.appendChild(k);var mx=Math.max(0,d.documentElement.scrollHeight-innerHeight),wr=im.querySelector('.wrap'),s0=Math.min(mx,Math.max(0,wr?im.offsetHeight-wr.offsetHeight:0));
 /* the text is sticky until the footer reaches it (s0 px of scroll), so the knockout copy holds still that long, then follows the page */
@@ -164,4 +166,62 @@ for(q=0;q<bars.length;q++)for(j=0;j<N;j++)bars[q][j].style.transform='scaleY('+(
 if(vol>0||peak>.002)requestAnimationFrame(loop);else run=false;
 }
 for(q=0;q<eqs.length;q++)eqs[q].style.opacity=0;
+})();
+
+/* mini players: <div class="mp"><audio src></audio><button>▶</button><span class="mn"></span><span class="mb"><i></i></span><span class="mtm"></span></div> */
+(function(){
+var t=function(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)};
+document.addEventListener('click',function(e){
+  var m=e.target.closest&&e.target.closest('.mp');if(!m)return;var a=m.querySelector('audio');if(!a||!a.getAttribute('src'))return;
+  if(e.target.closest('.mb')){if(a.duration){var r=e.target.closest('.mb').getBoundingClientRect();a.currentTime=a.duration*(e.clientX-r.left)/r.width}return}
+  if(!e.target.closest('button'))return;
+  [].forEach.call(document.querySelectorAll('.mp audio'),function(o){if(o!==a)o.pause()});
+  a.paused?a.play():a.pause();
+});
+['play','pause','ended','timeupdate','loadedmetadata'].forEach(function(ev){document.addEventListener(ev,function(e){
+  var a=e.target;if(!a||a.tagName!=='AUDIO')return;var m=a.closest('.mp');if(!m)return;
+  var b=m.querySelector('button'),i=m.querySelector('.mb i'),o=m.querySelector('.mtm');
+  if(b){b.textContent=a.paused?'▶':'❚❚';b.setAttribute('aria-label',a.paused?'Play':'Pause')}
+  if(i)i.style.width=(a.duration?a.currentTime/a.duration*100:0)+'%';
+  if(o)o.textContent=t(a.currentTime)+(a.duration?' / '+t(a.duration):'');
+},true)});
+})();
+
+/* listen switcher: each setlist's own links (Spotify, Apple Music, TIDAL) become tabs that show that service's preview player.
+   The links stay in the setlist text, so the editor's link tool adds or changes a service. The row is site-made (data-gen), so the editor never saves it.
+   Nothing loads from a service until the visitor taps its tab; after that, their pick opens by itself (localStorage sof-stream). */
+(function(){
+var SV=[
+ {k:'spotify',n:'Spotify',h:152,m:/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track)\/([A-Za-z0-9]+)/,e:function(r){return'https://open.spotify.com/embed/'+r[1]+'/'+r[2]}},
+ {k:'apple',n:'Apple Music',h:175,m:/^https:\/\/music\.apple\.com\/(.+)$/,e:function(r){return'https://embed.music.apple.com/'+r[1]}},
+ {k:'tidal',n:'TIDAL',h:200,m:/^https:\/\/(?:listen\.)?tidal\.com\/(?:browse\/)?(playlist|album|track)\/([A-Za-z0-9-]+)/,e:function(r){return'https://embed.tidal.com/'+r[1]+'s/'+r[2]}}
+],pick=function(){try{return localStorage.getItem('sof-stream')}catch(e){return null}};
+var build=function(x){
+ var p=x.querySelector(':scope>p');if(!p||x.querySelector('[data-gen="listen"]'))return;
+ var got=[];SV.forEach(function(s){[].some.call(p.querySelectorAll('a[href]'),function(a){var r=s.m.exec(a.getAttribute('href'));if(r){got.push({s:s,src:s.e(r)});return true}})});
+ if(!got.length)return;
+ var w=document.createElement('div');w.className='lsn';w.setAttribute('data-gen','listen');
+ var t=document.createElement('div');t.className='lst';t.setAttribute('role','tablist');t.setAttribute('aria-label',/^fr/.test(document.documentElement.lang)?'Écouter un extrait sur':'Preview on');
+ var f=document.createElement('div');f.className='lsf';
+ got.forEach(function(g){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.k=g.s.k;b.dataset.src=g.src;b.dataset.h=g.s.h;b.textContent=g.s.n;b.setAttribute('aria-selected','false');t.appendChild(b)});
+ w.appendChild(t);w.appendChild(f);p.parentNode.insertBefore(w,p.nextSibling);
+};
+var show=function(w,k){
+ var b=w.querySelector('button[data-k="'+k+'"]');if(!b)return;
+ [].forEach.call(w.querySelectorAll('button'),function(o){o.setAttribute('aria-selected',o===b?'true':'false')});
+ var f=w.querySelector('.lsf'),i=f.querySelector('iframe');if(i&&i.getAttribute('src')===b.dataset.src)return;
+ i=document.createElement('iframe');i.src=b.dataset.src;i.height=b.dataset.h;i.loading='lazy';i.title=b.textContent+' preview';
+ i.setAttribute('allow','autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture');f.replaceChildren(i);
+ dispatchEvent(new Event('resize')); /* the page's height changed: refit the sticky text and its knockout copy */
+};
+var open=function(x){if(x.closest('.cl'))return; /* the sticky-text knockout copy: its details fire toggle too, but it never plays */
+ build(x);var w=x.querySelector('[data-gen="listen"]'),k=pick();if(w&&k)show(w,k)};
+[].forEach.call(document.querySelectorAll('details.sl'),function(x){build(x);if(x.open)open(x)});
+dispatchEvent(new Event('resize'));
+document.addEventListener('toggle',function(e){var x=e.target;if(x.tagName==='DETAILS'&&x.classList.contains('sl')&&x.open)open(x)},true);
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-gen="listen"] button');if(!b)return;
+ try{localStorage.setItem('sof-stream',b.dataset.k)}catch(_){}
+ show(b.closest('[data-gen="listen"]'),b.dataset.k);
+});
 })();

@@ -44,7 +44,7 @@ function login(token) { return call('GET', '@/user', token).then(function (x) { 
 function commit(o) {
   var token = o.token, files = o.files;
   var blobs = Promise.all(files.map(function (f) {
-    return call('POST', '/git/blobs', token, { content: enc(f.text), encoding: 'base64' }).then(function (x) { return { path: f.path, sha: ok(x).sha }; });
+    return call('POST', '/git/blobs', token, { content: f.b64 != null ? f.b64 : enc(f.text), encoding: 'base64' }).then(function (x) { return { path: f.path, sha: ok(x).sha }; });
   }));
   function attempt(parent, left) {
     return blobs.then(function (bl) {
@@ -105,6 +105,17 @@ function parseJSON(t) { try { return JSON.parse(t); } catch (e) { return null; }
 /* job {page, state}; cur {html, pageJson, pageCss, siteJson, siteCss}: each file's text on main, null when absent;
    parse(htmlText) -> Document. Returns {files:[{path, text}] (changed only), unknown:[text-edit ids not in the page]}.
    JSON files compare by meaning (so `{"v":1}` equals an empty model); CSS compares as text, an absent file counts as empty. */
+/* data: URLs of images and audio added in the editor become files under media/, named by their content, and the page points at
+   them: {path, b64} entries go to commit() as they are */
+var EXT = { jpeg: 'jpg', 'svg+xml': 'svg', mpeg: 'mp3', mp3: 'mp3', 'x-wav': 'wav', wav: 'wav', 'x-m4a': 'm4a', mp4: 'm4a', aac: 'aac', ogg: 'ogg', webp: 'webp', png: 'png', gif: 'gif' };
+function fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+function media(text, files) {
+  return text.replace(/\b(src)="data:(image|audio)\/([a-z0-9.+-]+);base64,([A-Za-z0-9+\/=]+)"/g, function (m, at, kind, sub, b64) {
+    var p = 'media/' + fnv(b64) + b64.length.toString(36) + '.' + (EXT[sub] || sub.replace(/[^a-z0-9]/g, ''));
+    if (!files.some(function (f) { return f.path === p; })) files.push({ path: p, b64: b64 });
+    return at + '="/' + p + '"';
+  });
+}
 function build(job, cur, parse) {
   var M = dep('model'), SER = dep('serialize'), ST = dep('struct'), P = paths(job.page), s = job.state || {}, out = [], unknown = [];
   function add(path, text, old) { if (text !== old) out.push({ path: path, text: text }); }
@@ -117,8 +128,8 @@ function build(job, cur, parse) {
     Object.keys(s.text || {}).forEach(function (id) { if (ids[id]) edits[id] = s.text[id]; else unknown.push(id); });
     var plain = parse(src), moved = SER.cleanBodyHTML(probe) !== SER.cleanBodyHTML(plain); // did the structure change anything?
     if (Object.keys(edits).length || moved) {
-      var html = SER.applyTextEdits(src, edits, function (t) { var d = parse(t); ST.apply(d, s.struct); return d; });
-      add(P.html, html, src);
+      var files = [], html = media(SER.applyTextEdits(src, edits, function (t) { var d = parse(t); ST.apply(d, s.struct); return d; }), files);
+      if (html !== src) { add(P.html, html, src); files.forEach(function (f) { out.push(f); }); }
     }
   }
   var kindOf = function (id) {
@@ -168,6 +179,6 @@ function history(files, token, n) {
   });
 }
 
-var api = { OWNER: OWNER, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login, history: history };
+var api = { OWNER: OWNER, media: media, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login, history: history };
 if (node) module.exports = api; else { window.SOF = window.SOF || {}; window.SOF.github = api; }
 })();

@@ -24,7 +24,7 @@ function cleanClone(el) {
   [c].concat(list(c.querySelectorAll('[contenteditable],[spellcheck],[data-ed-open]'))).forEach(function (x) {
     x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); x.removeAttribute('data-ed-open');
   });
-  list(c.querySelectorAll('.ph')).forEach(function (x) { x.remove(); });
+  list(c.querySelectorAll('.ph,[data-gen]')).forEach(function (x) { x.remove(); });
   return c;
 }
 function cleanOuter(el) { return cleanClone(el).outerHTML; }
