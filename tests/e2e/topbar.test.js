@@ -224,24 +224,24 @@ test('phone inspector: tap the header to open, tap again to close, drag the hand
   await ctx.close();
 });
 
-test('phone: the Styles card still opens (from the inspector) and collapses the sheet', async () => {
+test('phone: the sheet opens on its header and a real tap on Body + reaches the Page panel', async () => {
   const { ctx, page } = await open('test/services', phone(390));
+  assert.ok(await page.$eval('#ib', (e) => e.inert), 'collapsed: the panel is out of reach');
   await page.click('#ih');
   await page.waitForFunction(() => document.querySelector('#insp').classList.contains('open'));
   await page.waitForTimeout(450);
-  assert.strictEqual(await clickAt(page, '#tsBtn'), 'tsBtn');
-  await page.waitForSelector('#ts:not([hidden])');
-  assert.strictEqual(await page.evaluate(() => document.querySelector('#insp').classList.contains('open')), false);
+  const before = await page.textContent('#ib [data-style="body"] output');
+  assert.strictEqual(await clickAt(page, '#ib [data-style="body"] [data-a="up"]'), 'BUTTON');
+  assert.strictEqual(await page.textContent('#ib [data-style="body"] output'), parseInt(before) + 1 + 'px');
   await ctx.close();
 });
 
-test('desktop: Styles button sits in the inspector and opens its card beside the panel', async () => {
+test('desktop: the Page panel sits in the inspector and a real click on Body + resizes the page text', async () => {
   const { ctx, page } = await open('test/services', desk(1280));
-  const i = await page.locator('#insp').boundingBox(), t = await page.locator('#tsBtn').boundingBox();
-  assert.ok(t.x >= i.x && t.x + t.width <= i.x + i.width, 'the button is inside the inspector');
+  const i = await page.locator('#insp').boundingBox(), t = await page.locator('#ib [data-style="body"] [data-a="up"]').boundingBox();
+  assert.ok(t.x >= i.x && t.x + t.width <= i.x + i.width, 'the control is inside the inspector');
+  const before = parseInt(await page.textContent('#ib [data-style="body"] output'));
   await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2);
-  await page.waitForSelector('#ts:not([hidden])');
-  const c = await page.locator('#ts').boundingBox();
-  assert.ok(c.x + c.width <= i.x + 1, 'the card sits left of the inspector, not over it');
+  assert.strictEqual(await page.textContent('#ib [data-style="body"] output'), before + 1 + 'px');
   await ctx.close();
 });

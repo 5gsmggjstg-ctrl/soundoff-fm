@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { devices } = require('playwright');
-const { serve, browser, stylesBtn } = require('../helpers.js');
+const { serve, browser, inspector } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -35,7 +35,7 @@ const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => 
 const addText = async (s) => { await s.page.click('#addBtn'); await s.page.click('#add [data-k=text]'); };
 const cs = (s, q, prop) => s.fr.evaluate(([q, p]) => getComputedStyle(document.querySelector(q))[p], [q, prop]);
 const B = (id) => 'body>main#info [data-b="' + id + '"]';
-const openStyles = async (s) => { await stylesBtn(s.page); await s.page.waitForSelector('#ts:not([hidden])'); };
+const openStyles = (s) => inspector(s.page); // the Page panel of the inspector (on a phone: the sheet, opened)
 
 test('desktop: + twice on a heading overrides to 31 for desktop only; Apply to all sets the site style and clears overrides', async () => {
   const s = await open(ENVS.desktop);
@@ -57,15 +57,15 @@ test('desktop: + twice on a heading overrides to 31 for desktop only; Apply to a
   await s.ctx.close();
 });
 
-test('phone: Styles card Body + changes the phone body size only', async () => {
+test('phone: inspector Body + changes the phone body size only', async () => {
   const s = await open(ENVS.phone);
   await openStyles(s);
-  await s.page.click('#ts [data-style="body"] [data-a="up"]');
+  await s.page.click('#ib [data-style="body"] [data-a="up"]');
   const m = await st(s);
   assert.strictEqual(m.site.styles.phone.body, 17);
   assert.strictEqual(m.site.styles.desktop, undefined);
   assert.strictEqual(await cs(s, B('public-playlists-of-your'), 'fontSize'), '17px');
-  assert.strictEqual(await s.page.textContent('#ts [data-style="body"] output'), '17px');
+  assert.strictEqual(await s.page.textContent('#ib [data-style="body"] output'), '17px');
   await s.ctx.close();
 });
 
@@ -99,11 +99,11 @@ test('desktop: centre on a dropdown centres its summary', async () => {
   await s.ctx.close();
 });
 
-test('desktop: hover look, easing, hover speed and fade-in in the Styles card', async () => {
+test('desktop: hover look, easing, hover speed and fade-in in the inspector', async () => {
   const s = await open(ENVS.desktop);
   await openStyles(s);
-  await s.page.click('#ts summary:has-text("Interactions")');
-  await s.page.selectOption('#ixHov', 'underline');
+  await s.page.click('#ib [data-hover="underline"]');
+  assert.strictEqual(await s.page.getAttribute('#ib [data-hover="underline"]', 'aria-pressed'), 'true');
   assert.strictEqual((await st(s)).site.ix.hover, 'underline');
   await s.fr.hover(B('setlist-fine-dining') + ' summary');
   await s.fr.waitForFunction((q) => getComputedStyle(document.querySelector(q)).textDecorationLine.includes('underline'), B('setlist-fine-dining') + ' summary');
@@ -113,7 +113,6 @@ test('desktop: hover look, easing, hover speed and fade-in in the Styles card', 
   assert.strictEqual(await s.fr.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ez').trim()), 'cubic-bezier(0.45,1.56,0.55,1)');
   await s.page.$eval('#ixMs', (e) => { e.value = 300; e.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.strictEqual(await s.fr.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--in').trim()), '300ms');
-  await s.page.click('#ts summary:has-text("Animations")');
   await s.page.$eval('#anFade', (e) => { e.value = 600; e.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.strictEqual((await st(s)).site.ix.fadeMs, 600);
   assert.strictEqual(await cs(s, '#info .wrap', 'animationDuration'), '0.6s');
@@ -128,14 +127,12 @@ test('desktop: hover look, easing, hover speed and fade-in in the Styles card', 
 test('desktop: curve handle drag and entrance timeline bars', async () => {
   const s = await open(ENVS.desktop);
   await openStyles(s);
-  await s.page.click('#ts summary:has-text("Interactions")');
+  await s.page.$eval('#bz', (e) => e.scrollIntoView({ block: 'center' }));
   const c = await (await s.page.$('#bz circle[data-h="1"]')).boundingBox();
   await s.page.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await s.page.mouse.down();
   await s.page.mouse.move(c.x - 20, c.y + 30, { steps: 4 }); await s.page.mouse.up();
   const bez = (await st(s)).site.ix.bez;
   assert.ok(Array.isArray(bez) && bez.length === 4 && bez[2] < 0.55, 'second handle moved: ' + JSON.stringify(bez));
-  await s.page.click('#ts summary:has-text("Interactions")');
-  await s.page.click('#ts summary:has-text("Animations")');
   const row = '#tlx .rw[data-id="process"]';
   await s.page.$eval(row, (e) => e.scrollIntoView({ block: 'center' }));
   const b = await (await s.page.$(row + ' .bar')).boundingBox();
@@ -149,17 +146,40 @@ test('desktop: curve handle drag and entrance timeline bars', async () => {
   await s.ctx.close();
 });
 
-test('desktop: Styles sections move with the grip and keep their order', async () => {
+test('desktop: inspector sections move with the grip, renumber, fold, and keep both across a reload', async () => {
   const s = await open(ENVS.desktop);
   await openStyles(s);
-  const order = () => s.page.$$eval('#ts>details', (x) => x.map((d) => d.getAttribute('data-k')));
-  const before = await order();
-  const g = await (await s.page.$('#ts>details:first-of-type .grip')).boundingBox();
+  const order = () => s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k')));
+  const nums = () => s.page.$$eval('#ib>.sec>h3 b', (x) => x.map((d) => d.textContent));
+  assert.deepStrictEqual(await order(), ['type', 'hover', 'entrance', 'margins']);
+  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04']);
+  const g = await (await s.page.$('#ib>.sec:first-of-type .grip')).boundingBox();
   await s.page.mouse.move(g.x + 4, g.y + 4); await s.page.mouse.down();
-  await s.page.mouse.move(g.x + 4, g.y + 400, { steps: 12 }); await s.page.mouse.up();
+  await s.page.mouse.move(g.x + 4, g.y + 300, { steps: 12 }); await s.page.mouse.up();
   const after = await order();
-  assert.notDeepStrictEqual(after, before);
-  assert.deepStrictEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit-sections'))), after);
+  assert.notDeepStrictEqual(after, ['type', 'hover', 'entrance', 'margins']);
+  assert.notStrictEqual(after[0], 'type');
+  assert.deepStrictEqual(await nums(), ['01', '02', '03', '04'], 'numbers follow the position');
+  assert.deepStrictEqual(await s.page.evaluate(() => JSON.parse(localStorage.getItem('sof-edit-sections')).order.page), after);
+  await s.page.click('#ib>.sec[data-k="hover"]>h3 .t'); // a real click on a title folds it
+  assert.ok(await s.page.$eval('#ib>.sec[data-k="hover"]', (e) => e.classList.contains('closed')));
+  assert.ok(!(await s.page.isVisible('#ib [data-hover="fill"]')));
+  await s.page.reload();
+  await s.page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  assert.deepStrictEqual(await order(), after, 'order kept after a reload');
+  assert.ok(await s.page.$eval('#ib>.sec[data-k="hover"]', (e) => e.classList.contains('closed')), 'fold kept after a reload');
+  assert.ok(await s.page.$eval('#ib>.sec[data-k="type"]', (e) => !e.classList.contains('closed')));
+  await s.page.click('#ib>.sec[data-k="hover"]>h3 .t');
+  assert.ok(await s.page.isVisible('#ib [data-hover="fill"]'));
+  await s.ctx.close();
+});
+
+test('desktop: an old Styles-card order in sof-edit-sections is ignored, not fatal', async () => {
+  const s = await open(ENVS.desktop);
+  await s.page.evaluate(() => localStorage.setItem('sof-edit-sections', JSON.stringify(['Margins', 'Text sizes'])));
+  await s.page.reload();
+  await s.page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['type', 'hover', 'entrance', 'margins']);
   await s.ctx.close();
 });
 
@@ -284,7 +304,7 @@ test('a phone-only size change made after switching applies to the phone media q
   assert.strictEqual(await cs(s, B('public-playlists-of-your'), 'fontSize'), parseFloat(before) + 1 + 'px');
   assert.ok((await s.fr.evaluate(() => document.getElementById('sof-live').textContent)).includes('max-width:600px'));
   await openStyles(s);
-  assert.strictEqual(await s.page.textContent('#ts [data-style="body"] output'), '16px');
+  assert.strictEqual(await s.page.textContent('#ib [data-style="body"] output'), '16px');
   await flip(s, 'desktop');
   assert.strictEqual(await cs(s, B('public-playlists-of-your'), 'fontSize'), before);
   await s.ctx.close();

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { serve, browser, mockGitHub, stylesBtn } = require('../helpers.js');
+const { serve, browser, mockGitHub, inspector } = require('../helpers.js');
 const M = require('../../edit/lib/model.js');
 
 const ROOT = require('../helpers').SITE;
@@ -105,10 +105,9 @@ test('main\'s design is shown from the model: the design links are off, and Rese
   assert.strictEqual(o.style, 'normal');
   assert.notStrictEqual(o.weight, '700');
 
-  await stylesBtn(s.page);
-  await s.page.click('#ts summary:has-text("Interactions")');
-  assert.strictEqual(await s.page.inputValue('#ixHov'), 'underline');
-  await s.page.selectOption('#ixHov', 'fill');
+  await inspector(s.page);
+  assert.strictEqual(await s.page.getAttribute('#ib [data-hover="underline"]', 'aria-pressed'), 'true');
+  await s.page.click('#ib [data-hover="fill"]');
   assert.strictEqual(await underline(s), false, 'hover back to Fill: the underline look is gone');
   await s.ctx.close();
 });

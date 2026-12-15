@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { serve, browser, SITE, stylesBtn } = require('../helpers.js');
+const { serve, browser, SITE } = require('../helpers.js');
 process.env.SOF_SITE = SITE;
 const L = require('../../scripts/flow-lib.js');
 
@@ -28,15 +28,6 @@ for (const name of ['phone', 'desktop']) {
   test(name + ': move heading on Phone, bold, Body size on Desktop, edit a word, Publish -> one commit; live page shows it', async () => {
     const env = L.ENVS[name];
     const s = await L.open(env, srv.url);
-    /* scripts/flow-lib.js presses #tsBtn directly. It now sits inside the inspector (a collapsed sheet on phone), so open the sheet first;
-       a second press, with the card open, closes it. */
-    const press = s.page.click.bind(s.page);
-    const wrapped = async (sel, o) => {
-      if (sel !== '#tsBtn') return press(sel, o);
-      if (await s.page.evaluate(() => !document.querySelector('#ts').hidden)) return s.page.evaluate(() => document.querySelector('#tsBtn').click());
-      s.page.click = press; try { await stylesBtn(s.page); } finally { s.page.click = wrapped; }
-    };
-    s.page.click = wrapped;
     try {
       await L.runFlow(s);
       const gh = s.gh;

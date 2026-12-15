@@ -157,16 +157,16 @@ test('desk-drag pan stops when released over the iframe (no stuck pan)', async (
   await ctx.close();
 });
 
-test('unknown page shows the page list; Styles and help cards toggle; reset clears sof-edit keys', async () => {
+test('unknown page shows the page list; the help card toggles; reset clears sof-edit keys', async () => {
   const { ctx, page } = await open('nope');
   assert.ok(await page.isVisible('#pages'));
   assert.ok((await page.$$('#pages a')).length >= 6);
   await page.click('#pages a[href="#info"]');
   await page.waitForFunction(() => SOFshell.page === 'info');
-  await page.click('#tsBtn');
-  assert.ok(await page.isVisible('#ts'));
   await page.click('#helpBtn');
-  assert.ok(!(await page.isVisible('#ts')) && await page.isVisible('#help'));
+  assert.ok(await page.isVisible('#help'));
+  await page.click('#helpBtn');
+  assert.ok(!(await page.isVisible('#help')));
   await page.evaluate(() => { localStorage.setItem('sof-edit-x', '1'); localStorage.setItem('keep', '1'); });
   await menuItem(page, '#acctBtn');
   await page.click('#reset'); // asks first

@@ -205,11 +205,11 @@ process.on('exit', () => { try { fs.rmSync(SITE, { recursive: true, force: true 
 
 /* Versions and Account live in the top bar's ⋯ menu: open the menu, then press the item (sel is '#verBtn' or '#acctBtn') */
 async function menuItem(page, sel) { await page.click('#moreBtn'); await page.click(sel); }
-/* The temporary Styles button sits in the inspector: on a phone the sheet is collapsed, so open it first */
-async function stylesBtn(page) {
+/* The inspector's Page panel: on a phone the sheet is collapsed to its header, so open it first (a no-op on desktop or when open) */
+async function inspector(page) {
   if (await page.evaluate(() => matchMedia('(max-width:600px)').matches && !document.querySelector('#insp').classList.contains('open'))) {
     await page.click('#ih'); await page.waitForFunction(() => !document.querySelector('#ib').inert);
+    await page.waitForTimeout(450); // the sheet slides up
   }
-  await page.click('#tsBtn');
 }
-module.exports = { serve, browser, closeBrowser, mockGitHub, SITE, menuItem, stylesBtn };
+module.exports = { serve, browser, closeBrowser, mockGitHub, SITE, menuItem, inspector };

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { devices } = require('playwright');
-const { serve, browser, stylesBtn, menuItem } = require('../helpers.js');
+const { serve, browser, inspector, menuItem } = require('../helpers.js');
 
 const ROOT = require('../helpers').SITE;
 let srv;
@@ -66,25 +66,24 @@ for (const [label, vp] of Object.entries(SIZES)) {
     await s.ctx.close();
   });
 
-  test(label + ': Styles card is a bottom sheet, the selected block stays visible, toolbar sits above it', async () => {
+  test(label + ': inspector is a bottom sheet, the selected block stays visible, toolbar sits above it', async () => {
     const s = await open(vp, 'phone');
     const v = await vpOf(s.page);
     await selectBlock(s, 'process');
-    await stylesBtn(s.page); await s.page.waitForSelector('#ts:not([hidden])');
-    await s.page.waitForTimeout(400);
-    const c = await rect(s.page, '#ts'), zm = await rect(s.page, '.zm');
-    assert.ok(c.h <= v.h * 0.46, 'sheet height ' + c.h + ' of ' + v.h);
+    await inspector(s.page);
+    const c = await rect(s.page, '#insp'), zm = await rect(s.page, '.zm');
+    assert.ok(c.h <= v.h - 140, 'sheet height ' + c.h + ' of ' + v.h);
     assert.ok(c.l >= 0 && c.r <= v.w && c.l <= 16 && v.w - c.r <= 16, 'sheet is full width ' + JSON.stringify(c));
     assert.ok(c.b >= v.h - 1, 'sheet sits at the bottom of the screen');
-    assert.ok(await s.page.$eval('#ts', (e) => getComputedStyle(e).overflowY === 'auto'), 'scrollable');
+    assert.ok(await s.page.$eval('#ib', (e) => getComputedStyle(e).overflowY === 'auto'), 'scrollable');
     await selectBlock(s, 'process');
     const r = await tbRects(s, 'process');
     assert.ok(!hit(r.blk, c), 'block hidden under the sheet ' + JSON.stringify([r.blk, c]));
     assert.ok(r.tb.l >= 0 && r.tb.t >= 0 && r.tb.r <= v.w && r.tb.b <= v.h, 'toolbar outside viewport ' + JSON.stringify(r.tb));
     assert.ok(!hit(r.tb, c), 'toolbar under the sheet');
     assert.ok(r.topIsFrame && r.innerIsTb, 'toolbar not topmost at its centre');
-    // closable: the Styles button and the sheet's own close button
-    await s.page.click('#ts .x'); assert.ok(await s.page.$eval('#ts', (e) => e.hidden));
+    // closable: tap its header
+    await s.page.click('#ih'); await s.page.waitForFunction(() => !document.querySelector('#insp').classList.contains('open'));
     await s.page.click('#helpBtn'); await s.page.waitForSelector('#help:not([hidden])');
     const h = await rect(s.page, '#help');
     assert.ok(h.h <= v.h * 0.46 && h.b >= v.h - 1 && h.l <= 16, 'help is a sheet');
@@ -102,16 +101,16 @@ for (const [label, vp] of Object.entries(SIZES)) {
     assert.ok(r.tb.l >= 0 && r.tb.t >= 0 && r.tb.r <= v.w && r.tb.b <= v.h, 'toolbar outside viewport ' + JSON.stringify(r.tb));
     assert.ok(r.topIsFrame && r.innerIsTb);
     // with a sheet open too
-    await stylesBtn(s.page); await s.page.waitForSelector('#ts:not([hidden])'); await s.page.waitForTimeout(400);
+    await inspector(s.page);
     await selectBlock(s, 'process');
-    const c = await rect(s.page, '#ts'), r2 = await tbRects(s, 'process');
+    const c = await rect(s.page, '#insp'), r2 = await tbRects(s, 'process');
     assert.ok(!hit(r2.tb, c) && !hit(r2.blk, c), 'sheet covers toolbar or block');
     assert.ok(r2.tb.r - r2.tb.l <= v.w - 16 + 0.5);
     await s.ctx.close();
   });
 }
 
-test('desktop 1280 keeps the top bar across the top, the inspector at the right and the Styles card beside it', async () => {
+test('desktop 1280 keeps the top bar across the top, the inspector at the right holding the Page sections', async () => {
   const b = await browser();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
@@ -120,10 +119,8 @@ test('desktop 1280 keeps the top bar across the top, the inspector at the right 
   const a = await rect(page, 'header.top'), i = await rect(page, '#insp');
   assert.ok(a.t === 0 && a.l === 0 && a.r === 1280, 'top bar spans the window ' + JSON.stringify(a));
   assert.ok(i.r === 1280 && i.t === a.b && i.w === 320, 'inspector is 320px at the right, under the bar ' + JSON.stringify(i));
-  await page.click('#tsBtn');
-  const t = await rect(page, '#ts');
-  assert.ok(t.t === 64 && Math.round(i.l - t.r) === 12 && t.w === 300, 'the card hangs under the bar, left of the inspector ' + JSON.stringify(t));
-  assert.ok(await page.$eval('#ts .x', (e) => getComputedStyle(e).display === 'none'));
+  const t = await rect(page, '#ib>.sec[data-k="type"]');
+  assert.ok(t.l >= i.l && t.r <= i.r && t.t >= i.t, 'the Type section sits inside the inspector ' + JSON.stringify([t, i]));
   await ctx.close();
 });
 

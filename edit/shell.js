@@ -41,7 +41,7 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#moreBtn', '#more'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
+var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#moreBtn', '#more'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
@@ -91,7 +91,7 @@ function fit() { zoom = null; lay(); }
 S.wheel = function (dy, x, y) { var p = fromFrame(x, y); setZoom(sc * step(dy), p[0], p[1]); };
 S.pinch = function (scale, x, y) { var p = fromFrame(x, y); setZoom(scale, p[0], p[1]); };
 S.key = function (k) { if (k === '0') fit(); else setZoom(k === '-' ? sc / 1.25 : sc * 1.25); };
-S.changed = function () { drawStyles(); pill(); saveSoon(); };
+S.changed = function () { S.drawPage(); pill(); saveSoon(); };
 S.histChanged = function () { pill(); saveSoon(); };
 S.undo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.undo(); };
 S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.redo(); };
@@ -757,7 +757,7 @@ function loadPage() {
       .then(function () {
         if (my !== token) return;
         S.ready = true; published = false; var fa = frameApi(); pubBase = fa ? JSON.stringify(fa.state()) : null; xBase = pubBase;
-        liveBehind = false; drawStyles(); pill(); checkLive(); if (!$('#ver').hidden) drawVersions();
+        liveBehind = false; S.drawPage(); pill(); checkLive(); if (!$('#ver').hidden) drawVersions();
         startDraft(p, pending, my);
       });
   });
@@ -772,7 +772,7 @@ function setScreen(v) {
   zoom = null; lay();
   try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* frame not ready */ }
   var f = S.ready && frameApi(); if (f) { f.render(); }
-  drawStyles(); pill();
+  S.drawPage(); pill();
 }
 $('#vDesk').onclick = function () { setScreen('desktop'); };
 $('#vPhone').onclick = function () { setScreen('phone'); };
@@ -788,152 +788,10 @@ fr.addEventListener('load', function () {
 });
 
 /* ---- cards ---- */
-var KEYS = [['heading', 'Heading'], ['sub', 'Subheading'], ['body', 'Body']];
-var DEF = { heading: 29, sub: 16, body: 16 };
-var MG = [['top', 'Top', 4], ['side', 'Sides', 4], ['width', 'Text width', 20]];
 var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
-function build() {
-  if ($('#tsl').firstChild) return;
-  $('#tsl').innerHTML = KEYS.map(function (k) {
-    return '<div class="r" data-style="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Smaller ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="Bigger ' + k[1] + '">+</button></div>';
-  }).join('');
-  $('#ixl').innerHTML =
-    '<label class="r"><span>Hover speed</span><input type="range" id="ixMs" min="0" max="600" step="10"><output id="ixMsO"></output></label>' +
-    '<label class="r"><span>Hover look</span><select id="ixHov"><option value="fill">Fill</option><option value="underline">Underline</option><option value="none">None</option></select></label>' +
-    '<div class="r bzr"><span>Curve</span></div><div class="bzw"><svg id="bz" viewBox="0 -10 150 160" aria-label="Easing curve: drag the two handles"></svg><div class="bzn">' +
-    ['x1', 'y1', 'x2', 'y2'].map(function (n, k) { return '<label>' + n + '<input type="number" id="bz' + k + '" step="0.01" ' + (k % 2 ? 'min="-1" max="2"' : 'min="0" max="1"') + '></label>'; }).join('') + '</div></div>';
-  $('#mgl').innerHTML = MG.map(function (k) {
-    return '<div class="r" data-mg="' + k[0] + '"><span>' + k[1] + '</span><button type="button" data-a="dn" aria-label="Less ' + k[1] + '">−</button><output></output><button type="button" data-a="up" aria-label="More ' + k[1] + '">+</button></div>';
-  }).join('') + '<button type="button" class="lnk" id="mgReset">Reset margins on this screen</button>';
-  $('#mgl').addEventListener('click', function (e) {
-    var f = frameApi(); if (!f) return;
-    if (e.target.id === 'mgReset') { MG.forEach(function (k) { f.setMargin(k[0], null); }); return; }
-    var b = e.target.closest('button[data-a]'); if (!b) return;
-    var key = b.parentNode.getAttribute('data-mg'), step = MG.filter(function (k) { return k[0] === key; })[0][2];
-    f.setMargin(key, M.marginOf(f.state().site, S.screen, key) + (b.getAttribute('data-a') === 'up' ? step : -step));
-  });
-  $('#anl').innerHTML = '<label class="r"><span>Fade-in</span><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output><button type="button" id="anReplay" aria-label="Replay fade-in">↻</button></label>' +
-    '<div class="tlx" id="tlx"></div><p class="tlv" id="tlv">Entrance: drag a bar to delay a block, drag its end to change how long it takes. Tap a name to select it, double-tap a bar to remove it.</p>';
-  bzWire(); tlWire();
-  $('#tsl').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-a]'), f = frameApi(); if (!b || !f) return;
-    var key = b.parentNode.getAttribute('data-style'), st = f.state().site, cur = ((st.styles[S.screen] || {})[key]) || DEF[key];
-    f.setStyle(key, Math.max(8, Math.min(120, cur + (b.getAttribute('data-a') === 'up' ? 1 : -1))));
-  });
-  var ix = function (id, key, conv, live) { // sliders are live while dragging; their release ('change') is the history step
-    $(id).addEventListener('input', function (e) { var f = frameApi(), p = {}; p[key] = conv ? conv(e.target.value) : e.target.value; if (f) f.setIx(p, live); });
-    if (live) $(id).addEventListener('change', function () { var f = frameApi(); if (f && f.history) f.history.commit(); });
-  };
-  ix('#ixMs', 'hoverMs', Number, true); ix('#ixHov', 'hover'); ix('#anFade', 'fadeMs', Number, true);
-  $('#ixHov').addEventListener('change', function () { var f = frameApi(); if (f) f.setIx({ hover: this.value }); });
-  $('#anFade').addEventListener('change', function () { var f = frameApi(); if (f) f.replay(); });
-  $('#anReplay').onclick = function () { playHead(); };
-}
-/* ---- curve: two handles of a cubic-bezier (x1 y1 x2 y2), the site's --ez ---- */
-var BZ_X = function (v) { return 20 + v * 110; }, BZ_Y = function (v) { return 130 - v * 110; };
-function bezNow() { var f = frameApi(), ix = (f && f.state().site.ix) || {}; if (M.bezOf(ix.bez)) return ix.bez.slice(); var e = M.EASE[ix.ease || 'smooth'] || ''; var m = /cubic-bezier\(([^)]+)\)/.exec(e); return m ? m[1].split(',').map(Number) : [0, 0, 1, 1]; }
-function bzDraw(b) {
-  var X = BZ_X, Y = BZ_Y;
-  $('#bz').innerHTML = '<path class="gr" d="M20 20H130M20 75H130M75 20V130"/><path class="ax" d="M20 130H130M20 20V130"/>' +
-    '<line class="hl" x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(b[0]) + '" y2="' + Y(b[1]) + '"/><line class="hl" x1="' + X(1) + '" y1="' + Y(1) + '" x2="' + X(b[2]) + '" y2="' + Y(b[3]) + '"/>' +
-    '<path class="cv" d="M' + X(0) + ' ' + Y(0) + 'C' + X(b[0]) + ' ' + Y(b[1]) + ' ' + X(b[2]) + ' ' + Y(b[3]) + ' ' + X(1) + ' ' + Y(1) + '"/>' +
-    '<circle data-h="0" cx="' + X(b[0]) + '" cy="' + Y(b[1]) + '" r="7"/><circle data-h="1" cx="' + X(b[2]) + '" cy="' + Y(b[3]) + '" r="7"/>';
-  b.forEach(function (v, k) { var f = $('#bz' + k); if (document.activeElement !== f) f.value = +v.toFixed(2); });
-}
-function bzSet(b, live) { var f = frameApi(); if (!f) return; f.setIx({ bez: b.map(function (v) { return Math.round(v * 100) / 100; }) }, live); bzDraw(b); }
-function bzWire() {
-  $('#bz').addEventListener('pointerdown', function (e) {
-    var c = e.target.closest('circle[data-h]'); if (!c) return; e.preventDefault();
-    var svg = $('#bz'), h = +c.getAttribute('data-h'), b = bezNow();
-    try { c.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } // the card can sit over the page frame
-    var mv = function (ev) {
-      var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; var q = p.matrixTransform(svg.getScreenCTM().inverse());
-      b[h * 2] = clamp((q.x - 20) / 110, 0, 1); b[h * 2 + 1] = clamp((130 - q.y) / 110, -0.5, 1.5); bzSet(b, true);
-    };
-    var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); var f = frameApi(); if (f && f.history) f.history.commit(); playHead(); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  });
-  [0, 1, 2, 3].forEach(function (k) {
-    $('#bz' + k).addEventListener('change', function () { var b = [0, 1, 2, 3].map(function (j) { return +$('#bz' + j).value || 0; }); b[0] = clamp(b[0], 0, 1); b[2] = clamp(b[2], 0, 1); bzSet(b); playHead(); });
-  });
-}
-/* ---- entrance timeline: one bar per block (delay, duration) ---- */
-var tlScale = 2000;
-function tlDraw() {
-  var f = frameApi(); if (!f || !$('#tlx')) return;
-  var en = f.state().page.en || {}, ids = f.blocks(), fade = ((f.state().site.ix || {}).fadeMs) == null ? 200 : f.state().site.ix.fadeMs;
-  var end = 2000; ids.forEach(function (id) { var e = en[id]; if (e) end = Math.max(end, e.d + e.t + 300); }); tlScale = Math.ceil(end / 500) * 500;
-  var pct = function (v) { return (v / tlScale * 100).toFixed(3) + '%'; }, tk = []; for (var t = 0; t <= tlScale; t += 500) tk.push('<span style="left:' + pct(t) + '">' + t / 1000 + 's</span>');
-  var on = f.selected();
-  $('#tlx').style.setProperty('--tick', (500 / tlScale * 100).toFixed(3) + '%');
-  $('#tlx').innerHTML = '<div class="rw rul"><span></span><div class="tk">' + tk.join('') + '</div></div>' + ids.map(function (id) {
-    var e = en[id], v = e || { d: 0, t: fade };
-    return '<div class="rw' + (on.indexOf(id) >= 0 ? ' on' : '') + '" data-id="' + id + '"><button type="button" class="tn" title="' + id + '">' + esc(f.label(id)) + '</button><div class="tk"><i class="bar' + (e ? '' : ' gh') + '" style="left:' + pct(v.d) + ';width:' + pct(v.t) + '"><b class="e"></b></i></div></div>';
-  }).join('') + '<div class="phw"><i class="ph" id="ph"></i></div>';
-}
-function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function tlWire() {
-  var tlx = $('#tlx');
-  tlx.addEventListener('click', function (e) { var n = e.target.closest('.tn'), f = frameApi(); if (n && f) { f.select([n.parentNode.getAttribute('data-id')]); tlDraw(); } });
-  tlx.addEventListener('dblclick', function (e) { var b = e.target.closest('.bar'), f = frameApi(); if (b && f) { f.setEn(b.closest('.rw').getAttribute('data-id'), null); tlDraw(); } });
-  tlx.addEventListener('pointerdown', function (e) {
-    var bar = e.target.closest('.bar'), f = frameApi(); if (!bar || !f) return; e.preventDefault();
-    try { bar.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } // the card can sit over the page frame
-    var row = bar.closest('.rw'), id = row.getAttribute('data-id'), Wd = bar.parentNode.getBoundingClientRect().width, endH = e.target.classList.contains('e');
-    var en = f.state().page.en || {}, fade = ((f.state().site.ix || {}).fadeMs) == null ? 200 : f.state().site.ix.fadeMs, r0 = en[id] || { d: 0, t: fade }, x0 = e.clientX, d = r0.d, t = r0.t;
-    var mv = function (ev) {
-      var dm = Math.round((ev.clientX - x0) / Wd * tlScale / 10) * 10; if (endH) t = Math.max(50, r0.t + dm); else d = Math.max(0, r0.d + dm);
-      bar.classList.remove('gh'); bar.style.left = (d / tlScale * 100) + '%'; bar.style.width = (t / tlScale * 100) + '%';
-      f.setEn(id, { d: d, t: t }, true); $('#tlv').textContent = f.label(id) + ': starts at ' + d + 'ms, lasts ' + t + 'ms';
-    };
-    var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (f.history) f.history.commit(); playHead(); };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  });
-}
-function playHead() {
-  var f = frameApi(); if (f) f.replay(); var ph = $('#ph'); if (!ph) return;
-  ph.style.transition = 'none'; ph.style.left = '0'; ph.style.opacity = '1'; void ph.offsetWidth;
-  ph.style.transition = 'left ' + tlScale + 'ms linear'; ph.style.left = '100%';
-  clearTimeout(playHead.t); playHead.t = setTimeout(function () { ph.style.opacity = '0'; }, tlScale + 200);
-}
-/* ---- the Styles card's sections: fold (native details) and move with the grip; order kept on this device ---- */
-var SEC_KEY = 'sof-edit-sections';
-function secWire() {
-  var ts = $('#ts'), ord; try { ord = JSON.parse(localStorage.getItem(SEC_KEY)) || []; } catch (e) { ord = []; }
-  var all = [].slice.call(ts.querySelectorAll(':scope>details'));
-  all.forEach(function (x) { var s = x.querySelector('summary'); x.setAttribute('data-k', s.textContent); s.insertAdjacentHTML('beforeend', '<span class="grip" aria-label="Move section" title="Drag to move">⋮⋮</span>'); });
-  all.slice().sort(function (a, b) { var i = ord.indexOf(a.getAttribute('data-k')), j = ord.indexOf(b.getAttribute('data-k')); return (i < 0 ? 99 + all.indexOf(a) : i) - (j < 0 ? 99 + all.indexOf(b) : j); }).forEach(function (x) { ts.appendChild(x); });
-  ts.addEventListener('click', function (e) { if (e.target.closest('.grip')) e.preventDefault(); }, true);
-  ts.addEventListener('pointerdown', function (e) {
-    var g = e.target.closest('summary .grip'); if (!g) return; e.preventDefault();
-    var x = g.closest('details'), y0 = e.clientY, top0 = x.getBoundingClientRect().top; x.classList.add('drag');
-    try { g.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } // the card can sit over the page frame: the release must still reach this window
-    var mv = function (ev) {
-      x.style.transform = ''; var p = x.previousElementSibling, n = x.nextElementSibling, nat = x.getBoundingClientRect().top, mid = ev.clientY - y0 + top0 + x.offsetHeight / 2;
-      if (p && p.tagName === 'DETAILS' && mid < p.getBoundingClientRect().top + p.offsetHeight / 2) ts.insertBefore(x, p);
-      else if (n && n.tagName === 'DETAILS' && mid > n.getBoundingClientRect().top + n.offsetHeight / 2) ts.insertBefore(n, x);
-      nat = x.getBoundingClientRect().top; x.style.transform = 'translateY(' + (ev.clientY - y0 - (nat - top0)) + 'px)';
-    };
-    var up = function () {
-      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); x.classList.remove('drag'); x.style.transform = '';
-      try { localStorage.setItem(SEC_KEY, JSON.stringify([].map.call(ts.querySelectorAll(':scope>details'), function (q) { return q.getAttribute('data-k'); }))); } catch (_) { /* private mode */ }
-    };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  });
-}
-secWire();
-function drawStyles() {
-  if ($('#ts').hidden || !S.ready) return;
-  var f = frameApi(); if (!f) return;
-  build();
-  var site = f.state().site, st = site.styles[S.screen] || {}, ix = site.ix || {};
-  KEYS.forEach(function (k) { $('#tsl [data-style="' + k[0] + '"] output').textContent = (st[k[0]] || DEF[k[0]]) + 'px'; });
-  MG.forEach(function (k) { $('#mgl [data-mg="' + k[0] + '"] output').textContent = M.marginOf(site, S.screen, k[0]) + 'px'; });
-  $('#mgl [data-mg="width"]').hidden = S.screen === 'phone'; // the phone column is narrower than any width limit
-  $('#ixMs').value = ix.hoverMs == null ? 90 : ix.hoverMs; $('#ixMsO').textContent = $('#ixMs').value + 'ms';
-  $('#ixHov').value = ix.hover || 'fill'; bzDraw(bezNow()); tlDraw();
-  $('#anFade').value = ix.fadeMs == null ? 200 : ix.fadeMs; $('#anFadeO').textContent = $('#anFade').value + 'ms';
-}
+S.frameApi = frameApi;
+S.drawPage = function () { /* page-panel.js fills this in */ };
+/* ---- cards ---- (the page panel, the old Styles card, lives in page-panel.js and the inspector) */
 function sheetSync() { // phone: shrink the board above an open sheet (a card, or the inspector opened)
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], ph = narrow();
   var h = !ph ? 0 : open ? $(open[1]).offsetHeight : window.SOFinsp && SOFinsp.isOpen() ? $('#insp').offsetHeight : 0;
@@ -959,7 +817,7 @@ pops.forEach(function (pr) {
     $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open); popPlace(pr[0], $(pr[1]));
     if (open && narrow() && window.SOFinsp) SOFinsp.close(); // one sheet at a time
     var fa = open && frameApi(); if (fa && fa.closeAdd) fa.closeAdd(); // one menu at a time: the frame's + menu closes under a card
-    drawStyles(); sheetSync();
+    sheetSync();
   };
 });
 S.closeCards = function () { pops.forEach(function (q) { if (!$(q[1]).hidden) $(q[0]).click(); }); };

@@ -23,6 +23,12 @@ async function attach(s) {
   await s.fr.waitForFunction(() => window.SOFframe && window.SOFframe.edit && document.querySelector('[data-b=process]'));
   return s.fr;
 }
+/* The inspector's Page panel: a phone's sheet is collapsed to its header until tapped (a no-op on desktop or when open) */
+async function openInspector(page) {
+  if (await page.evaluate(() => matchMedia('(max-width:600px)').matches && !document.querySelector('#insp').classList.contains('open'))) {
+    await page.click('#ih'); await page.waitForFunction(() => !document.querySelector('#ib').inert); await page.waitForTimeout(450);
+  }
+}
 async function switchTo(s, screen) {
   const cur = await s.page.evaluate(() => SOFshell.screen);
   if (cur === screen) return;
@@ -96,11 +102,10 @@ async function runFlow(s, hooks) {
   assertOk.ok(await act(s, 'done'));
   // 3. Desktop: Body size + in the Styles card
   await switchTo(s, 'desktop');
-  await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts:not([hidden])');
-  await s.page.click('#ts [data-style="body"] [data-a="up"]');
+  await openInspector(s.page);
+  await s.page.click('#ib [data-style="body"] [data-a="up"]');
   assertOk.strictEqual((await state(s)).site.styles.desktop.body, 17);
   if (hooks.styles) await hooks.styles(s);
-  await s.page.click('#tsBtn'); await s.page.waitForSelector('#ts', { state: 'hidden' });
   // 4. edit a word of text
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
   await s.fr.waitForSelector('#sof-tb [data-a=edit]');
@@ -137,4 +142,4 @@ async function liveContext(env, srvUrl, files, width) {
   return { ctx, page };
 }
 
-module.exports = { ENVS, ROOT, HEAD_ID, P, realFiles, open, runFlow, liveContext, switchTo, state };
+module.exports = { ENVS, ROOT, HEAD_ID, P, realFiles, open, runFlow, liveContext, switchTo, state, openInspector };
