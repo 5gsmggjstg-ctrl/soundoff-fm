@@ -62,13 +62,13 @@ edit.textContent = 'html{touch-action:pan-x pan-y}' +
   '#sof-tb button[data-a=val]{min-width:48px;cursor:default;background:none}' +
   '#sof-tb .nm{padding:0 8px;white-space:nowrap}#sof-tb .sp{width:1px;align-self:stretch;margin:4px 2px;background:#ddd}' +
   '#sof-ad{position:absolute;box-sizing:border-box;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;font:700 18px/1 "Courier Prime",monospace;color:#000;background:orangered;border:0;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}' +
-  '#sof-ad.ph::after{content:"";position:absolute;inset:calc(-8px / var(--z,1))}' +
+  '#sof-ad.sof-ph::after{content:"";position:absolute;inset:calc(-8px / var(--z,1))}' +
   '#sof-am{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;padding:4px;pointer-events:auto;transform-origin:0 0;font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
-  '#sof-am button{flex:none;min-height:40px;padding:0 12px;font:inherit;text-align:left;white-space:nowrap;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}#sof-am button:hover{background:#e8e8e8}#sof-am.ph{overflow-y:auto;touch-action:pan-y}#sof-am.ph button{min-height:44px}' +
+  '#sof-am button{flex:none;min-height:40px;padding:0 12px;font:inherit;text-align:left;white-space:nowrap;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}#sof-am button:hover{background:#e8e8e8}#sof-am.sof-ph{height:auto;overflow-y:auto;touch-action:pan-y}#sof-am.sof-ph button{min-height:44px}' +
   '#sof-tb .mn{position:absolute;right:0;top:100%;margin-top:4px;display:flex;flex-direction:column;padding:4px;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5)}' +
   '#sof-tb .mn button,#sof-mn button{text-align:left;white-space:nowrap}' +
-  '#sof-tb.ph{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;scrollbar-width:none;touch-action:pan-x}#sof-tb.ph::-webkit-scrollbar{display:none}' +
-  '#sof-tb.ph>*{flex:none}' +
+  '#sof-tb.sof-ph{height:auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;scrollbar-width:none;touch-action:pan-x}#sof-tb.sof-ph::-webkit-scrollbar{display:none}' +
+  '#sof-tb.sof-ph>*{flex:none}' +
   '#sof-mn{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;overflow-y:auto;padding:4px;pointer-events:auto;transform-origin:0 0;' +
   'font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:pan-y}' +
   '#sof-mn button{flex:none;min-height:44px;padding:0 12px;font:inherit;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}' +
@@ -162,7 +162,7 @@ function plus(tb, u) {
     cx = Math.max(cx, v.l + 8 / z + s / 2);
     if (cy > max || cy < v.t + s / 2) { cx = v.l + 8 / z + s / 2; cy = max; }
   } else cx = Math.max(cx, scrollX + s / 2);
-  var b = d.createElement('button'); b.type = 'button'; b.id = 'sof-ad'; if (v) b.className = 'ph'; // phone: a finger needs more than 24px to hit
+  var b = d.createElement('button'); b.type = 'button'; b.id = 'sof-ad'; if (v) b.className = 'sof-ph'; // phone: a finger needs more than 24px to hit
    b.setAttribute('data-for', id); b.setAttribute('aria-label', 'Add below'); b.title = 'Add below'; b.textContent = '+';
   b.style.cssText = 'left:' + (cx - s / 2) + 'px;top:' + (cy - s / 2) + 'px;width:' + s + 'px;height:' + s + 'px;font-size:' + 18 / z + 'px;--z:' + z;
   ov.appendChild(b);
@@ -170,7 +170,7 @@ function plus(tb, u) {
   var m = d.createElement('div'); m.id = 'sof-am'; m.setAttribute('data-for', id);
   m.innerHTML = ITEMS.map(function (i) { return '<button type="button" data-k="' + i[0] + '">' + i[1] + '</button>'; }).join('');
   ov.appendChild(m);
-  if (v) { m.classList.add('ph'); placeTb(tb, u, m); return; } // phone: a sheet right above the bar, like the ⋯ menu
+  if (v) { m.classList.add('sof-ph'); placeTb(tb, u, m); return; } // phone: a sheet right above the bar, like the ⋯ menu
   m.style.transform = 'scale(' + 1 / z + ')';
   var W = d.documentElement.clientWidth;
   m.style.left = Math.max(scrollX + 8 / z, Math.min(cx - s / 2, scrollX + W - m.offsetWidth / z - 8 / z)) + 'px';
@@ -226,7 +226,7 @@ function placeTb(t, u, mn) {
   var z = zoom(), W = d.documentElement.clientWidth, v = SH && SH.visible && SH.visible();
   if (v) { // phone: one row docked at the bottom of the visible part of the board, 8 screen px in from each side; it scrolls sideways if it is wider
     var vw = (v.r - v.l) * z, m = 8 / z;
-    t.classList.add('ph');
+    t.classList.add('sof-ph');
     t.style.width = Math.max(100, vw - 16) + 'px'; t.style.transform = 'scale(' + 1 / z + ')';
     var h = t.offsetHeight / z, lf = v.l + m, tp = v.b - h - 4 / z;
     t.style.left = lf + 'px'; t.style.top = tp + 'px';

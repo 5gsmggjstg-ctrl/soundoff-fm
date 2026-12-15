@@ -33,6 +33,17 @@ const screenRect = (page, sel) => page.evaluate((q) => {
   const r = w.document.querySelector(q).getBoundingClientRect();
   return { l: f.left + r.left * z, t: f.top + r.top * z, r: f.left + r.right * z, b: f.top + r.bottom * z };
 }, sel);
+/* the screen centre of a frame element (scrolled into view in its bar), after checking that the frame's own hit test at that spot finds it (nothing clips or covers it) */
+const tapPoint = (page, q) => page.evaluate((sel) => {
+  const f = document.querySelector('#fr').getBoundingClientRect(), z = SOFshell.zoom, w = document.querySelector('#fr').contentWindow;
+  const e = w.document.querySelector(sel);
+  e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the bar scrolls sideways when it is wider than the board
+  const r = e.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+  const hit = w.document.elementFromPoint(cx, cy);
+  return { x: f.left + cx * z, y: f.top + cy * z, hit: !!hit && (hit === e || e.contains(hit)) };
+}, q);
+/* on-screen height of a frame element, in screen px */
+const screenH = (fr, q) => fr.$eval(q, (e) => e.getBoundingClientRect().height * parent.SOFshell.zoom);
 const shellRect = (page, q) => page.$eval(q, (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
 async function select(s, id) {
   await s.fr.evaluate((i) => SOFframe.select([i]), id);
@@ -48,7 +59,8 @@ test('phone: block bar is one row docked above the zoom pill and clear of the bl
   assert.ok(tb.b <= zm.t, 'bar bottom ' + tb.b + ' under zoom pill top ' + zm.t);
   assert.ok(tb.l >= 7 && tb.r <= 390 - 7, 'bar inside the viewport ' + JSON.stringify(tb));
   assert.ok(blk.b <= tb.t + 1, 'block hidden under the bar ' + JSON.stringify([blk, tb]));
-  assert.ok(await s.fr.$eval('#sof-tb', (e) => getComputedStyle(e).flexWrap === 'nowrap' && e.scrollWidth >= e.clientWidth));
+  assert.strictEqual(await s.fr.$eval('#sof-tb', (e) => getComputedStyle(e).flexWrap), 'nowrap');
+  assert.ok(await screenH(s.fr, '#sof-tb') >= 40, 'bar collapsed');
   const hs = await s.fr.$$eval('#sof-tb > button', (bs) => bs.map((b) => b.getBoundingClientRect().height * parent.SOFshell.zoom));
   assert.ok(hs.every((h) => h >= 39.5), 'buttons shorter than 40px ' + hs);
   await s.ctx.close();
@@ -94,5 +106,51 @@ test('phone: the menu is a sheet above the bar, every item on screen, and Delete
   });
   await s.page.mouse.click(del.x, del.y);
   await s.fr.waitForFunction(() => !document.querySelector('[data-b=process]'));
+  await s.ctx.close();
+});
+
+test('phone: the block bar is full height, its buttons take real taps, and the site\'s own .ph class does not touch it', async () => {
+  const s = await open();
+  await select(s, 'process');
+  assert.ok(await screenH(s.fr, '#sof-tb') >= 40, 'bar height ' + await screenH(s.fr, '#sof-tb'));
+  assert.strictEqual(await s.fr.$eval('#sof-tb', (e) => e.classList.contains('ph')), false);
+  const b = await tapPoint(s.page, '#sof-tb [data-a=b]');
+  assert.ok(b.hit, 'Bold is not what a tap at its centre hits');
+  await s.page.mouse.click(b.x, b.y);
+  await s.fr.waitForFunction(() => document.querySelector('#sof-tb [data-a=b]').getAttribute('aria-pressed') === 'true');
+  assert.ok(/700|bold/.test(await s.fr.$eval('[data-b=process]', (e) => getComputedStyle(e).fontWeight)), 'block not bold');
+  await s.ctx.close();
+});
+
+test('phone: the + menu is full height and an item takes a real tap', async () => {
+  const s = await open();
+  await select(s, 'process');
+  await s.fr.waitForSelector('#sof-ad');
+  const ad = await tapPoint(s.page, '#sof-ad');
+  assert.ok(ad.hit, '+ is not what a tap at its centre hits');
+  await s.page.mouse.click(ad.x, ad.y);
+  await s.fr.waitForSelector('#sof-am button');
+  await s.page.waitForTimeout(100);
+  assert.ok(await screenH(s.fr, '#sof-am') >= 40 * 4, 'menu height ' + await screenH(s.fr, '#sof-am'));
+  const h = await tapPoint(s.page, '#sof-am [data-k=heading]');
+  assert.ok(h.hit, 'Heading is not what a tap at its centre hits');
+  await s.page.mouse.click(h.x, h.y);
+  await s.fr.waitForFunction(() => { const n = document.querySelector('[data-b=process]').nextElementSibling; return n && n.tagName === 'H1'; });
+  await s.ctx.close();
+});
+
+test('phone: the typing bar is full height and its buttons take real taps', async () => {
+  const s = await open();
+  await select(s, 'process');
+  const ty = await tapPoint(s.page, '#sof-tb [data-a=edit]');
+  assert.ok(ty.hit, 'Type is not what a tap at its centre hits');
+  await s.page.mouse.click(ty.x, ty.y);
+  await s.fr.waitForSelector('#sof-tb [data-a=done]');
+  await s.page.waitForTimeout(150);
+  assert.ok(await screenH(s.fr, '#sof-tb') >= 40, 'typing bar height ' + await screenH(s.fr, '#sof-tb'));
+  const done = await tapPoint(s.page, '#sof-tb [data-a=done]');
+  assert.ok(done.hit, 'Done is not what a tap at its centre hits');
+  await s.page.mouse.click(done.x, done.y);
+  await s.fr.waitForFunction(() => !document.querySelector('#sof-tb [data-a=done]'));
   await s.ctx.close();
 });
