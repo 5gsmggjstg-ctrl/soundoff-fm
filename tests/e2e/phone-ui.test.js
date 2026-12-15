@@ -164,8 +164,9 @@ for (const w of [375, 390, 430]) {
       const m = await page.evaluate(() => {
         const bx = (e) => { const r = e.getBoundingClientRect(); return { id: e.id || e.textContent, l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height }; };
         const btns = (q) => [...document.querySelectorAll(q + ' button')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).map(bx);
-        const f = document.querySelector('#fr').getBoundingClientRect(), v = SOFshell.visible();
-        return { tr: btns('.fl.tr'), tl: btns('.fl.tl'), trBox: bx(document.querySelector('.fl.tr')), tlBox: bx(document.querySelector('.fl.tl')), top: f.top + v.t * SOFshell.zoom };
+        document.querySelector('#stage').scrollTop = 0;
+        const f = document.querySelector('#fr').getBoundingClientRect();
+        return { tr: btns('.fl.tr'), tl: btns('.fl.tl'), trBox: bx(document.querySelector('.fl.tr')), tlBox: bx(document.querySelector('.fl.tl')), top: f.top };
       });
       for (const e of m.tr.concat(m.tl)) {
         assert.ok(e.l >= 0 && e.r <= w, e.id + ' inside 0..' + w + ' ' + JSON.stringify(e));
@@ -173,7 +174,7 @@ for (const w of [375, 390, 430]) {
       }
       assert.ok(m.tr.length >= 5, 'right pill keeps its buttons');
       assert.ok(!hit(m.trBox, m.tlBox), 'pills do not overlap');
-      assert.ok(m.top >= m.trBox.b, 'visible board top ' + m.top + ' is not under the pill (bottom ' + m.trBox.b + ')');
+      assert.ok(m.top >= m.trBox.b, 'board top at scroll 0 ' + m.top + ' is not under the pill (bottom ' + m.trBox.b + ')');
     } finally { await ctx.close(); }
   });
 }
