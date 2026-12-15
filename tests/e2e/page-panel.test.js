@@ -133,13 +133,20 @@ test('phone: every visible button, input and grip in the sheet is at least 40px 
   const s = await open('phone');
   await s.page.$$eval('#ib>.sec.closed>h3 .t', (t) => t.forEach((e) => e.click()));
   assert.strictEqual(await s.page.$$eval('#ib>.sec.closed', (x) => x.length), 0, 'all sections open');
-  const small = await s.page.$$eval('#ib button, #ib input, #ib .grip', (els) => els
-    .filter((e) => e.offsetParent && !(e.type === 'range') && e.getBoundingClientRect().height > 0)
+  const small = await s.page.$$eval('#ib button, #ib input, #ib .grip, #grab', (els) => els
+    .filter((e) => (e.offsetParent || e.id === 'grab') && e.getBoundingClientRect().height > 0)
     .map((e) => ({ n: e.tagName + '.' + e.className + '#' + e.id, h: e.getBoundingClientRect().height }))
     .filter((r) => r.h < 40 - 0.01));
   assert.deepStrictEqual(small, [], 'controls under 40px: ' + JSON.stringify(small));
   const bar = await s.page.$eval('#ib .tlx .rw:not(.rul) .bar', (e) => { const r = getComputedStyle(e, '::before'); return parseFloat(r.height) || 0; });
   assert.ok(bar >= 40, 'timeline bar hit area is ' + bar);
+  await s.ctx.close();
+});
+
+test('phone: a bar that ends at the far right does not make the timeline scroll sideways', async () => {
+  const s = await open('phone');
+  const m = await s.page.$eval('#ib .tlx .rw:not(.rul) .bar', (b) => { b.style.left = 'calc(100% - 6px)'; b.style.width = '6px'; const t = b.closest('#tlx'); return { sw: t.scrollWidth, cw: t.clientWidth }; });
+  assert.ok(m.sw <= m.cw, 'timeline scrolls sideways: ' + JSON.stringify(m));
   await s.ctx.close();
 });
 
