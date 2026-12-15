@@ -41,7 +41,7 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#helpBtn', '#help']];
+var pops = [['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
@@ -922,6 +922,11 @@ pops.forEach(function (pr) {
     $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
     drawStyles(); sheetSync();
   };
+});
+/* + Add: Text, Heading, Image or Player, below the selected block or at the end of the page */
+$('#add .am').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-k]'), f = frameApi(); if (!b || !f) return;
+  $('#addBtn').click(); f.insert(b.getAttribute('data-k'));
 });
 /* Reset everything: asks first (it cannot be undone), then clears every draft and the waiting queue in both stores, and the sign-in */
 function resetCard(on) { $('#resetCard').hidden = !on; $('#resetScrim').hidden = !on; }

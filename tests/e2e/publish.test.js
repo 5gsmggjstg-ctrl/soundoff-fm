@@ -528,16 +528,17 @@ test('Add heading, image and mini player below: an image becomes a media/ file a
   const s = await open('services');
   const more = async (a) => {
     await s.fr.evaluate(() => SOFframe.select(['step-live']));
-    await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-    return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
+    await s.page.click('#addBtn');
+    await s.page.click('#add [data-k="' + a + '"]');
+    return true;
   };
-  assert.ok(await more('addh'));
+  assert.ok(await more('heading'));
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b="new-heading"]').tagName), 'H1');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  const [fc] = await Promise.all([s.page.waitForEvent('filechooser'), more('addimg')]);
+  const [fc] = await Promise.all([s.page.waitForEvent('filechooser'), more('image')]);
   await fc.setFiles({ name: 'pic.png', mimeType: 'image/png', buffer: png });
   await s.fr.waitForSelector('figure.ed-img[data-b="image"] img[src^="data:image/"]');
-  const [fc2] = await Promise.all([s.page.waitForEvent('filechooser'), more('addmp')]);
+  const [fc2] = await Promise.all([s.page.waitForEvent('filechooser'), more('player')]);
   await fc2.setFiles({ name: 'Tune one.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ID3fakeaudio') });
   await s.fr.waitForSelector('.mp[data-b="player"] audio[src^="data:audio/mpeg"]', { state: 'attached' });
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('.mp .mn').textContent), 'Tune one');

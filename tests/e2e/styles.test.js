@@ -28,6 +28,7 @@ async function open(env, hash) {
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const sel = (s, ids) => s.fr.evaluate((i) => SOFframe.select(i), ids);
 const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
+const addText = async (s) => { await s.page.click('#addBtn'); await s.page.click('#add [data-k=text]'); };
 const has = (s, a) => s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"]'), a);
 const cs = (s, q, prop) => s.fr.evaluate(([q, p]) => getComputedStyle(document.querySelector(q))[p], [q, prop]);
 const B = (id) => 'body>main#info [data-b="' + id + '"]';
@@ -173,7 +174,7 @@ test('desktop: Reset clears box, size and fmt for the selection; overflow action
   await s.ctx.close();
 });
 
-test('desktop: Duplicate, Add text below, Delete and Open by default', async () => {
+test('desktop: Duplicate, + Add text, Delete and Open by default', async () => {
   const s = await open(ENVS.desktop);
   const count = () => s.fr.evaluate(() => SOFframe.blocks().length);
   const n0 = await count();
@@ -185,8 +186,7 @@ test('desktop: Duplicate, Add text below, Delete and Open by default', async () 
   assert.strictEqual(new Set(ids).size, ids.length, 'ids unique');
   const copy = (await s.fr.evaluate(() => SOFframe.selected()))[0];
   assert.notStrictEqual(copy, 'step-live');
-  assert.ok(await act(s, 'more'));
-  assert.ok(await act(s, 'add'));
+  await addText(s);
   assert.strictEqual(await count(), n0 + 2);
   const nid = (await s.fr.evaluate(() => SOFframe.selected()))[0];
   assert.strictEqual(await s.fr.evaluate((i) => document.querySelector('[data-b="' + i + '"]').textContent, nid), 'New text');
@@ -261,7 +261,7 @@ test('Open by default and Add text survive a screen switch', async () => {
   await sel(s, ['step-research']);
   assert.ok(await act(s, 'more')); assert.ok(await act(s, 'open'));
   const was = await s.fr.evaluate(() => document.querySelector('[data-b=step-research]').getAttribute('data-ed-open'));
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'add'));
+  await addText(s);
   const nid = (await s.fr.evaluate(() => SOFframe.selected()))[0];
   await flip(s, 'phone');
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b=step-research]').getAttribute('data-ed-open')), was);
