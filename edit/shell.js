@@ -45,7 +45,7 @@ var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#ve
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
-  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : p + 96; // phone: a sheet scrolls over the board instead of shrinking the fit
+  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : Math.max(p + 96, parseFloat(cs.paddingTop) + 104); // phone: a sheet scrolls over the board instead of shrinking the fit; narrow desktop: room for the second pill row
   return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - v) / d[1]);
 };
 /* The part of the page frame (in frame px) not under a pill or a sheet; phone only (null = no limit). */
@@ -62,10 +62,14 @@ S.reveal = function (u) {
   var d = function (lo, hi, vlo, vhi) { return lo < vlo ? lo - vlo : hi > vhi ? Math.min(hi - vhi, lo - vlo) : 0; };
   stage.scrollTop += d(u.t, u.b, v.t, v.b) * sc; stage.scrollLeft += d(u.l, u.r, v.l, v.r) * sc;
 };
+/* The board's top padding: under the right pill whenever it sits on a second row (phone, where it also wraps, and narrow desktop windows); '' keeps the stylesheet's. */
+function padTop() {
+  var b = Math.ceil($('.tr').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8);
+  return narrow() || b > 72 ? b + 'px' : '';
+}
 function lay() {
   var d = SIZE[S.screen];
-  var pad = $('.pad'); // phone: the top padding follows the lower edge of the right pill, which wraps onto a second row when its buttons don't fit
-  pad.style.paddingTop = narrow() ? Math.ceil($('.tr').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8) + 'px' : '';
+  $('.pad').style.paddingTop = padTop();
   sc = zoom == null ? fitSc() : zoom;
   S.zoom = sc;
   fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
@@ -1017,7 +1021,7 @@ $('#verLive').onclick = function () { verOf = 'live'; drawVersions(); };
 $('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) drawVersions(); });
 
 new ResizeObserver(lay).observe(stage);
-new ResizeObserver(function () { if (narrow() && $(".pad").style.paddingTop !== Math.ceil($(".tr").getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8) + "px") lay(); }).observe($(".tr")); // the pill wrapping or unwrapping moves the board down or up
+new ResizeObserver(function () { if ($('.pad').style.paddingTop !== padTop()) lay(); }).observe($('.tr')); // the pill wrapping or moving to a second row moves the board down or up
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
 lay();
 window.SOFshell = S;
