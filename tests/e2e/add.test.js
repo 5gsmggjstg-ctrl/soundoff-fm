@@ -112,31 +112,30 @@ test('the + Add card inserts an image and a player below the selection', async (
   await s.ctx.close();
 });
 
-test('the ⋯ menu no longer has the four Add items', async () => {
+test('the Block panel has Duplicate and Delete but not the four Add items', async () => {
   const s = await desktop();
   await s.fr.evaluate(() => SOFframe.select(['process']));
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a=more]').click());
-  const items = await s.fr.$$eval('#sof-tb .mn button', (bs) => bs.map((b) => b.textContent));
+  const items = await s.page.$$eval('#ib button', (bs) => bs.filter((b) => b.offsetParent).map((b) => b.textContent.trim()));
   assert.ok(items.includes('Duplicate') && items.includes('Delete'), items.join());
   assert.ok(!items.some((t) => /^Add /.test(t)), items.join());
   await s.ctx.close();
 });
 
-test('phone: + shows under the selected block, inside the visible area above the bar; its menu inserts', async () => {
+test('phone: + shows under the selected block, inside the visible area above the inspector sheet; its menu inserts', async () => {
   const s = await phone();
   assert.strictEqual(await s.fr.$('#sof-ad'), null);
   await s.fr.evaluate(() => SOFframe.select(['process']));
   await s.fr.waitForSelector('#sof-ad');
   await s.page.waitForTimeout(250);
-  const ad = await screenRect(s.page, '#sof-ad'), tb = await screenRect(s.page, '#sof-tb'), blk = await screenRect(s.page, '[data-b=process]');
+  const ad = await screenRect(s.page, '#sof-ad'), tb = { t: await s.page.$eval('#insp', (e) => e.getBoundingClientRect().top) }, blk = await screenRect(s.page, '[data-b=process]');
   const tr = await s.page.$eval('#stage', (e) => e.getBoundingClientRect().top);
   assert.ok(Math.abs(ad.r - ad.l - 24) < 0.6, 'size');
   assert.ok(ad.b <= tb.t && ad.t >= tr && ad.l >= 0 && ad.r <= 390, 'inside the visible area ' + JSON.stringify([ad, tb, tr]));
   assert.ok(ad.t >= blk.b - 24 || ad.l < blk.l + 30, 'at the block or the bar end');
   await s.fr.click('#sof-ad');
   await s.fr.waitForSelector('#sof-am button');
-  const am = await screenRect(s.page, '#sof-am'), tb2 = await screenRect(s.page, '#sof-tb');
-  assert.ok(am.b <= tb2.t + 0.5, 'menu above the bar');
+  const am = await screenRect(s.page, '#sof-am'), sheet = await s.page.$eval('#insp', (e) => e.getBoundingClientRect().top);
+  assert.ok(am.b <= sheet + 0.5, 'menu above the sheet');
   const hs = await s.fr.$$eval('#sof-am button', (bs) => bs.map((b) => b.getBoundingClientRect().height * parent.SOFshell.zoom));
   assert.ok(hs.length === 4 && hs.every((h) => h >= 39.5), 'item heights ' + hs);
   await s.fr.click('#sof-am [data-k=text]');

@@ -1,0 +1,132 @@
+/* Inspector, Block mode (one or more blocks selected): Size, Image / Audio, Style, Arrange and, for a block with one, Entrance.
+   It replaces the floating block toolbar: everything reads SOFframe.blockState() and acts through SOFframe.act(), so each change is one
+   history step exactly as the toolbar's buttons were. Loads after shell.js, insp.js and page-panel.js.
+   Room is left between Style and Arrange for the Info label section (a later task adds it to blockSections()). */
+(function () {
+'use strict';
+var S = window.SOFshell, I = window.SOFinsp, M = window.SOF && window.SOF.model;
+if (!S || !I || !M) return;
+var frameApi = S.frameApi;
+var ICON = {
+  all: '<path d="M4 7h2M4 12h2M4 17h2M9 7h11M9 12h11M9 17h11"/>',
+  l: '<path d="M4 6h16M4 12h10M4 18h13"/>', c: '<path d="M4 6h16M7 12h10M5.5 18h13"/>', r: '<path d="M4 6h16M10 12h10M7 18h13"/>',
+  grp: '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>',
+  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  ret: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>',
+  aud: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+};
+var svg = function (k) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>'; };
+var state = function () { var f = S.ready && frameApi(); return f ? f.blockState() : null; };
+var act = function (a) { var f = frameApi(); if (f) f.act(a); };
+var chip = function (a, label, cls, icon) { return '<button type="button" class="chip' + (cls ? ' ' + cls : '') + '" data-a="' + a + '">' + (icon ? svg(icon) : '') + '<span>' + label + '</span></button>'; };
+var sec = function (id, title, note, build, draw) {
+  return { id: id, title: title, note: note, build: build, draw: function (el) { var s = state(); if (s) draw(el, s); } };
+};
+var $$ = function (el, q) { return el.querySelector(q); };
+var lower = function (n) { return n.toLowerCase(); };
+
+/* Every button in the panel carries its action in data-a; one listener hands it to the frame. */
+I.body.addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-a]');
+  if (!b || b.disabled || S.mode() !== 'block') return;
+  act(b.getAttribute('data-a'));
+});
+
+/* ---- Size ---- */
+function buildSize(el) {
+  el.innerHTML = '<div class="row"><span class="lb"><span data-r="px"></span><span class="hint" data-r="own"> · own size</span></span>' +
+    '<div class="stp"><button type="button" data-a="dn" aria-label="Smaller">−</button><output></output><button type="button" data-a="up" aria-label="Bigger">+</button></div></div>' +
+    '<div class="btnrow" data-r="setall"><button type="button" class="chip w ghost" data-a="setall"></button></div>' +
+    '<div class="btnrow"><button type="button" class="chip w ghost" data-a="all">' + svg('all') + '<span data-r="all"></span></button></div>';
+}
+function drawSize(el, s) {
+  var o = $$(el, 'output'); o.textContent = s.size; o.classList.toggle('ov', s.own);
+  $$(el, '[data-r=px]').textContent = s.size + 'px'; $$(el, '[data-r=own]').hidden = !s.own;
+  $$(el, '[data-r=setall]').hidden = !s.own;
+  $$(el, '[data-a=setall]').textContent = 'Make every ' + lower(s.name) + ' ' + s.size + 'px';
+  $$(el, '[data-r=all]').textContent = 'Select every ' + lower(s.name);
+}
+
+/* ---- Image / Audio ---- */
+function mediaSection(kind) {
+  var img = kind === 'img';
+  return sec('media', img ? 'Image' : 'Audio', '', function (el) {
+    el.innerHTML = '<div class="btnrow" style="margin:0">' + chip(img ? 'img' : 'aud', img ? 'Replace image' : 'Choose audio', 'w pri', img ? 'img' : 'aud') + '</div>' +
+      '<p class="note">' + (img ? 'Shrunk to 1600px before it is kept. Drag the square handle to resize.' : 'The file is kept with the page when you Publish.') + '</p>';
+  }, function () { /* nothing changes with the model */ });
+}
+
+/* ---- Style ---- */
+function buildStyle(el) {
+  el.innerHTML = '<div class="row"><div class="tg"><button type="button" class="chip" data-a="b" aria-label="Bold"><b>B</b></button><button type="button" class="chip" data-a="i" aria-label="Italic"><i style="font-family:Georgia,serif">I</i></button></div>' +
+    '<span style="flex:1"></span><div class="sg" style="width:140px">' + ['left', 'center', 'right'].map(function (a) {
+      return '<button type="button" data-a="al-' + a + '" aria-pressed="false" aria-label="Align ' + a + '">' + svg(a[0]) + '</button>';
+    }).join('') + '</div></div>' +
+    '<div class="btnrow" data-r="edit">' + chip('edit', 'Edit text', 'w', 'pen') + '</div>';
+}
+function drawStyle(el, s) {
+  $$(el, '[data-a=b]').setAttribute('aria-pressed', String(s.b)); $$(el, '[data-a=i]').setAttribute('aria-pressed', String(s.i));
+  ['left', 'center', 'right'].forEach(function (a) { $$(el, '[data-a="al-' + a + '"]').setAttribute('aria-pressed', String(s.al === a)); });
+  $$(el, '[data-r=edit]').hidden = !s.editable;
+}
+
+/* ---- Arrange ---- */
+function buildArrange(el) {
+  el.innerHTML = '<div class="tg">' + chip('group', 'Group', 'w', 'grp') + chip('ungroup', 'Ungroup', 'w', 'grp') + chip('dup', 'Duplicate', 'w', 'dup') +
+    chip('reset', 'Reset', 'w', 'ret') + chip('open', '', 'w', 'eye') + chip('del', 'Delete', 'w dang', 'x') + '</div>';
+}
+function drawArrange(el, s) {
+  var q = function (a) { return $$(el, '[data-a=' + a + ']'); };
+  q('group').hidden = !s.canGroup; q('ungroup').hidden = !s.grouped; q('dup').hidden = !s.canDup;
+  q('reset').disabled = !s.moved; q('reset').title = 'Back to the original spot, size and format';
+  q('open').hidden = !s.dropdown;
+  q('open').querySelector('span').textContent = s.open ? 'Close by default' : 'Open by default';
+  q('open').title = s.open ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open';
+}
+
+/* ---- Entrance (the block's own bar of the Page timeline) ---- */
+function buildEntrance(el) {
+  el.innerHTML = '<div class="bzn"><label>Delay ms<input class="num" data-en="d" type="number" step="10" min="0"></label>' +
+    '<label>Duration ms<input class="num" data-en="t" type="number" step="10" min="50"></label></div>' +
+    '<div class="btnrow"><button type="button" class="chip w ghost" data-en="off">' + svg('x') + '<span>Remove</span></button></div>' +
+    '<p class="note">The whole timeline and the curve are in the Page panel (tap empty canvas).</p>';
+  var put = function () {
+    var f = frameApi(), s = state(); if (!f || !s || !s.en) return;
+    var d = Number($$(el, '[data-en=d]').value), t = Number($$(el, '[data-en=t]').value);
+    f.setEn(s.ids[0], { d: isFinite(d) ? d : s.en.d, t: isFinite(t) ? t : s.en.t });
+    f.replay();
+  };
+  el.addEventListener('change', function (e) { if (e.target.matches('input[data-en]')) put(); });
+  el.addEventListener('click', function (e) {
+    var f = frameApi(), s = state();
+    if (e.target.closest('[data-en=off]') && f && s) f.setEn(s.ids[0], null);
+  });
+}
+function drawEntrance(el, s) {
+  [].forEach.call(el.querySelectorAll('input[data-en]'), function (n) { if (document.activeElement !== n) n.value = s.en[n.getAttribute('data-en')]; });
+}
+
+function blockSections() {
+  var s = state(), out = [];
+  if (!s) return out;
+  if (s.kind) out.push(sec('size', 'Size', '', buildSize, drawSize));
+  if (s.media) out.push(mediaSection(s.media));
+  else out.push(sec('style', 'Style', '', buildStyle, drawStyle));
+  // Info label: a later task adds its section here
+  out.push(sec('arrange', 'Arrange', '', buildArrange, drawArrange));
+  if (s.en) out.push(sec('entrance', 'Entrance', 'this block', buildEntrance, drawEntrance));
+  return out;
+}
+
+S.panels.block = {
+  head: function () { var s = state(); return s ? [s.n > 1 ? 'Selection' : 'Block', s.name, s.n > 1 ? '× ' + s.n : ''] : ['Block', '']; },
+  key: function () { // what makes the set of sections differ: a different kind of block, or one that has or lacks an entrance
+    var s = state(); return s ? [s.kind, s.media, s.editable, s.en ? 'en' : '', s.n > 1 ? 'm' : '1'].join(',') : '';
+  },
+  show: function () { I.render('block', blockSections()); }
+};
+S.drawPage();
+})();

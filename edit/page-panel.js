@@ -177,11 +177,16 @@ var siteNow = function () { var f = frameApi(); return f && S.ready ? f.state().
 function sec(id, title, note, build, draw) {
   return { id: id, title: title, note: note, build: build, draw: function (el) { var site = siteNow(); if (site) draw(el, site); } };
 }
-I.render('page', [
-  sec('type', 'Type', 'whole page', buildType, drawType),
-  sec('hover', 'Hover', '', buildHover, drawHover),
-  sec('entrance', 'Entrance', 'on load', buildEntrance, drawEntrance),
-  sec('margins', 'Margins', 'this screen', buildMargins, drawMargins)
-]);
-S.drawPage = I.refresh;
+S.panels.page = {
+  head: function () { return ['Page', S.page ? S.pgName(S.page) : '']; },
+  show: function () {
+    I.render('page', [
+      sec('type', 'Type', 'whole page', buildType, drawType),
+      sec('hover', 'Hover', '', buildHover, drawHover),
+      sec('entrance', 'Entrance', 'on load', buildEntrance, drawEntrance),
+      sec('margins', 'Margins', 'this screen', buildMargins, drawMargins)
+    ]);
+  }
+};
+S.drawPage();
 })();

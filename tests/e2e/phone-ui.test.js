@@ -31,21 +31,17 @@ async function open(vp, screen) {
 const rect = (page, q) => page.$eval(q, (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
 const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 const vpOf = (page) => page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-async function selectBlock(s, id) {
+async function selectBlock(s, id) { // the sheet opens on the Block panel a moment after a block is selected
   await s.fr.evaluate((i) => SOFframe.select([i]), id);
-  await s.fr.waitForSelector('#sof-tb [data-a=edit]');
-  await s.page.waitForTimeout(250);
+  await s.page.waitForFunction(() => document.querySelector('#insp').classList.contains('open') && !document.querySelector('#ib').inert);
+  await s.page.waitForTimeout(450);
 }
-/* toolbar and block rect in top-level screen px */
-async function tbRects(s, id) {
+/* the block's rect in top-level screen px, and whether it is what the screen shows at its centre */
+async function blkRect(s, id) {
   return s.page.evaluate(([i]) => {
     const f = document.querySelector('#fr').getBoundingClientRect(), z = SOFshell.zoom, w = document.querySelector('#fr').contentWindow;
-    const cv = (r) => ({ l: f.left + r.left * z, t: f.top + r.top * z, r: f.left + r.right * z, b: f.top + r.bottom * z });
-    const tb = w.document.querySelector('#sof-tb'), bl = w.document.querySelector('body>main#info [data-b="' + i + '"],[data-b="' + i + '"]');
-    const t = cv(tb.getBoundingClientRect()), k = cv(bl.getBoundingClientRect());
-    const cx = (t.l + t.r) / 2, cy = (t.t + t.b) / 2;
-    const top = document.elementFromPoint(cx, cy), inner = w.document.elementFromPoint((cx - f.left) / z, (cy - f.top) / z);
-    return { tb: t, blk: k, topIsFrame: top && top.id === 'fr', innerIsTb: !!(inner && inner.closest('#sof-tb')) };
+    const r = w.document.querySelector('body>main#info [data-b="' + i + '"],[data-b="' + i + '"]').getBoundingClientRect();
+    return { l: f.left + r.left * z, t: f.top + r.top * z, r: f.left + r.right * z, b: f.top + r.bottom * z };
   }, [id]);
 }
 
@@ -66,22 +62,18 @@ for (const [label, vp] of Object.entries(SIZES)) {
     await s.ctx.close();
   });
 
-  test(label + ': inspector is a bottom sheet, the selected block stays visible, toolbar sits above it', async () => {
+  test(label + ': inspector is a bottom sheet that opens on the Block panel, and the selected block stays visible above it', async () => {
     const s = await open(vp, 'phone');
     const v = await vpOf(s.page);
     await selectBlock(s, 'process');
-    await inspector(s.page);
-    const c = await rect(s.page, '#insp'), zm = await rect(s.page, '.zm');
+    const c = await rect(s.page, '#insp');
     assert.ok(c.h <= v.h - 140, 'sheet height ' + c.h + ' of ' + v.h);
     assert.ok(c.l >= 0 && c.r <= v.w && c.l <= 16 && v.w - c.r <= 16, 'sheet is full width ' + JSON.stringify(c));
     assert.ok(c.b >= v.h - 1, 'sheet sits at the bottom of the screen');
     assert.ok(await s.page.$eval('#ib', (e) => getComputedStyle(e).overflowY === 'auto'), 'scrollable');
-    await selectBlock(s, 'process');
-    const r = await tbRects(s, 'process');
-    assert.ok(!hit(r.blk, c), 'block hidden under the sheet ' + JSON.stringify([r.blk, c]));
-    assert.ok(r.tb.l >= 0 && r.tb.t >= 0 && r.tb.r <= v.w && r.tb.b <= v.h, 'toolbar outside viewport ' + JSON.stringify(r.tb));
-    assert.ok(!hit(r.tb, c), 'toolbar under the sheet');
-    assert.ok(r.topIsFrame && r.innerIsTb, 'toolbar not topmost at its centre');
+    assert.strictEqual(await s.page.textContent('#kick'), 'Block');
+    const k = await blkRect(s, 'process');
+    assert.ok(!hit(k, c) && k.t >= 0, 'block hidden under the sheet ' + JSON.stringify([k, c]));
     // closable: tap its header
     await s.page.click('#ih'); await s.page.waitForFunction(() => !document.querySelector('#insp').classList.contains('open'));
     await s.page.click('#helpBtn'); await s.page.waitForSelector('#help:not([hidden])');
@@ -91,21 +83,16 @@ for (const [label, vp] of Object.entries(SIZES)) {
     await s.ctx.close();
   });
 
-  test(label + ': Desktop screen on a phone keeps the toolbar inside the viewport', async () => {
+  test(label + ': Desktop screen on a phone keeps the block above the sheet and the + inside the viewport', async () => {
     const s = await open(vp, 'desktop');
     const v = await vpOf(s.page);
     assert.ok((await s.page.evaluate(() => SOFshell.zoom)) < 0.35);
     await selectBlock(s, 'process');
-    const r = await tbRects(s, 'process');
-    assert.ok(r.tb.r - r.tb.l <= v.w - 16 + 0.5, 'toolbar wider than viewport ' + (r.tb.r - r.tb.l));
-    assert.ok(r.tb.l >= 0 && r.tb.t >= 0 && r.tb.r <= v.w && r.tb.b <= v.h, 'toolbar outside viewport ' + JSON.stringify(r.tb));
-    assert.ok(r.topIsFrame && r.innerIsTb);
-    // with a sheet open too
-    await inspector(s.page);
-    await selectBlock(s, 'process');
-    const c = await rect(s.page, '#insp'), r2 = await tbRects(s, 'process');
-    assert.ok(!hit(r2.tb, c) && !hit(r2.blk, c), 'sheet covers toolbar or block');
-    assert.ok(r2.tb.r - r2.tb.l <= v.w - 16 + 0.5);
+    const c = await rect(s.page, '#insp'), k = await blkRect(s, 'process');
+    assert.ok(!hit(k, c), 'sheet covers the block ' + JSON.stringify([k, c]));
+    await s.fr.waitForSelector('#sof-ad');
+    const ad = await s.fr.$eval('#sof-ad', (e) => { const f = document.defaultView.parent.document.querySelector('#fr').getBoundingClientRect(), z = parent.SOFshell.zoom, r = e.getBoundingClientRect(); return { l: f.left + r.left * z, t: f.top + r.top * z, r: f.left + r.right * z, b: f.top + r.bottom * z }; });
+    assert.ok(ad.l >= 0 && ad.t >= 0 && ad.r <= v.w && ad.b <= c.t + 0.5, '+ outside the visible area ' + JSON.stringify([ad, c]));
     await s.ctx.close();
   });
 }

@@ -27,26 +27,24 @@ async function open(env, hash) {
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const sel = (s, ids) => s.fr.evaluate((i) => SOFframe.select(i), ids);
-const MENU = ['all', 'reset', 'group', 'ungroup'];
-/* Select all, Group, Ungroup and Reset live in the ⋯ menu (#sof-mn on phone); open it once, then look there */
-const openMenu = (s, x) => MENU.includes(x) ? s.fr.evaluate(() => { if (!document.querySelector('#sof-tb .mn,#sof-mn')) { const m = document.querySelector('#sof-tb [data-a="more"]'); if (m) m.click(); } }) : null;
-const act = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a); };
-const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'), a); };
+/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
+const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
+const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
 const addText = async (s) => { await s.page.click('#addBtn'); await s.page.click('#add [data-k=text]'); };
 const cs = (s, q, prop) => s.fr.evaluate(([q, p]) => getComputedStyle(document.querySelector(q))[p], [q, prop]);
 const B = (id) => 'body>main#info [data-b="' + id + '"]';
-const openStyles = (s) => inspector(s.page); // the Page panel of the inspector (on a phone: the sheet, opened)
+const openStyles = async (s) => { await s.fr.evaluate(() => SOFframe.select([])); await inspector(s.page); }; // the Page panel of the inspector (on a phone: the sheet, opened)
 
 test('desktop: + twice on a heading overrides to 31 for desktop only; Apply to all sets the site style and clears overrides', async () => {
   const s = await open(ENVS.desktop);
   await sel(s, ['music-curation']);
-  await s.fr.waitForSelector('#sof-tb');
+  await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=up]'));
   assert.ok(await act(s, 'up')); assert.ok(await act(s, 'up'));
   let m = await st(s);
   assert.strictEqual(m.page.desktop['music-curation'].size, 31);
   assert.deepStrictEqual(m.page.phone, {});
   assert.strictEqual(await cs(s, B('music-curation'), 'fontSize'), '31px');
-  assert.strictEqual(await s.fr.evaluate(() => getComputedStyle(document.querySelector('#sof-tb [data-a=val]')).color), 'rgb(61, 139, 255)');
+  assert.strictEqual(await s.page.$eval('#ib .stp output', (e) => getComputedStyle(e).color), 'rgb(91, 155, 255)'); // an own size is blue
   assert.ok(await has(s, 'setall'));
   assert.ok(await act(s, 'setall'));
   m = await st(s);
@@ -74,7 +72,8 @@ test('desktop: Bold on three blocks sets fmt.b on all and shows on both screens'
   const ids = ['a-sound-identity-for', 'public-playlists-of-your', 'step-live'];
   await sel(s, ids);
   assert.ok(!(await has(s, 'up')), 'mixed styles hide size');
-  assert.ok((await s.fr.textContent('#sof-tb')).includes('3 selected'));
+  assert.strictEqual(await s.page.textContent('#kick'), 'Selection');
+  assert.strictEqual(await s.page.textContent('#ttl'), 'Mixed× 3');
   assert.ok(await act(s, 'b'));
   const m = await st(s);
   ids.forEach((i) => assert.strictEqual(m.page.fmt[i].b, true));
@@ -202,7 +201,6 @@ test('desktop: Duplicate, + Add text, Delete and Open by default', async () => {
   const count = () => s.fr.evaluate(() => SOFframe.blocks().length);
   const n0 = await count();
   await sel(s, ['step-live']);
-  assert.ok(await act(s, 'more'));
   assert.ok(await act(s, 'dup'));
   const ids = await s.fr.evaluate(() => SOFframe.blocks());
   assert.strictEqual(ids.length, n0 + 1);
@@ -214,21 +212,19 @@ test('desktop: Duplicate, + Add text, Delete and Open by default', async () => {
   const nid = (await s.fr.evaluate(() => SOFframe.selected()))[0];
   assert.strictEqual(await s.fr.evaluate((i) => document.querySelector('[data-b="' + i + '"]').textContent, nid), 'New text');
   await sel(s, ['step-research']);
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'open'));
+  assert.ok(await act(s, 'open'));
   assert.strictEqual(await s.fr.evaluate(() => document.querySelector('[data-b=step-research]').getAttribute('data-ed-open')), '0');
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'del'));
+  assert.ok(await act(s, 'del'));
   assert.strictEqual(await count(), n0 + 1);
   assert.deepStrictEqual(await s.fr.evaluate(() => SOFframe.selected()), []);
   await s.ctx.close();
 });
 
-test('desktop: toolbar sits above the selection, readable at any zoom, and Group/Ungroup live in it', async () => {
+test('desktop: Group and Ungroup live in the inspector at any zoom', async () => {
   const s = await open(ENVS.desktop);
   await s.page.evaluate(() => SOFshell.pinch(0.5, 640, 400));
   await sel(s, ['music-curation', 'process']);
   assert.ok(await has(s, 'group'));
-  const r = await s.page.evaluate(() => { const fr = document.querySelector('#fr'); const f = fr.contentDocument; const t = f.querySelector('#sof-tb').getBoundingClientRect(); return { h: t.height * SOFshell.zoom, z: SOFshell.zoom, w: t.width * SOFshell.zoom }; });
-  assert.ok(r.h > 30 && r.h < 140, JSON.stringify(r));
   assert.ok(await act(s, 'group'));
   assert.strictEqual((await st(s)).page.groups.length, 1);
   assert.ok(await has(s, 'ungroup'));
@@ -251,7 +247,7 @@ test('desktop->phone->desktop keeps a duplicate, its model entries, and its uniq
   const s = await open(ENVS.desktop);
   await sel(s, ['step-live']);
   assert.ok(await act(s, 'b'));
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'dup'));
+  assert.ok(await act(s, 'dup'));
   const copy = (await s.fr.evaluate(() => SOFframe.selected()))[0];
   assert.ok(await act(s, 'b'), 'copy bold toggles (gives it an fmt entry)');
   assert.ok(await act(s, 'up'));
@@ -270,7 +266,7 @@ test('desktop->phone->desktop keeps a duplicate, its model entries, and its uniq
 test('a deleted block stays deleted across a screen switch', async () => {
   const s = await open(ENVS.desktop);
   await sel(s, ['step-research']);
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'del'));
+  assert.ok(await act(s, 'del'));
   await flip(s, 'phone');
   assert.strictEqual(await s.fr.evaluate(() => SOFframe.blocks().indexOf('step-research')), -1);
   await flip(s, 'desktop');
@@ -282,7 +278,7 @@ test('a deleted block stays deleted across a screen switch', async () => {
 test('Open by default and Add text survive a screen switch', async () => {
   const s = await open(ENVS.desktop);
   await sel(s, ['step-research']);
-  assert.ok(await act(s, 'more')); assert.ok(await act(s, 'open'));
+  assert.ok(await act(s, 'open'));
   const was = await s.fr.evaluate(() => document.querySelector('[data-b=step-research]').getAttribute('data-ed-open'));
   await addText(s);
   const nid = (await s.fr.evaluate(() => SOFframe.selected()))[0];
@@ -311,26 +307,20 @@ test('a phone-only size change made after switching applies to the phone media q
 });
 
 for (const env of ['desktop', 'phone']) {
-  test(env + ': the bar holds Type but not Select all / Group / Reset until ⋯ is open; the menu lists them first', async () => {
+  test(env + ': the Block panel lists Select every, Reset (only once the block is changed), Duplicate, Delete and Edit text', async () => {
     const s = await open(ENVS[env]);
-    await sel(s, ['music-curation', 'process']);
-    const bar = () => s.fr.evaluate(() => Array.from(document.querySelectorAll('#sof-tb > [data-a]')).map((b) => b.getAttribute('data-a')));
-    assert.ok(!(await bar()).some((a) => MENU.includes(a)), 'closed bar');
-    assert.ok(!(await s.fr.evaluate(() => !!document.querySelector('#sof-tb .mn,#sof-mn'))));
     await sel(s, ['public-playlists-of-your']);
+    const items = () => s.fr.evaluate(() => Array.from(parent.document.querySelectorAll('#ib [data-a]')).filter((b) => !b.hidden && !b.disabled).map((x) => x.getAttribute('data-a')));
+    const first = await items();
+    assert.ok(first.includes('all') && first.includes('dup') && first.includes('del') && first.includes('edit') && !first.includes('reset'), JSON.stringify(first));
+    assert.strictEqual(await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=edit]').textContent.trim()), 'Edit text');
     await s.fr.evaluate(() => { const f = SOFframe.state(); f.page.desktop['public-playlists-of-your'] = { x: 5, y: 20, w: 50, size: 20 }; f.page.phone['public-playlists-of-your'] = { x: 5, y: 20, w: 50, size: 20 }; SOFframe.load(f); SOFframe.select(['public-playlists-of-your']); });
-    const b = await bar();
-    assert.ok(b.includes('edit') && b.includes('more') && !b.some((a) => MENU.includes(a)), JSON.stringify(b));
-    assert.strictEqual(await s.fr.evaluate(() => { const e = document.querySelector('#sof-tb [data-a=edit]'); return e.textContent + '|' + e.title; }), 'Type|Type in this block (or double-tap)');
-    await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a=more]').click());
-    const items = await s.fr.evaluate(() => Array.from(document.querySelectorAll('#sof-tb .mn [data-a],#sof-mn [data-a]')).map((x) => x.getAttribute('data-a')));
-    assert.deepStrictEqual(items.slice(0, 2), ['all', 'reset'], JSON.stringify(items));
-    assert.ok(items.includes('dup') && items.includes('del'));
+    assert.ok((await items()).includes('reset'));
     assert.ok(await act(s, 'reset'));
     await s.ctx.close();
   });
 
-  test(env + ': Group and Ungroup work from the ⋯ menu', async () => {
+  test(env + ': Group and Ungroup work from the Block panel', async () => {
     const s = await open(ENVS[env]);
     await sel(s, ['music-curation', 'process']);
     assert.ok(await act(s, 'group'));

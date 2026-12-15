@@ -121,6 +121,7 @@ iframe{display:block;border:0;background:#000}
 body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 .insp{position:fixed;left:0;right:0;bottom:0;z-index:12;width:auto;max-height:calc(100dvh - 150px);border:1px solid var(--ln2);border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -20px 50px #000c;transform:translateY(calc(100% - 96px - env(safe-area-inset-bottom)));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .insp.open{transform:none}.insp.drag{transition:none}
+.insp.blk{max-height:min(46dvh,calc(100dvh - 150px))}
 .insp .grab{display:block;flex:none;width:100%;height:22px;background:none;border:0;position:relative;touch-action:none}
 .insp .grab::after{content:'';position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:#3a3a3a}
 .ih{padding:0 20px 10px;height:54px;overflow:hidden;cursor:pointer;touch-action:none}.ih h2{line-height:1.2}
@@ -168,6 +169,12 @@ body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 .chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:38px;padding:0 12px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;color:#d6d6d6;transition:all .15s}
 .chip:hover{border-color:#444;color:#fff}
 .chip.w{flex:1}.chip.ghost{background:none}
+.chip[aria-pressed=true]{background:#f2f2f2;border-color:#f2f2f2;color:#000}
+.chip.pri{background:var(--o);border-color:var(--o);color:#000;font-weight:700}.chip.pri:hover{filter:brightness(1.1);color:#000}
+.chip.dang:hover{border-color:#ff6b6b;color:#ff6b6b}
+.chip:disabled{opacity:.35;cursor:default}.chip:disabled:hover{border-color:var(--ln);color:#d6d6d6}
+.tg{display:flex;gap:6px;flex-wrap:wrap}.tg .chip.w{flex:1 1 40%}
+.row .hint{color:var(--dim);font-size:12px}
 .sg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;background:var(--p1);border:1px solid var(--ln);border-radius:11px}
 .sg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:6px 4px;background:none;border:0;border-radius:8px;color:var(--mu);font-size:11px;transition:all .15s}
 .sg button:hover{color:var(--tx)}
@@ -254,4 +261,5 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 <script src="insp.js"></script>
 <script src="shell.js"></script>
 <script src="page-panel.js"></script>
+<script src="block-panel.js"></script>
 </body></html>

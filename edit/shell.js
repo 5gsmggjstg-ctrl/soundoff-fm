@@ -54,7 +54,8 @@ S.visible = function () {
   var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), zm = $('.zm').getBoundingClientRect(), ins = $('#insp').getBoundingClientRect();
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
   var vv = window.visualViewport, kb = vv ? vv.offsetTop + vv.height : Infinity; // iOS: the on-screen keyboard shrinks the visual viewport, not the layout one
-  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, ins.top - 4, sh - 4, kb - 4);
+  var it = window.SOFinsp && SOFinsp.isOpen() ? innerHeight - $('#insp').offsetHeight : ins.top; // an open sheet slides up: use where it ends, not where it is mid-slide
+  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, it - 4, sh - 4, kb - 4);
   return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
 };
 /* Scroll the board so a block (frame px rect) is not left under a pill or sheet. */
@@ -101,9 +102,10 @@ function pgName(p) {
   var m = /^test\/(fr\/)?(.*)$/.exec(p), n = m[2] === 'index' ? 'Home' : m[2].charAt(0).toUpperCase() + m[2].slice(1);
   return n + (m[1] ? ' · FR' : '');
 }
+S.pgName = pgName;
 function pgSync() {
   $('#pgLbl').textContent = S.page ? pgName(S.page) : 'Pages';
-  if (window.SOFinsp) SOFinsp.setHeader('Page', S.page ? pgName(S.page) : '');
+  if (S.head) S.head();
   [].forEach.call($('#pgList').children, function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 function pill() {
@@ -790,7 +792,38 @@ fr.addEventListener('load', function () {
 /* ---- cards ---- */
 var frameApi = function () { try { return fr.contentWindow.SOFframe || null; } catch (e) { return null; } };
 S.frameApi = frameApi;
-S.drawPage = function () { /* page-panel.js fills this in */ };
+/* The inspector's mode, decided here and nowhere else: Block while blocks are selected, else Page. Each mode's panel file registers
+   S.panels[mode] = {head() -> [kicker, title, tail], key() -> string, show()}: show() renders the sections, and runs again only when key()
+   changes (a different kind of block, a section that appears or goes), so a control in use is not rebuilt. Typing mode joins here. */
+S.panels = {};
+S.mode = function () { var f = S.ready && frameApi(); return f && f.selected().length ? 'block' : 'page'; };
+var shown = '', autoOpen = false;
+S.head = function () { var p = S.panels[S.mode()], h = p && window.SOFinsp && p.head(); if (h) SOFinsp.setHeader(h[0], h[1], h[2]); };
+S.drawPage = function () { // every model, selection or screen change comes here
+  var m = S.mode(), p = S.panels[m]; if (!p || !window.SOFinsp) return;
+  S.head();
+  $('#insp').classList.toggle('blk', m === 'block'); // phone: a block panel leaves the block room above the sheet (the Page panel uses the full height)
+  var k = m + '|' + (p.key ? p.key() : '');
+  if (k !== shown) { shown = k; p.show(); } else SOFinsp.refresh();
+};
+/* Selecting blocks opens the phone sheet on the Block panel (after the double-tap window, so a double-tap to type still lands on the block
+   and a drag is not interrupted); leaving the selection closes it again if the selection opened it. */
+var openT = 0;
+S.typing = function (on) { if (on && narrow() && window.SOFinsp) { clearTimeout(openT); autoOpen = false; SOFinsp.close(); } }; // typing in a block: the sheet folds down
+S.selChanged = function () {
+  var was = shown.split('|')[0] || 'page';
+  S.drawPage();
+  var m = S.mode();
+  clearTimeout(openT);
+  if (!window.SOFinsp || !narrow()) return;
+  if (m === 'block' && !SOFinsp.isOpen()) openT = setTimeout(function () {
+    var f = frameApi();
+    if (S.mode() !== 'block' || SOFinsp.isOpen() || !f || (f.editing && f.editing()) || (f.dragging && f.dragging())) return;
+    autoOpen = true; SOFinsp.open();
+  }, 550);
+  else if (m === 'page' && was === 'block' && autoOpen) SOFinsp.close();
+  if (m === 'page') autoOpen = false;
+};
 /* ---- cards ---- (the page panel, the old Styles card, lives in page-panel.js and the inspector) */
 function sheetSync() { // phone: shrink the board above an open sheet (a card, or the inspector opened)
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], ph = narrow();
@@ -800,6 +833,7 @@ function sheetSync() { // phone: shrink the board above an open sheet (a card, o
   try { var fa = fr.contentWindow.SOFframe; if (h && fa && fa.revealSel) fa.revealSel(); } catch (e) { /* frame not ready */ }
 }
 window.addEventListener('sof-insp', sheetSync);
+$('#insp').addEventListener('transitionend', function (e) { if (e.target === this && e.propertyName === 'transform') sheetSync(); });
 new ResizeObserver(sheetSync).observe($('#insp'));
 /* Desktop popovers: the page list and + Add hang under their own button; the others sit at the bar's right edge (stylesheet). Phone cards are bottom sheets (stylesheet). */
 function popPlace(btn, card) {

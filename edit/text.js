@@ -54,6 +54,7 @@ function edit(id, body) {
   [].forEach.call(tgt.querySelectorAll('button,svg,.n'), function (b) { b.setAttribute('contenteditable', 'false'); });
   tgt.setAttribute('contenteditable', 'true'); tgt.setAttribute('spellcheck', 'false');
   editId = id;
+  if (U.host && U.host.typing) U.host.typing(true); // phone: the sheet gets out of the way of the text bar and the keyboard
   tgt.focus({ preventScroll: true });
   var r = d.createRange(); r.selectNodeContents(tgt); r.collapse(false);
   sel().removeAllRanges(); sel().addRange(r);

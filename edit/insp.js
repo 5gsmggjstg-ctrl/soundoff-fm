@@ -124,7 +124,10 @@ window.SOFinsp = {
   open: function () { set(true); },
   close: function () { set(false); },
   isOpen: function () { return !phone() || opened; },
-  setHeader: function (k, t) { kick.textContent = k; ttl.textContent = t; ttl.title = t; }
+  setHeader: function (k, t, more) { // more: a dimmer tail after the title ("× 3")
+    kick.textContent = k; ttl.textContent = t; ttl.title = t + (more ? ' ' + more : '');
+    if (more) { var m = document.createElement('em'); m.textContent = more; ttl.appendChild(m); }
+  }
 };
 sync();
 })();

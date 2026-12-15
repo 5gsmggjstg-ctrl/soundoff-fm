@@ -332,3 +332,12 @@ test('manifest: standalone editor, linked only from /edit/index.html; public pag
   }
   await ctx.close();
 });
+
+test('every script the editor page loads is in the worker\'s offline list (block-panel.js included)', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '../../sw.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../../edit/index.html'), 'utf8');
+  const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => '/edit/' + m[1]);
+  assert.ok(srcs.includes('/edit/block-panel.js'));
+  srcs.forEach((u) => assert.ok(sw.includes("'" + u + "'"), u + ' is not in sw.js EDITOR'));
+  assert.ok(sw.includes("var CACHE = 'sof-edit-v19'"), 'CACHE stays v19');
+});

@@ -27,11 +27,9 @@ async function open(env) {
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const editing = (s) => s.fr.evaluate(() => SOFframe.editing());
-const MENU = ['all', 'reset', 'group', 'ungroup'];
-/* Select all, Group, Ungroup and Reset live in the ⋯ menu (#sof-mn on phone); open it once, then look there */
-const openMenu = (s, x) => MENU.includes(x) ? s.fr.evaluate(() => { if (!document.querySelector('#sof-tb .mn,#sof-mn')) { const m = document.querySelector('#sof-tb [data-a="more"]'); if (m) m.click(); } }) : null;
-const act = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a); };
-const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'), a); };
+/* Block actions are the inspector's Block panel buttons (#ib [data-a], in the shell); while typing, the text bar's own buttons (#sof-tb) answer first */
+const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b || b.disabled || b.closest('[hidden]')) return false; b.click(); return true; }, a);
+const has = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); return !!b && !b.disabled && !b.closest('[hidden]'); }, a);
 /* select the first occurrence of `word` inside block id */
 const pick = (s, id, word) => s.fr.evaluate(([id, w]) => {
   const el = document.querySelector('[data-b="' + id + '"]');
@@ -63,10 +61,11 @@ test('desktop: double-click enters editing; text toolbar replaces the block tool
   await enter(s, P);
   assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').getAttribute('contenteditable'), P), 'true');
   for (const a of ['b', 'i', 'u', 'accent', 'link', 'clear', 'al-left', 'al-center', 'al-right', 'done']) assert.ok(await has(s, a), a);
-  assert.ok(!(await has(s, 'up')));
+  assert.ok(await s.fr.evaluate(() => !!document.querySelector('#sof-tb [data-a=done]')), 'the text bar is up while typing');
   assert.ok(await act(s, 'done'));
   assert.strictEqual(await editing(s), null);
-  assert.ok(await has(s, 'up'));
+  assert.ok(!(await s.fr.$('#sof-tb')), 'Done takes the text bar away');
+  assert.ok(await has(s, 'up'), 'the Block panel is still there');
   assert.strictEqual(await s.fr.evaluate((id) => document.querySelector('[data-b="' + id + '"]').hasAttribute('contenteditable'), P), false);
   await s.ctx.close();
 });
@@ -74,7 +73,7 @@ test('desktop: double-click enters editing; text toolbar replaces the block tool
 test('desktop: Escape and tapping outside end editing; Edit button enters it', async () => {
   const s = await open(ENVS.desktop);
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.waitForSelector('#sof-tb [data-a=edit]');
+  await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=edit]'));
   assert.ok(await act(s, 'edit'));
   assert.strictEqual(await editing(s), P);
   await s.page.keyboard.press('Escape');
@@ -198,8 +197,8 @@ test('duplicating an edited block gives a new unique data-b with no editing attr
   await pick(s, P, 'Music'); await act(s, 'b');
   await act(s, 'done');
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.waitForSelector('#sof-tb [data-a=more]');
-  await act(s, 'more'); assert.ok(await act(s, 'dup'));
+  await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=dup]'));
+  assert.ok(await act(s, 'dup'));
   const ids = await s.fr.evaluate(() => SOFframe.blocks());
   assert.strictEqual(new Set(ids).size, ids.length);
   const copy = (await s.fr.evaluate(() => SOFframe.selected()))[0];
@@ -310,7 +309,7 @@ for (const env of ['desktop', 'phone']) {
     assert.ok(await isOpen(s, id));
     await act(s, 'done');
     await s.fr.evaluate((id) => SOFframe.select([id]), id);
-    await s.fr.waitForSelector('#sof-tb [data-a=edit]');
+    await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=edit]'));
     await act(s, 'edit');
     assert.strictEqual(await ceOf(s, id), 'SPAN');
     await s.ctx.close();

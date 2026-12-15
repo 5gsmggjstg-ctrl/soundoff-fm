@@ -126,8 +126,7 @@ test('#test/services writes only under test/', async () => {
 test('a structural edit alone (Delete) publishes the HTML', async () => {
   const s = await open('services');
   await s.fr.evaluate(() => SOFframe.select(['step-live']));
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"del\"]').click());
   await s.page.click('#publish');
   await toast(s).locator('a').waitFor();
   assert.strictEqual(s.gh.commits.length, 1);
@@ -141,8 +140,7 @@ test('a deleted block takes its text edit with it: Publish shows no "no longer m
   const s = await open('services');
   await setText(s, P, '<span class="accent">Gone soon.</span>');
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"del\"]').click());
   assert.deepStrictEqual(await s.fr.evaluate(() => Object.keys(SOFframe.state().text)), []);
   await s.fr.evaluate(() => SOFframe.history.undo());
   assert.ok(await s.fr.evaluate((id) => document.querySelector('body>main#info [data-b="' + id + '"]').innerHTML.includes('Gone soon.'), P));
@@ -424,8 +422,7 @@ test('add a block, publish, delete it, publish: it is gone from the file', async
   const ids = () => s.fr.evaluate(() => SOFframe.blocks());
   const before = await ids();
   await s.fr.evaluate(() => SOFframe.select(['step-live']));
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="dup"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"dup\"]').click());
   const added = (await ids()).filter((i) => before.indexOf(i) < 0);
   assert.strictEqual(added.length, 1);
   await s.page.click('#publish');
@@ -433,8 +430,7 @@ test('add a block, publish, delete it, publish: it is gone from the file', async
   assert.ok(s.gh.files['services.html'].includes('data-b="' + added[0] + '"'));
   await s.page.waitForFunction(() => document.querySelector('#pubDot').hidden);
   await s.fr.evaluate((id) => SOFframe.select([id]), added[0]);
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="more"]').click());
-  await s.fr.evaluate(() => document.querySelector('#sof-tb [data-a="del"]').click());
+  await s.fr.evaluate(() => parent.document.querySelector('#ib [data-a=\"del\"]').click());
   assert.strictEqual(await dirty(s), true);
   await s.page.click('#publish');
   await s.page.waitForFunction(() => document.querySelector('#pubDot').hidden);

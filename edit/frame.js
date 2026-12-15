@@ -10,7 +10,7 @@ var BLUE = '#3d8bff', YELLOW = '#ffd400', MIN_W = 10, KEEP = 40, STEP = 4;
 var st = { page: M.emptyPage(), site: M.emptySite(), text: {} };
 var orig = [], origOuter = {}, origInner = {}; // the file's own blocks: ids, and their HTML to bring back after a Delete or text change
 var sel = [], listeners = [], drag = null, mq = null, blockClick = false;
-var touches = {}, nTouch = 0, pinch = null, raf = 0, menuOpen = false;
+var touches = {}, nTouch = 0, pinch = null, raf = 0;
 var hov = null, hovT = 0, addFor = null; // desktop: the block under the pointer; addFor: the block whose + menu is open
 var NAMES = { heading: 'Heading', sub: 'Subheading', body: 'Body' };
 
@@ -59,19 +59,13 @@ edit.textContent = 'html{touch-action:pan-x pan-y}' +
   'font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
   '#sof-tb button{min-width:40px;min-height:40px;padding:0 8px;font:inherit;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}' +
   '#sof-tb button:hover,#sof-tb button[aria-pressed=true]{background:#e8e8e8}' +
-  '#sof-tb button[data-a=val]{min-width:48px;cursor:default;background:none}' +
-  '#sof-tb .nm{padding:0 8px;white-space:nowrap}#sof-tb .sp{width:1px;align-self:stretch;margin:4px 2px;background:#ddd}' +
+  '#sof-tb .sp{width:1px;align-self:stretch;margin:4px 2px;background:#ddd}' +
   '#sof-ad{position:absolute;box-sizing:border-box;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;font:700 18px/1 "Courier Prime",monospace;color:#000;background:orangered;border:0;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}' +
   '#sof-ad.sof-ph::after{content:"";position:absolute;inset:calc(-8px / var(--z,1))}' +
   '#sof-am{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;padding:4px;pointer-events:auto;transform-origin:0 0;font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
   '#sof-am button{flex:none;min-height:40px;padding:0 12px;font:inherit;text-align:left;white-space:nowrap;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}#sof-am button:hover{background:#e8e8e8}#sof-am.sof-ph{height:auto;overflow-y:auto;touch-action:pan-y}#sof-am.sof-ph button{min-height:44px}' +
-  '#sof-tb .mn{position:absolute;right:0;top:100%;margin-top:4px;display:flex;flex-direction:column;padding:4px;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5)}' +
-  '#sof-tb .mn button,#sof-mn button{text-align:left;white-space:nowrap}' +
   '#sof-tb.sof-ph{height:auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;scrollbar-width:none;touch-action:pan-x}#sof-tb.sof-ph::-webkit-scrollbar{display:none}' +
   '#sof-tb.sof-ph>*{flex:none}' +
-  '#sof-mn{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;overflow-y:auto;padding:4px;pointer-events:auto;transform-origin:0 0;' +
-  'font:14px/1 "Courier Prime",monospace;color:#000;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);-webkit-user-select:none;user-select:none;touch-action:pan-y}' +
-  '#sof-mn button{flex:none;min-height:44px;padding:0 12px;font:inherit;color:#000;background:none;border:0;border-radius:8px;cursor:pointer}' +
   '#sof-gd .g{position:absolute;background:' + YELLOW + '}';
 d.head.appendChild(edit);
 var live = d.createElement('style'); live.id = 'sof-live';
@@ -86,6 +80,7 @@ function render() {
   draw();
 }
 function emit(kind, live) { // live: an in-progress gesture (slider drag) that history waits to see settle
+  if (kind === 'select' && SH && SH.selChanged) SH.selChanged(); // the inspector switches between Page and Block mode
   if (kind === 'text') { if (SH && SH.changed) SH.changed(); }
   if (kind === 'model') {
     render();
@@ -105,11 +100,14 @@ function revealSel() {
   var rs = sel.map(byId).filter(Boolean).map(docRect);
   if (rs.length && SH && SH.reveal) {
     var u = union(rs);
-    if (SH.visible && SH.visible()) u = { l: u.l, r: u.r, t: u.t, b: u.b + 60 / zoom() }; // phone: leave room for the docked bar under the block
-    SH.reveal(u);
+    if (SH.visible && SH.visible()) { // phone: the page scrolls inside the frame too, so bring the block into the frame first
+      if (u.b - scrollY > innerHeight || u.t - scrollY < 0) scrollTo(scrollX, Math.max(0, u.t - 16 / zoom()));
+      u.b += 40 / zoom(); // room for the + under the block
+    }
+    SH.reveal({ l: u.l - scrollX, r: u.r - scrollX, t: u.t - scrollY, b: u.b - scrollY }); // the shell measures in frame-window px
   }
 }
-function select(ids) { sel = expand(ids || []); menuOpen = false; addFor = null; revealSel(); draw(); emit('select'); }
+function select(ids) { sel = expand(ids || []); addFor = null; revealSel(); draw(); emit('select'); }
 function isGroupSel() {
   var g = sel.length > 1 && M.groupOf(st.page, sel[0]);
   return !!g && g.length === sel.length && sel.every(function (i) { return g.indexOf(i) >= 0; });
@@ -133,32 +131,28 @@ function draw() {
   var rects = sel.map(byId).filter(Boolean).map(docRect);
   rects.forEach(function (r) { box('sb', r, 3); });
   if (drag && drag.moved) return;
-  var u = rects.length && union(rects), tb = null;
+  var u = rects.length && union(rects);
   if (window.SOFframe.editing && window.SOFframe.editing()) { if (rects.length) window.SOFframe.textBar(); return; }
-  if (rects.length) {
-    if (sel.length === 1) {
-      var h = d.createElement('i'); h.className = 'rz';
-      h.style.left = u.r + 3 + 'px'; h.style.top = (u.t + u.b) / 2 + 'px';
-      ov.appendChild(h);
-    }
-    tb = toolbar(u);
+  if (rects.length && sel.length === 1) {
+    var h = d.createElement('i'); h.className = 'rz';
+    h.style.left = u.r + 3 + 'px'; h.style.top = (u.t + u.b) / 2 + 'px';
+    ov.appendChild(h);
   }
-  plus(tb, u);
+  plus(u);
 }
 /* ---- + insert point: on desktop under the hovered block, on phone under the selected one; opens the Text / Heading / Image / Player menu ---- */
 var KINDS = { text: 'add', heading: 'addh', image: 'addimg', player: 'addmp' };
 var ITEMS = [['text', 'Text'], ['heading', 'Heading'], ['image', 'Image'], ['player', 'Player']];
 function inInfo(el) { return !!el && !!el.closest('#info'); }
-function plus(tb, u) {
+function plus(u) {
   var v = SH && SH.visible && SH.visible(), id = v ? (sel.length === 1 ? sel[0] : null) : (addFor || hov), el = id && byId(id);
   if (!el || !inInfo(el)) { addFor = null; return; }
-  if (v && (!tb || menuOpen)) return; // the ⋯ sheet sits above the bar and would sit under the +
   var z = zoom(), r = docRect(el), nx = el.nextElementSibling, s = 24 / z;
   var gap = nx && nx.hasAttribute('data-b') ? Math.max(0, Math.min(40 / z, docRect(nx).t - r.b)) : 12 / z;
   var cx = r.l, cy = r.b + gap / 2;
-  if (v) { // phone: inside the visible part, above the docked bar; no room there: the bar's left end
+  if (v) { // phone: inside the visible part, above the inspector sheet; no room there: the visible part's bottom left
     cy = r.b + s / 2 + 2 / z; // wholly below the block, so a tap on the block's corner still hits the block
-    var top = parseFloat(tb.style.top), max = top - 4 / z - s / 2;
+    var max = v.b - 4 / z - s / 2;
     cx = Math.max(cx, v.l + 8 / z + s / 2);
     if (cy > max || cy < v.t + s / 2) { cx = v.l + 8 / z + s / 2; cy = max; }
   } else cx = Math.max(cx, scrollX + s / 2);
@@ -170,7 +164,12 @@ function plus(tb, u) {
   var m = d.createElement('div'); m.id = 'sof-am'; m.setAttribute('data-for', id);
   m.innerHTML = ITEMS.map(function (i) { return '<button type="button" data-k="' + i[0] + '">' + i[1] + '</button>'; }).join('');
   ov.appendChild(m);
-  if (v) { m.classList.add('sof-ph'); placeTb(tb, u, m); return; } // phone: a sheet right above the bar, like the ⋯ menu
+  if (v) { // phone: a sheet docked at the bottom of the visible part, with the + moved above it
+    m.classList.add('sof-ph'); placeTb(m, u);
+    var mt = parseFloat(m.style.top) - 4 / z - s / 2;
+    if (cy > mt) { b.style.top = mt - s / 2 + 'px'; b.style.left = v.l + 8 / z + 'px'; }
+    return;
+  }
   m.style.transform = 'scale(' + 1 / z + ')';
   var W = d.documentElement.clientWidth;
   m.style.left = Math.max(scrollX + 8 / z, Math.min(cx - s / 2, scrollX + W - m.offsetWidth / z - 8 / z)) + 'px';
@@ -191,56 +190,38 @@ function hasMods(id) { return !!(st.page[scr()][id] || st.page.fmt[id]); }
 function btn(a, label, title, on) {
   return '<button type="button" data-a="' + a + '"' + (title ? ' title="' + title + '" aria-label="' + title + '"' : '') + (on != null ? ' aria-pressed="' + on + '"' : '') + '>' + label + '</button>';
 }
-function toolbar(u) {
-  var ks = sel.map(kindOf), k = ks.every(function (x) { return x && x === ks[0]; }) ? ks[0] : null, h = '', one = sel.length === 1;
-  if (k) {
-    var ovr = sel.some(function (i) { return entry(i).size != null; }), sz = sizeOf(sel[0]);
-    h += '<span class="nm">' + NAMES[k] + (sel.length > 1 ? ' ×' + sel.length : '') + '</span>' + btn('dn', '−', 'Smaller') +
-      '<button type="button" data-a="val" disabled style="' + (ovr ? 'color:' + BLUE + ';font-weight:700' : 'color:#000') + '" title="' + (ovr ? 'Changed from the ' + NAMES[k] + ' style' : '') + '">' + sz + 'px</button>' + btn('up', '+', 'Bigger');
-    if (ovr) h += btn('setall', 'Apply to all', 'Make every ' + NAMES[k] + ' ' + sz + 'px on this screen');
-  } else h += '<span class="nm">' + (one ? 'Block' : sel.length + ' selected') + '</span>';
-  var fm = function (key) { return sel.every(function (i) { return fmtOf(i)[key]; }); }, al = fmtOf(sel[0]).al;
-  h += '<span class="sp"></span>' + btn('b', '<b>B</b>', 'Bold', fm('b')) + btn('i', '<i>I</i>', 'Italic', fm('i')) +
-    btn('al-left', '⇤', 'Align left', al === 'left') + btn('al-center', '↔', 'Centre', al === 'center') + btn('al-right', '⇥', 'Align right', al === 'right') + '<span class="sp"></span>';
-  if (one) h += btn('edit', 'Type', 'Type in this block (or double-tap)');
-  var kind1 = one && kindOf(sel[0]), tag = one && byId(sel[0]).tagName;
-  h += btn('more', '⋯', 'More', menuOpen);
-  var phone = !!(SH && SH.visible && SH.visible()), mh = '';
-  if (menuOpen) {
-    var el1 = byId(sel[0]);
-    mh = (k ? btn('all', 'Select all', 'Select every ' + NAMES[k]) : '') +
-      (isGroupSel() ? btn('ungroup', 'Ungroup') : sel.length > 1 ? btn('group', 'Group') : '') +
-      (sel.some(hasMods) ? btn('reset', 'Reset', 'Back to the original spot, size and format') : '') +
-      (tag !== 'FORM' ? btn('dup', 'Duplicate') : '') +
-      (tag === 'FIGURE' ? btn('img', 'Replace image') : '') + (el1.classList.contains('mp') ? btn('aud', 'Choose audio') : '') +
-      (kind1 === 'sub' ? btn('open', openNow(sel[0]) ? 'Close by default' : 'Open by default', openNow(sel[0]) ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open') : '') + btn('del', 'Delete');
-    if (!phone) h += '<div class="mn">' + mh + '</div>';
-  }
-  var t = d.createElement('div'); t.id = 'sof-tb'; t.innerHTML = h; ov.appendChild(t);
-  var mn = null;
-  if (phone && menuOpen) { mn = d.createElement('div'); mn.id = 'sof-mn'; mn.innerHTML = mh; ov.appendChild(mn); } // a sheet beside the bar: the bar scrolls, so a menu inside it would be clipped
-  placeTb(t, u, mn);
-  return t;
-}
-function placeTb(t, u, mn) {
+function placeTb(t, u) {
   var z = zoom(), W = d.documentElement.clientWidth, v = SH && SH.visible && SH.visible();
-  if (v) { // phone: one row docked at the bottom of the visible part of the board, 8 screen px in from each side; it scrolls sideways if it is wider
+  if (v) { // phone: a bar docked at the bottom of the visible part of the board, 8 screen px in from each side; it scrolls sideways if it is wider
     var vw = (v.r - v.l) * z, m = 8 / z;
     t.classList.add('sof-ph');
     t.style.width = Math.max(100, vw - 16) + 'px'; t.style.transform = 'scale(' + 1 / z + ')';
     var h = t.offsetHeight / z, lf = v.l + m, tp = v.b - h - 4 / z;
     t.style.left = lf + 'px'; t.style.top = tp + 'px';
-    if (mn) { // the menu: a sheet right above the bar, as wide as the bar
-      var room = Math.max(60, (tp - v.t) * z - 8);
-      mn.style.width = Math.max(100, vw - 16) + 'px'; mn.style.maxHeight = room + 'px'; mn.style.transform = 'scale(' + 1 / z + ')';
-      mn.style.left = lf + 'px'; mn.style.top = tp - (Math.min(mn.scrollHeight, room) + 4) / z + 'px';
-    }
     return;
   }
   t.style.maxWidth = Math.max(160, W * z - 16) + 'px';
   t.style.transform = 'scale(' + 1 / z + ')';
   var left = Math.max(scrollX + 8 / z, Math.min(u.l, scrollX + W - t.offsetWidth / z - 8 / z)), top = u.t - t.offsetHeight / z - 12 / z;
   t.style.left = left + 'px'; t.style.top = (top < scrollY + 4 / z ? u.b + 12 / z : top) + 'px';
+}
+/* What the inspector's Block mode shows: a plain snapshot of the selection (no elements), re-read on every change. */
+function blockState() {
+  if (!sel.length) return null;
+  var ks = sel.map(kindOf), k = ks.every(function (x) { return x && x === ks[0]; }) ? ks[0] : null, one = sel.length === 1, e0 = byId(sel[0]), tag = e0.tagName;
+  var media = tag === 'FIGURE' ? 'img' : e0.classList.contains('mp') ? 'audio' : null;
+  var name = k ? NAMES[k] : sel.length > 1 ? 'Mixed' : media === 'img' ? 'Image' : media === 'audio' ? 'Mini player' : tag === 'FORM' ? 'Form' : 'Block';
+  var fm = function (key) { return sel.every(function (i) { return fmtOf(i)[key]; }); };
+  return {
+    ids: sel.slice(), n: sel.length, kind: k, name: name, media: media,
+    size: k ? sizeOf(sel[0]) : null, own: sel.some(function (i) { return entry(i).size != null; }),
+    b: fm('b'), i: fm('i'), al: fmtOf(sel[0]).al || null,
+    editable: one && tag !== 'FORM' && tag !== 'FIGURE' && !media,
+    grouped: isGroupSel(), canGroup: sel.length > 1 && !isGroupSel(),
+    moved: sel.some(hasMods), canDup: tag !== 'FORM',
+    dropdown: one && k === 'sub', open: one && k === 'sub' ? openNow(sel[0]) : false,
+    en: one ? (st.page.en && st.page.en[sel[0]]) || null : null
+  };
 }
 function openNow(id) { var e = byId(id); return e.hasAttribute('data-ed-open') ? e.getAttribute('data-ed-open') === '1' : e.hasAttribute('open'); }
 function uniq(base) {
@@ -278,7 +259,7 @@ function dropId(id) {
 /* Insert a new block of a kind (text, heading, image, player) right below a block of #info, and select it. */
 function insertBelow(kind, el0) {
   var a = KINDS[kind];
-  menuOpen = false; addFor = null;
+  addFor = null;
   if (a === 'add' || a === 'addh') {
     var n = d.createElement(a === 'addh' ? 'h1' : 'p'); n.setAttribute('data-b', uniq(a === 'addh' ? 'new-heading' : 'new-text')); n.textContent = a === 'addh' ? 'NEW HEADING' : 'New text'; el0.after(n);
     sel = [idOf(n)]; emit('model'); select([idOf(n)]); return;
@@ -303,8 +284,7 @@ function insertKind(kind) {
 }
 function act(a) {
   var s = scr(), k = kindOf(sel[0]), id0 = sel[0], el0 = byId(id0);
-  if (a === 'more') { menuOpen = !menuOpen; addFor = null; draw(); return; }
-  menuOpen = false;
+  if (!sel.length) return;
   if (a === 'edit') { if (SOFframe.edit) SOFframe.edit(id0); draw(); return; }
   if (a === 'all') { select(ofKind(k)); return; }
   if (a === 'group') return group();
@@ -334,7 +314,7 @@ function act(a) {
         sel = [id0]; emit('text'); emit('model'); emit('select');
       });
     });
-    menuOpen = false; draw(); return;
+    return;
   } else if (a === 'dup') {
     var n = el0.cloneNode(true);
     n.setAttribute('data-b', uniq(id0 + '-copy'));
@@ -350,10 +330,9 @@ function act(a) {
   emit('model');
 }
 ov.addEventListener('click', function (e) {
-  var t = e.target.closest ? e.target : null, b = t && t.closest('#sof-tb [data-a],#sof-mn [data-a]'), k = t && t.closest('#sof-am [data-k]');
-  if (b && !b.disabled && sel.length) act(b.getAttribute('data-a'));
-  else if (t && t.closest('#sof-ad')) {
-    var id = t.closest('#sof-ad').getAttribute('data-for'); addFor = addFor === id ? null : id; menuOpen = false;
+  var t = e.target.closest ? e.target : null, k = t && t.closest('#sof-am [data-k]');
+  if (t && t.closest('#sof-ad')) {
+    var id = t.closest('#sof-ad').getAttribute('data-for'); addFor = addFor === id ? null : id;
     if (addFor && SH && SH.closeCards) SH.closeCards(); // one menu at a time: the shell's card would sit over this one on phone
     draw();
   }
@@ -452,7 +431,7 @@ d.addEventListener('pointerdown', function (e) {
     if (nTouch > 1) { endDrag(false); mq = null; return; }
   }
   if (nTouch > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  if (e.target.closest && e.target.closest('#sof-tb,#sof-mn,#sof-ad,#sof-am')) return;
+  if (e.target.closest && e.target.closest('#sof-tb,#sof-ad,#sof-am')) return;
   if (addFor) { addFor = null; draw(); }
   var ed = window.SOFframe.editing && window.SOFframe.editing(), ee = ed && byId(ed);
   if (ee && ee.contains(e.target)) return; // text editing: native caret and selection, no drag
@@ -585,6 +564,8 @@ window.SOFframe = {
     if (SH && SH.changed) SH.changed();
   },
   select: select,
+  blockState: blockState,
+  act: act,
   insert: insertKind,
   closeAdd: function () { if (addFor) { addFor = null; draw(); } },
   selected: function () { return sel.slice(); },

@@ -71,7 +71,8 @@ async function dragBlock(s, id, dx, dy) {
     await s.page.mouse.move(a.x + 2, a.y + 1); await s.page.mouse.move(to.x, to.y, { steps: 8 }); await s.page.mouse.up();
   }
 }
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
+/* typing buttons are the text bar's (#sof-tb); block actions are the inspector's Block panel */
+const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]') || parent.document.querySelector('#ib [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
 const pick = (s, id, word) => s.fr.evaluate(([id, w]) => {
   const el = document.querySelector('[data-b="' + id + '"]');
   const tw = document.createTreeWalker(el, 4); let n;
@@ -94,7 +95,7 @@ async function runFlow(s, hooks) {
   await s.fr.waitForFunction(() => SOFframe.state().page.phone.process);
   // 2. bold a word in a paragraph (text is shared, so it shows on both screens)
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.waitForSelector('#sof-tb [data-a=edit]');
+  await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=edit]'));
   assertOk.ok(await act(s, 'edit'));
   await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
   assertOk.ok(await pick(s, P, 'Music'));
@@ -102,13 +103,14 @@ async function runFlow(s, hooks) {
   assertOk.ok(await act(s, 'done'));
   // 3. Desktop: Body size + in the Styles card
   await switchTo(s, 'desktop');
+  await s.fr.evaluate(() => SOFframe.select([])); // nothing selected: the inspector shows the Page panel
   await openInspector(s.page);
   await s.page.click('#ib [data-style="body"] [data-a="up"]');
   assertOk.strictEqual((await state(s)).site.styles.desktop.body, 17);
   if (hooks.styles) await hooks.styles(s);
   // 4. edit a word of text
   await s.fr.evaluate((id) => SOFframe.select([id]), P);
-  await s.fr.waitForSelector('#sof-tb [data-a=edit]');
+  await s.fr.waitForFunction(() => parent.document.querySelector('#ib [data-a=edit]'));
   assertOk.ok(await act(s, 'edit'));
   await s.fr.waitForFunction((id) => SOFframe.editing() === id, P);
   assertOk.ok(await pick(s, P, 'curated'));
