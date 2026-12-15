@@ -125,3 +125,56 @@ test('desktop 1280 keeps the floating pills at the top corners and the card at t
   assert.ok(await page.$eval('#ts .x', (e) => getComputedStyle(e).display === 'none'));
   await ctx.close();
 });
+
+test('320px phone: Versions, Redo, Help and Account stay reachable in the wrapped pill', async () => {
+  const { ctx, page } = await open({ width: 320, height: 640 }, 'phone');
+  try {
+    for (const id of ['#verBtn', '#redo', '#helpBtn', '#acctBtn']) {
+      const r = await page.$eval(id, (e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return { l: b.left, r: b.right, h: b.height, d: cs.display, v: cs.visibility }; });
+      assert.ok(r.d !== 'none' && r.v !== 'hidden', id + ' visible ' + JSON.stringify(r));
+      assert.ok(r.l >= 0 && r.r <= 320, id + ' inside 0..320 ' + JSON.stringify(r));
+      assert.ok(r.h >= 40, id + ' at least 40px tall ' + JSON.stringify(r));
+    }
+    await page.click('#verBtn');
+    await page.waitForFunction(() => !document.querySelector('#ver').hidden);
+  } finally { await ctx.close(); }
+});
+
+test('phone: a test page labels its buttons Publish and Go live', async () => {
+  const b = await browser();
+  const ctx = await b.newContext(devices['iPhone 13']);
+  const page = await ctx.newPage();
+  await page.goto(srv.url + '/edit/#test/services');
+  await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+  const vis = (q) => page.$eval(q + ' .sh', (e) => ({ text: e.textContent, shown: getComputedStyle(e).display !== 'none' }));
+  assert.deepStrictEqual(await vis('#publish'), { text: 'Publish', shown: true });
+  assert.deepStrictEqual(await vis('#publishX'), { text: 'Go live', shown: true });
+  await ctx.close();
+});
+
+for (const w of [375, 390, 430]) {
+  test(w + 'px phone, test page: both pills hold their buttons, no overlap, board not under the pill', async () => {
+    const b = await browser();
+    const ctx = await b.newContext(Object.assign({}, devices['iPhone 13'], { viewport: { width: w, height: 800 } }));
+    const page = await ctx.newPage();
+    try {
+      await page.goto(srv.url + '/edit/#test/services');
+      await page.waitForFunction(() => window.SOFshell && window.SOFshell.ready, null, { timeout: 8000 });
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(() => {
+        const bx = (e) => { const r = e.getBoundingClientRect(); return { id: e.id || e.textContent, l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height }; };
+        const btns = (q) => [...document.querySelectorAll(q + ' button')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).map(bx);
+        document.querySelector('#stage').scrollTop = 0;
+        const f = document.querySelector('#fr').getBoundingClientRect();
+        return { tr: btns('.fl.tr'), tl: btns('.fl.tl'), trBox: bx(document.querySelector('.fl.tr')), tlBox: bx(document.querySelector('.fl.tl')), top: f.top };
+      });
+      for (const e of m.tr.concat(m.tl)) {
+        assert.ok(e.l >= 0 && e.r <= w, e.id + ' inside 0..' + w + ' ' + JSON.stringify(e));
+        assert.ok(e.h >= 40, e.id + ' at least 40px tall ' + JSON.stringify(e));
+      }
+      assert.ok(m.tr.length >= 5, 'right pill keeps its buttons');
+      assert.ok(!hit(m.trBox, m.tlBox), 'pills do not overlap');
+      assert.ok(m.top >= m.trBox.b, 'board top at scroll 0 ' + m.top + ' is not under the pill (bottom ' + m.trBox.b + ')');
+    } finally { await ctx.close(); }
+  });
+}

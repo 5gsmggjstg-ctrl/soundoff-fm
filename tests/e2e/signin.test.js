@@ -64,7 +64,7 @@ async function open(opts) {
 }
 const ls = (s, k) => s.page.evaluate((k) => localStorage.getItem(k), k);
 const signInBtn = (s) => s.page.locator('#ghIn');
-async function openHelp(s) { if (await s.page.locator('#help').isHidden()) await s.page.click('#helpBtn'); }
+async function openHelp(s) { if (await s.page.locator('#acctCard').isHidden()) await s.page.click('#acctBtn'); } // the account card
 
 test('Sign in with GitHub is hidden while the client id is the placeholder; Use a token instead stays', async () => {
   const s = await open({ clientId: false });

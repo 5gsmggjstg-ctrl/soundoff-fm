@@ -36,6 +36,8 @@ iframe{display:block;border:0;background:#000}
 .fl button{min-height:40px;padding:0 14px;font:inherit;color:#ddd;background:none;border:0;border-radius:999px;cursor:pointer}
 .fl button:hover{color:var(--o)}.fl button[aria-pressed=true],.fl button[aria-expanded=true]{background:var(--o);color:#000}
 .fl button:disabled{opacity:.35;cursor:default}.fl button:disabled:hover{color:#ddd}
+.card.pg{right:auto;left:12px}.card .am a{display:flex;align-items:center;min-height:44px;padding:0 12px;color:#eee;text-decoration:none;border-bottom:1px solid #2a2a2a}.card .am a:last-child{border:0}.card .am a[aria-current=page]{color:var(--o)}
+#pgLbl{display:inline-block;max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .tl{top:12px;left:12px}.tr{top:12px;right:12px}
 .card{position:fixed;z-index:8;top:66px;right:12px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 140px);overflow:auto;padding:6px 14px 12px;background:rgba(0,0,0,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid #333;border-radius:16px;box-shadow:0 12px 32px #000a}
 .card details{border-bottom:1px solid #2a2a2a;padding:4px 0}.card details:last-child{border:0}
@@ -45,13 +47,14 @@ iframe{display:block;border:0;background:#000}
 .card .r output{min-width:48px;text-align:center}
 .card select{font:inherit;font-size:16px;background:#111;color:#eee;border:1px solid #333;border-radius:8px;min-height:40px}
 .card input[type=range]{flex:1;width:90px;accent-color:orangered}
-.help ul{margin:8px 0;padding-left:18px;color:#bbb}.help li{margin:4px 0}.help .y{color:#ffd400}
+.help ul{margin:8px 0;padding-left:18px;color:#bbb}.help li{margin:4px 0}.help .y{color:#ffd400}.help .g{color:#8a8a8a}
 .scrim{position:fixed;inset:0;z-index:8}
 .card.draft{z-index:9;top:50%;right:auto;left:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 24px))}
 .card.draft p{margin:10px 0}.card .btn{flex:1;font-size:14px;padding:0 12px}#draftRestore,#pubGo,#resetGo{background:var(--o);color:#000;border-color:var(--o)}
-.pub{position:relative;color:#000!important;background:var(--o)!important}.pub.alt{color:var(--o)!important;background:#000!important;box-shadow:inset 0 0 0 1px var(--o)}.pub.alt:hover{background:#1a0a00!important}.dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ffd400;border:1px solid #000}
+.pub{position:relative;color:#000!important;background:var(--o)!important}.pub.alt{color:var(--o)!important;background:#000!important;box-shadow:inset 0 0 0 1px var(--o)}.pub.alt:hover{background:#1a0a00!important}.dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ffd400;border:1px solid #000}#pubXDot{background:#8a8a8a}
 .toast{position:fixed;z-index:10;left:50%;bottom:78px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:10px 16px;background:rgba(0,0,0,.92);border:1px solid var(--o);border-radius:999px;box-shadow:0 8px 24px #000a}.toast a{color:var(--o);margin-left:8px}
 .tok{display:flex;gap:6px;margin:6px 0}.tok input{flex:1;font:inherit;font-size:16px;background:#111;color:#eee;border:1px solid #333;border-radius:8px;min-height:40px;padding:0 8px}.tok button{min-height:40px;font:inherit;color:#000;background:var(--o);border:0;border-radius:10px;padding:0 12px;cursor:pointer}.card .msg{margin:4px 0;color:#ffd400}
+.dng{margin-top:10px;padding-top:8px;border-top:1px solid #333}.dng b{color:#999;font-size:12px}
 .lnk{font:inherit;color:var(--o);background:none;border:0;padding:6px 0;cursor:pointer;min-height:40px}
 .zm{position:fixed;right:14px;bottom:14px;z-index:5;display:flex;align-items:center;border-radius:999px;overflow:hidden;background:rgba(0,0,0,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--o)}
 .zm button{min-width:44px;min-height:44px;font:inherit;font-size:18px;color:var(--o);background:none;border:0;cursor:pointer}
@@ -60,20 +63,27 @@ iframe{display:block;border:0;background:#000}
 .pages h1{font-size:18px;margin:0 0 10px}
 .pages a{display:flex;align-items:center;min-height:44px;padding:0 22px;color:#ddd;text-decoration:none;border:1px solid #333;border-radius:999px;min-width:220px}
 .pages a:hover{color:#000;background:var(--o);border-color:var(--o)}
+.card .am{display:flex;flex-direction:column;margin-top:4px}.card .am button{min-height:44px;padding:0 12px;font:inherit;text-align:left;color:#eee;background:none;border:0;border-bottom:1px solid #2a2a2a;cursor:pointer}.card .am button:last-child{border:0}.card .am button:hover{color:var(--o)}
 .card .x{display:none;position:sticky;top:0;float:right;z-index:1;width:40px;height:40px;margin:2px -8px 0 6px;align-items:center;justify-content:center;font:inherit;font-size:16px;color:#ddd;background:rgba(0,0,0,.9);border:1px solid #333;border-radius:50%;cursor:pointer}
 .sh{display:none}
+/* narrow desktop: short labels so both pills fit on one row; narrower still, the right pill drops to a second row (lay() moves the board down under it) */
+@media(min-width:601px) and (max-width:1279px){
+.fl button{padding:0 10px}.lg,.ul{display:none}.sh{display:inline}
+}
+@media(min-width:601px) and (max-width:799px){
+.tr{top:68px}
+}
 /* phone: pills on two rows, cards become bottom sheets above the zoom pill; the stage shrinks above an open sheet so nothing hides under it */
 @media(max-width:600px){
 .pad{padding:20px;padding-top:112px}
-.fl button{min-width:40px;min-height:40px;padding:0 8px}
-.tl{top:8px;left:8px}.tr{top:60px;left:8px;right:auto}.ul{display:none}
+.fl{gap:0;padding:3px}.fl button{min-width:40px;min-height:40px;padding:0 4px}.sv{position:absolute;left:12px;top:calc(100% + 4px);padding:0;font-size:11px;white-space:nowrap}
+.tl{top:8px;left:8px}.tr{top:60px;left:8px;right:auto;flex-wrap:wrap;max-width:calc(100vw - 16px);border-radius:24px}.ul{display:none}
 .lg{display:none}.sh{display:inline}
 .card:not(.draft){left:8px;right:8px;top:auto;bottom:72px;width:auto;max-height:45vh;overflow-y:auto;overscroll-behavior:contain}
 .card .x{display:flex}
 body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 }
 .ver ul{list-style:none;margin:6px 0;padding:0}.ver li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2a2a2a}.ver li>span{flex:1;min-width:0}.ver small{color:#999;overflow-wrap:anywhere}.ver li a{color:var(--o)}.ver li .btn{flex:none;min-height:36px;font:inherit;font-size:13px;color:var(--o);background:none;border:1px solid #333;border-radius:10px;cursor:pointer}.ver li .btn:disabled{color:#777;cursor:default}.ver .vm{color:#999;border:0}.ver .r .btn{min-height:36px}.ver .r .btn[aria-pressed=true]{background:var(--o);color:#000;border-color:var(--o)}
-@media(max-width:360px){#verBtn{display:none}}
 .sv{align-self:center;padding:0 8px;font-size:12px;opacity:.7}
 .bzw{display:flex;gap:12px;align-items:flex-start;padding:4px 0 10px}
 #bz{width:150px;height:150px;flex:none;background:#0b0b0b;border:1px solid #2a2a2a;border-radius:10px;touch-action:none}
@@ -97,14 +107,18 @@ body.sheet .pad{padding-bottom:calc(var(--sh,0px) + 16px)}
 .card summary .grip{margin-left:auto;padding:4px 4px 4px 10px;color:#666;cursor:grab;touch-action:none;font-weight:400}
 .card summary .grip:hover{color:orangered}.card details.drag{position:relative;z-index:3;background:#151515;box-shadow:0 10px 30px #000c}
 </style></head><body>
-<div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true" aria-label="Desktop screen"><span class="lg">Desktop</span><span class="sh">Desk</span></button><button id="vPhone" aria-pressed="false" aria-label="Phone screen">Phone</button></div>
-<div class="fl tr"><span id="savedLbl" class="sv" hidden aria-live="polite"></span><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)"><span id="pubLbl">Publish</span><i id="pubDot" class="dot" hidden></i></button><button id="publishX" class="pub alt"><span id="pubXLbl">Promote to live</span><i id="pubXDot" class="dot" hidden></i></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false">Styles</button><button id="verBtn" aria-expanded="false" aria-label="Versions" title="Versions"><span class="lg">Versions</span><span class="sh">⟲</span></button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
+<div class="fl tl" role="group" aria-label="Screen"><button id="vDesk" aria-pressed="true" aria-label="Desktop screen"><span class="lg">Desktop</span><span class="sh">Desk</span></button><button id="vPhone" aria-pressed="false" aria-label="Phone screen">Phone</button><button id="pgBtn" aria-expanded="false" aria-label="Switch page" title="Switch page"><span id="pgLbl"></span> ▾</button></div>
+<div class="fl tr"><span id="savedLbl" class="sv" hidden aria-live="polite"></span><button id="publish" class="pub" title="Publish (Ctrl/Cmd+S)"><span id="pubLbl">Publish</span><i id="pubDot" class="dot" hidden></i></button><button id="publishX" class="pub alt"><span id="pubXLbl">Promote to live</span><i id="pubXDot" class="dot" hidden></i></button><button id="addBtn" aria-expanded="false" aria-label="Add a block" title="Add a block"><span class="lg">+ Add</span><span class="sh">+</span></button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶<span class="ul"> Undo</span></button><button id="redo" aria-label="Redo" title="Redo (Shift+Ctrl/Cmd+Z)" disabled>↷<span class="ul"> Redo</span></button><button id="tsBtn" aria-expanded="false" aria-label="Styles" title="Styles"><span class="lg">Styles</span><span class="sh">Aa</span></button><button id="verBtn" aria-expanded="false" aria-label="Versions" title="Versions"><span class="lg">Versions</span><span class="sh">⟲</span></button><button id="acctBtn" aria-expanded="false" aria-label="Sign in" title="Account"><span class="lg" id="acctLg">Sign in</span><span class="sh" id="acctSh">○</span></button><button id="helpBtn" aria-expanded="false" aria-label="Help">?</button></div>
 <div class="card help" id="help" hidden><button type="button" class="x" aria-label="Close">✕</button><b>The art board</b>
-<ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li><li>You edit the test pages. <b>Publish test</b> saves to soundoff.fm/test. <b>Promote to live</b> makes soundoff.fm the same as test. A <span class="y">yellow dot</span> means that one does not have your latest edits yet.</li><li><b>Versions</b> lists every saved version. Restore puts one back on test; live changes only when you Promote.</li></ul>
-<div><button id="verOpen" class="lnk">Versions</button></div>
+<ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li><li>You edit the test pages. <b>Publish test</b> saves to soundoff.fm/test. <b>Promote to live</b> makes soundoff.fm the same as test. A <span class="y">yellow dot</span> on Publish means you have edits not yet saved. A <span class="g">grey dot</span> on Promote means live is behind test.</li><li><b>Versions</b> lists every saved version. Restore puts one back on test; live changes only when you Promote.</li></ul></div>
+<div class="card acct" id="acctCard" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Account</b>
 <div><button id="ghIn" class="lnk" hidden>Sign in with GitHub</button> <button id="tokUse" class="lnk">Use a token instead</button> <button id="tokOut" class="lnk" hidden>Sign out</button></div>
 <div class="tok" id="tokRow" hidden><input id="tokField" type="password" autocomplete="off" aria-label="GitHub token" placeholder="GitHub token"><button type="button" id="tokSave">Save</button></div><p class="msg" id="tokMsg" hidden></p>
-<button id="reset" class="lnk">Reset everything and sign out</button></div>
+<div class="dng"><b>Danger</b><div><button id="reset" class="lnk">Reset everything and sign out</button></div></div></div>
+<div class="card pg" id="pgCard" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Pages</b>
+<div class="am" id="pgList"></div></div>
+<div class="card add" id="add" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Add a block</b>
+<div class="am"><button type="button" data-k="text">Text</button><button type="button" data-k="heading">Heading</button><button type="button" data-k="image">Image</button><button type="button" data-k="player">Player</button></div></div>
 <div class="card ts" id="ts" hidden><button type="button" class="x" aria-label="Close">✕</button>
 <details open><summary>Text sizes</summary><div id="tsl"></div></details>
 <details><summary>Interactions</summary><div id="ixl"></div></details>

@@ -27,8 +27,11 @@ async function open(env) {
 }
 const st = (s) => s.fr.evaluate(() => SOFframe.state());
 const editing = (s) => s.fr.evaluate(() => SOFframe.editing());
-const act = (s, a) => s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a);
-const has = (s, a) => s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"]'), a);
+const MENU = ['all', 'reset', 'group', 'ungroup'];
+/* Select all, Group, Ungroup and Reset live in the ⋯ menu (#sof-mn on phone); open it once, then look there */
+const openMenu = (s, x) => MENU.includes(x) ? s.fr.evaluate(() => { if (!document.querySelector('#sof-tb .mn,#sof-mn')) { const m = document.querySelector('#sof-tb [data-a="more"]'); if (m) m.click(); } }) : null;
+const act = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => { const b = document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'); if (!b) return false; b.click(); return true; }, a); };
+const has = async (s, a) => { await openMenu(s, a); return s.fr.evaluate((x) => !!document.querySelector('#sof-tb [data-a="' + x + '"],#sof-mn [data-a="' + x + '"]'), a); };
 /* select the first occurrence of `word` inside block id */
 const pick = (s, id, word) => s.fr.evaluate(([id, w]) => {
   const el = document.querySelector('[data-b="' + id + '"]');

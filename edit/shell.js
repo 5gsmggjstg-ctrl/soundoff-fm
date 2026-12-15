@@ -41,11 +41,11 @@ var zoom = null, sc = 1, token = 0;
 var S = { screen: screen, page: '', zoom: 1, ready: false };
 
 var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-var pops = [['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#helpBtn', '#help']];
+var pops = [['#pgBtn', '#pgCard'], ['#addBtn', '#add'], ['#tsBtn', '#ts'], ['#verBtn', '#ver'], ['#acctBtn', '#acctCard'], ['#helpBtn', '#help']];
 var narrow = function () { return matchMedia('(max-width:600px)').matches; };
 var fitSc = function () {
   var cs = getComputedStyle($('.pad')), p = parseFloat(cs.paddingLeft) * 2, d = SIZE[S.screen];
-  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : p + 96; // phone: a sheet scrolls over the board instead of shrinking the fit
+  var v = narrow() ? parseFloat(cs.paddingTop) + 72 : Math.max(p + 96, parseFloat(cs.paddingTop) + 104); // phone: a sheet scrolls over the board instead of shrinking the fit; narrow desktop: room for the second pill row
   return Math.min(1, (stage.clientWidth - p) / d[0], (stage.clientHeight - v) / d[1]);
 };
 /* The part of the page frame (in frame px) not under a pill or a sheet; phone only (null = no limit). */
@@ -53,7 +53,8 @@ S.visible = function () {
   if (!narrow()) return null;
   var r = stage.getBoundingClientRect(), f = fr.getBoundingClientRect(), tr = $('.tr').getBoundingClientRect(), zm = $('.zm').getBoundingClientRect();
   var open = pops.filter(function (q) { return !$(q[1]).hidden; })[0], sh = open ? $(open[1]).getBoundingClientRect().top : Infinity;
-  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4);
+  var vv = window.visualViewport, kb = vv ? vv.offsetTop + vv.height : Infinity; // iOS: the on-screen keyboard shrinks the visual viewport, not the layout one
+  var l = Math.max(r.left, f.left, 0), t = Math.max(r.top, f.top, tr.bottom + 4), rt = Math.min(r.right, f.right, innerWidth), b = Math.min(r.bottom, f.bottom, zm.top - 4, sh - 4, kb - 4);
   return { l: (l - f.left) / sc, t: (t - f.top) / sc, r: (rt - f.left) / sc, b: (b - f.top) / sc };
 };
 /* Scroll the board so a block (frame px rect) is not left under a pill or sheet. */
@@ -62,8 +63,14 @@ S.reveal = function (u) {
   var d = function (lo, hi, vlo, vhi) { return lo < vlo ? lo - vlo : hi > vhi ? Math.min(hi - vhi, lo - vlo) : 0; };
   stage.scrollTop += d(u.t, u.b, v.t, v.b) * sc; stage.scrollLeft += d(u.l, u.r, v.l, v.r) * sc;
 };
+/* The board's top padding: under the right pill whenever it sits on a second row (phone, where it also wraps, and narrow desktop windows); '' keeps the stylesheet's. */
+function padTop() {
+  var b = Math.ceil($('.tr').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8);
+  return narrow() || b > 72 ? b + 'px' : '';
+}
 function lay() {
   var d = SIZE[S.screen];
+  $('.pad').style.paddingTop = padTop();
   sc = zoom == null ? fitSc() : zoom;
   S.zoom = sc;
   fr.style.width = d[0] + 'px'; fr.style.height = d[1] + 'px'; frame.style.width = d[0] + 'px';
@@ -94,12 +101,30 @@ S.changed = function () { drawStyles(); pill(); saveSoon(); };
 S.histChanged = function () { pill(); saveSoon(); };
 S.undo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.undo(); };
 S.redo = function () { var f = S.ready && frameApi(); if (f && f.history) f.history.redo(); };
+/* "Services", "Home · FR"; the test suite's live-page mode shows the raw path */
+function pgName(p) {
+  if (LIVE_OK) return p;
+  var m = /^test\/(fr\/)?(.*)$/.exec(p), n = m[2] === 'index' ? 'Home' : m[2].charAt(0).toUpperCase() + m[2].slice(1);
+  return n + (m[1] ? ' · FR' : '');
+}
+function pgSync() {
+  $('#pgLbl').textContent = S.page ? pgName(S.page) : 'Pages';
+  [].forEach.call($('#pgList').children, function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
 function pill() {
+  pgSync();
   var h = S.ready && frameApi(); h = h && h.history;
   $('#undo').disabled = !(h && h.canUndo()); $('#redo').disabled = !(h && h.canRedo());
   $('#pubDot').hidden = !isDirty();
   $('#pubXDot').hidden = !isDirtyX();
-  pubLabel();
+  pubLabel(); addSync();
+}
+/* + Add needs a column to add into: pages without #info .wrap (Home) get a disabled button that says why */
+function addSync() {
+  var doc = null; try { doc = S.ready && fr.contentDocument; } catch (e) { /* frame not ready */ }
+  var ok = !!(doc && doc.querySelector('#info .wrap')), b = $('#addBtn');
+  b.disabled = !ok; b.title = ok ? 'Add a block' : 'Nothing can be added on this page';
+  if (!ok && !$('#add').hidden) { $('#add').hidden = true; b.setAttribute('aria-expanded', false); sheetSync(); } // a click would not reach a disabled button
 }
 $('#undo').onclick = function () { S.undo(); };
 $('#redo').onclick = function () { S.redo(); };
@@ -316,10 +341,14 @@ function storeToken(t, auth) {
   lostSignIn = false; refreshToken(); pubLabel();
 }
 function clearToken() { try { localStorage.removeItem(TOKEN); localStorage.removeItem(AUTH); } catch (e) { /* ignore */ } refreshToken(); }
-function refreshToken() { $('#tokOut').hidden = !getToken(); $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID'; }
+function refreshToken() {
+  var on = !!getToken(); $('#tokOut').hidden = !on;
+  $('#acctLg').textContent = on ? 'Account' : 'Sign in'; $('#acctSh').textContent = on ? '●' : '○';
+  $('#acctBtn').setAttribute('aria-label', on ? 'Account' : 'Sign in'); $('#acctBtn').title = on ? 'Account' : 'Sign in'; $('#ghIn').hidden = GITHUB_APP_CLIENT_ID === 'YOUR_GITHUB_APP_CLIENT_ID';
+}
 function tokMsg(t) { $('#tokMsg').textContent = t || ''; $('#tokMsg').hidden = !t; }
 function needToken() {
-  if ($('#help').hidden) $('#helpBtn').click();
+  if ($('#acctCard').hidden) $('#acctBtn').click();
   $('#tokRow').hidden = false; tokMsg('Paste a GitHub token for ' + G.OWNER + ' to publish.'); $('#tokField').focus();
 }
 $('#tokUse').onclick = function () { $('#tokRow').hidden = !$('#tokRow').hidden; tokMsg(''); if (!$('#tokRow').hidden) $('#tokField').focus(); };
@@ -552,10 +581,10 @@ function pubLabel() {
   else if (queuedN) t = needSignIn ? 'Sign in to publish' : navigator.onLine === false ? 'Waiting for connection' : draining ? 'Publishing…' : 'Queued';
   var own = isTest(S.page || '') ? 'test' : 'live', oth = own === 'test' ? 'live' : 'test';
   var lbl = function (l, sh) { return '<span class="lg">' + l + '</span><span class="sh">' + sh + '</span>'; };
-  if (t === 'Publish') $('#pubLbl').innerHTML = lbl('Publish ' + own, own === 'test' ? 'Test' : 'Live'); else $('#pubLbl').textContent = t;
-  $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Live') : lbl('Publish test', 'Test');
+  if (t === 'Publish') $('#pubLbl').innerHTML = lbl('Publish ' + own, own === 'test' ? 'Publish' : 'Live'); else $('#pubLbl').textContent = t;
+  $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Go live') : lbl('Publish test', 'Test');
   $('#publish').title = 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
-  $('#publishX').title = own === 'test' ? 'Make the live page the same as this test page' : 'Publish to the test pages';
+  $('#publishX').title = own === 'test' ? (isDirtyX() ? 'Live is behind test. Promote to make live the same as this test page' : 'Make the live page the same as this test page') : 'Publish to the test pages';
   $('#publishX').hidden = !S.page || NO_LIVE(S.page);
   var a = $('#publish'), b = $('#publishX'); // the page's own button first
   if (a.nextElementSibling !== b) a.after(b);
@@ -920,8 +949,17 @@ pops.forEach(function (pr) {
     var open = $(pr[1]).hidden;
     pops.forEach(function (q) { $(q[1]).hidden = true; $(q[0]).setAttribute('aria-expanded', false); });
     $(pr[1]).hidden = !open; $(pr[0]).setAttribute('aria-expanded', open);
+    var fa = open && frameApi(); if (fa && fa.closeAdd) fa.closeAdd(); // one menu at a time: the frame's + menu closes under a card
     drawStyles(); sheetSync();
   };
+});
+S.closeCards = function () { pops.forEach(function (q) { if (!$(q[1]).hidden) $(q[0]).click(); }); };
+/* Page switcher: choosing a page changes the hash, so the usual page load (and its drafts) takes over */
+$('#pgList').addEventListener('click', function (e) { if (e.target.closest('a')) $('#pgBtn').click(); });
+/* + Add: Text, Heading, Image or Player, below the selected block or at the end of the page */
+$('#add .am').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-k]'), f = frameApi(); if (!b || !f) return;
+  $('#addBtn').click(); f.insert(b.getAttribute('data-k'));
 });
 /* Reset everything: asks first (it cannot be undone), then clears every draft and the waiting queue in both stores, and the sign-in */
 function resetCard(on) { $('#resetCard').hidden = !on; $('#resetScrim').hidden = !on; }
@@ -938,7 +976,9 @@ $('#resetGo').onclick = function () {
 };
 PAGES.filter(function (p) { return LIVE_OK || isTest(p); }).forEach(function (p) {
   var a = document.createElement('a'); a.href = '#' + p; a.textContent = LIVE_OK ? p : pageName(p.slice(5)); $('#pages').appendChild(a);
+  var b = document.createElement('a'); b.href = '#' + p; b.textContent = pgName(p); $('#pgList').appendChild(b);
 });
+pgSync();
 
 /* ---- Versions: every commit that touched the page on main (test or live), newest first. Restore copies a version into the test
    page (live is untouched until Promote), so going back is always possible and live still has one way in. ---- */
@@ -989,9 +1029,17 @@ function restore(from, v) {
 $('#verTest').onclick = function () { verOf = 'test'; drawVersions(); };
 $('#verLive').onclick = function () { verOf = 'live'; drawVersions(); };
 $('#verBtn').addEventListener('click', function () { if (!$('#ver').hidden) drawVersions(); });
-$('#verOpen').onclick = function () { $('#verBtn').click(); }; // narrow phones keep Versions in the ? card
 
 new ResizeObserver(lay).observe(stage);
+if (window.visualViewport) { // phone: the keyboard opening or closing moves the bottom of the visible board; the docked bar follows it
+  var vvB = null, vvMove = function () {
+    var v = S.visible(), b = v && Math.round(v.b);
+    if (b === vvB) return; vvB = b;
+    try { var fa = fr.contentWindow.SOFframe; if (v && fa) fa.redraw(); } catch (e) { /* frame not ready */ }
+  };
+  visualViewport.addEventListener('resize', vvMove); visualViewport.addEventListener('scroll', vvMove);
+}
+new ResizeObserver(function () { if ($('.pad').style.paddingTop !== padTop()) lay(); }).observe($('.tr')); // the pill wrapping or moving to a second row moves the board down or up
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
 lay();
 window.SOFshell = S;

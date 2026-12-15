@@ -102,7 +102,7 @@ test('test page: Promote to live asks first, publishes unsaved edits to test, th
   const s = await open('test/services', both);
   const order = await s.page.evaluate(() => [...document.querySelector('.tr').children].map((e) => e.id).filter((i) => /^publish/.test(i)));
   assert.deepStrictEqual(order, ['publish', 'publishX']);
-  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#publishX').textContent), 'Promote to liveLive');
+  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#publishX').textContent), 'Promote to liveGo live');
   await edit(s);
   await s.page.click('#publishX');
   assert.match(await s.page.locator('#pubMsg').textContent(), /Promote to live\?.*latest edits/);
@@ -127,6 +127,11 @@ test('Promote from a test page that differs from live: the dot shows on open; li
     'test/services.html': testHtml, 'test/design/services.json': M.stringify(PM), 'test/design/services.css': M.pageCSS(PM, () => 'heading'),
   }), wait: '[data-b=process]' });
   await s.page.waitForFunction(() => !document.querySelector('#pubXDot').hidden); // published to test earlier, not yet live
+  assert.strictEqual(await s.page.getAttribute('#publishX', 'title'), 'Live is behind test. Promote to make live the same as this test page');
+  const grey = await s.page.$eval('#pubXDot', (e) => getComputedStyle(e).backgroundColor); // muted grey: equal channels, not the yellow of #pubDot
+  const [r, g, b] = grey.match(/\d+/g).map(Number);
+  assert.ok(r === g && g === b && r > 60 && r < 200, 'Promote dot is grey, got ' + grey);
+  assert.strictEqual(await s.page.$eval('#pubDot', (e) => getComputedStyle(e).backgroundColor), 'rgb(255, 212, 0)');
   assert.strictEqual(await dirty(s), false);
   await promote(s); // no edits this session: still copies what the test page shows
   await toast(s).filter({ hasText: 'Promoted to live' }).waitFor();
