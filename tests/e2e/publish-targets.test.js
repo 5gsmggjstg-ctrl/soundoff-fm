@@ -152,6 +152,25 @@ test('Promote turns the test page links (/test/...) into live links; the test pa
   await s.ctx.close();
 });
 
+test('French pages stay on test: they open in the editor, publish under test/fr/, and have no Promote', async () => {
+  const fr = read('test/fr/services.html');
+  const s = await open('test/fr/services', { files: Object.assign({}, repo('test/'), {
+    'test/fr/services.html': fr, 'test/design/fr/services.css': HEADER,
+  }) });
+  assert.strictEqual(await s.page.evaluate(() => document.querySelector('#publishX').hidden), true);
+  const FP = 'a-sound-identity-for-copy';
+  await drag(s, FP, 60, 40);
+  await setText(s, FP, '<span class="accent">Edited headline.</span> de l’ouverture à la fermeture.');
+  await s.page.click('#publish');
+  await toast(s).locator('a').waitFor();
+  assert.deepStrictEqual(Object.keys(s.gh.commits[0].files).sort(), ['test/design/fr/services.css', 'test/design/fr/services.json', 'test/fr/services.html']);
+  assert.ok(s.gh.files['test/fr/services.html'].includes('Edited headline.'));
+  assert.ok(s.gh.files['test/fr/services.html'].includes('<html lang="fr-CA">'));
+  assert.ok(!Object.keys(s.gh.files).some((k) => /^(fr\/|design\/fr\/)/.test(k)), 'nothing French reached live');
+  assert.ok(await s.page.evaluate(() => [...document.querySelectorAll('#pages a')].some((a) => a.getAttribute('href') === '#test/fr/services')));
+  await s.ctx.close();
+});
+
 test('the editor edits only test: a live page opens its test twin and the page list holds only test pages', async () => {
   const b = await browser();
   const ctx = await b.newContext({ viewport: { width: 1600, height: 1100 } });
@@ -165,7 +184,7 @@ test('the editor edits only test: a live page opens its test twin and the page l
   await page.evaluate(() => { location.hash = ''; });
   await page.locator('#pages a').first().waitFor();
   const links = await page.evaluate(() => [...document.querySelectorAll('#pages a')].map((a) => a.getAttribute('href')));
-  assert.deepStrictEqual(links, ['#test/index', '#test/services', '#test/info', '#test/flyers']);
+  assert.deepStrictEqual(links, ['#test/index', '#test/services', '#test/info', '#test/flyers', '#test/fr/index', '#test/fr/services', '#test/fr/info', '#test/fr/flyers']);
   assert.strictEqual(gh.commits.length, 0);
   await ctx.close();
 });

@@ -6,7 +6,10 @@
 var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
-var PAGES = ['index', 'services', 'info', 'flyers', 'test/index', 'test/services', 'test/info', 'test/flyers'];
+var PAGES = ['index', 'services', 'info', 'flyers', 'test/index', 'test/services', 'test/info', 'test/flyers',
+  'test/fr/index', 'test/fr/services', 'test/fr/info', 'test/fr/flyers'];
+/* French pages are not public yet: they live only under /test/fr/ and Promote is off for them */
+var NO_LIVE = function (p) { return /^test\/fr\//.test(p || ''); };
 /* The editor edits only the test pages: live changes only by Promote (test -> live), never by an edit made on it, so live has one
    way in. Opening a live page opens its test twin. (SOF_EDIT_LIVE is set only by the test suite, which drives the same code on live paths.) */
 var LIVE_OK = !!window.SOF_EDIT_LIVE;
@@ -408,7 +411,7 @@ function movedSince(b, cur, files) { // only the files we are about to write cou
 }
 /* Build and commit job {page, state, baseSha} on the current head of main. check: compare baseSha with the file now (false after
    "Publish anyway"). Resolves {nothing:true}, {cancelled:true} or {sha, url, htmlSha}. A queued job (Task 11) replays through here. */
-function pageName(p) { return p === 'index' ? 'home' : p === 'test/index' ? 'test home' : p; }
+function pageName(p) { return p === 'index' ? 'home' : p === 'test/index' ? 'test home' : p.replace(/(^|\/)index$/, '$1home'); }
 function runJob(job, token, check, queued) { // queued: a waiting edit replayed by drain; its cards say which page they are about
   var ask2 = function (msg, go) { return ask((queued ? 'Waiting edit for the ' + pageName(job.page) + ' page: ' : '') + msg, go); };
   return G.headSha(token).then(function (head) {
@@ -553,7 +556,7 @@ function pubLabel() {
   $('#pubXLbl').innerHTML = own === 'test' ? lbl('Promote to live', 'Live') : lbl('Publish test', 'Test');
   $('#publish').title = 'Publish to ' + (own === 'live' ? 'the live site' : 'the test pages') + ' (Ctrl/Cmd+S)';
   $('#publishX').title = own === 'test' ? 'Make the live page the same as this test page' : 'Publish to the test pages';
-  $('#publishX').hidden = !S.page;
+  $('#publishX').hidden = !S.page || NO_LIVE(S.page);
   var a = $('#publish'), b = $('#publishX'); // the page's own button first
   if (a.nextElementSibling !== b) a.after(b);
 }
@@ -675,6 +678,7 @@ $('#publish').onclick = function () { publish(); };
 function promote() {
   if (busy || !S.ready || !armed || !G) return;
   if (!isTest(S.page)) return publish(true);
+  if (NO_LIVE(S.page)) return;
   if (!getToken()) return needToken();
   var name = pageName(otherPage(S.page));
   return ask('Promote to live? The live ' + name + ' page becomes exactly this test page' + (isDirty() ? ', with your latest edits (they publish to test first)' : '') + '. Every earlier version stays under Versions.', 'Promote').then(function (go) {
@@ -686,7 +690,7 @@ $('#publishX').onclick = function () { promote(); };
 S.publishOther = function () { return isTest(S.page) ? promote() : publish(true); };
 
 /* ---- page loading ---- */
-var pageUrl = function (p) { return p === 'index' ? '/' : p === 'test/index' ? '/test/' : '/' + p; };
+var pageUrl = function (p) { return '/' + p.replace(/(^|\/)index$/, '$1'); };
 function inject(doc, src) {
   return new Promise(function (res) {
     var s = doc.createElement('script'); s.src = src; s.onload = s.onerror = function () { res(); };

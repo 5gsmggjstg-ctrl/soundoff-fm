@@ -47,16 +47,17 @@ sy('pr');d.addEventListener('toggle',function(e){var x=e.target;if(x.tagName==='
 var API='https://guestlist-eta.vercel.app/api/submit',f=d.querySelector('.qf');
 if(f){
 var started=Date.now(),btn=f.querySelector('button'),lab=btn.firstElementChild,st=f.querySelector('.st'),txt=lab.textContent,
-fail='Not sent. Write info@soundOFF.fm instead.';
+FR=/^fr/.test(d.documentElement.lang),
+fail=FR?'Pas envoyé. Écrivez plutôt à info@soundOFF.fm.':'Not sent. Write info@soundOFF.fm instead.';
 f.addEventListener('submit',function(e){
 e.preventDefault();
 if(btn.disabled)return;
 var o={form:'consult',started:started};
 new FormData(f).forEach(function(v,k){o[k]=v});
-btn.disabled=true;lab.textContent='___SENDING__';st.textContent='';
+btn.disabled=true;lab.textContent=FR?'___ENVOI__':'___SENDING__';st.textContent='';
 fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})
 .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(r.status===400&&j.error?j.error:fail)})})
-.then(function(){f.innerHTML='<p>___RECEIVED___ A confirmation is on its way to your inbox.</p>'})
+.then(function(){f.innerHTML=FR?'<p>___REÇU___ Une confirmation s\'en vient dans votre boîte de réception.</p>':'<p>___RECEIVED___ A confirmation is on its way to your inbox.</p>'})
 .catch(function(er){st.textContent=er.name==='TypeError'?fail:er.message;btn.disabled=false;lab.textContent=txt});
 });
 }
@@ -200,7 +201,7 @@ var build=function(x){
  var got=[];SV.forEach(function(s){[].some.call(p.querySelectorAll('a[href]'),function(a){var r=s.m.exec(a.getAttribute('href'));if(r){got.push({s:s,src:s.e(r)});return true}})});
  if(!got.length)return;
  var w=document.createElement('div');w.className='lsn';w.setAttribute('data-gen','listen');
- var t=document.createElement('div');t.className='lst';t.setAttribute('role','tablist');t.setAttribute('aria-label','Preview on');
+ var t=document.createElement('div');t.className='lst';t.setAttribute('role','tablist');t.setAttribute('aria-label',/^fr/.test(document.documentElement.lang)?'Écouter un extrait sur':'Preview on');
  var f=document.createElement('div');f.className='lsf';
  got.forEach(function(g){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.k=g.s.k;b.dataset.src=g.src;b.dataset.h=g.s.h;b.textContent=g.s.n;b.setAttribute('aria-selected','false');t.appendChild(b)});
  w.appendChild(t);w.appendChild(f);p.parentNode.insertBefore(w,p.nextSibling);

@@ -1,0 +1,149 @@
+{
+  "desktop": {
+    "a-sound-identity-for-copy": {
+      "x": 0,
+      "y": -49
+    },
+    "form": {
+      "x": 0,
+      "y": -40
+    },
+    "music-curation": {
+      "w": 100,
+      "x": 0,
+      "y": -37
+    },
+    "process": {
+      "x": 0,
+      "y": -27
+    },
+    "public-playlists-of-your": {
+      "x": 0,
+      "y": -26
+    },
+    "setlist-autumn-morning-everlasting": {
+      "x": 0,
+      "y": -26
+    },
+    "setlist-fine-dining": {
+      "x": 0,
+      "y": -26
+    },
+    "setlist-funk-wide-open": {
+      "x": 0,
+      "y": -26
+    },
+    "setlist-ready-to-go": {
+      "x": 0,
+      "y": -26
+    },
+    "setlist-sunrays-on-cold-skin": {
+      "x": 0,
+      "y": -26
+    },
+    "setlists": {
+      "x": 0,
+      "y": -20
+    },
+    "start-here": {
+      "x": 0,
+      "y": -40
+    },
+    "step-listen": {
+      "x": 0,
+      "y": -31
+    },
+    "step-live": {
+      "x": 0,
+      "y": -31
+    },
+    "step-research": {
+      "x": 0,
+      "y": -31
+    },
+    "step-rotate": {
+      "x": 0,
+      "y": -31
+    }
+  },
+  "fmt": {
+    "a-sound-identity-for-copy": {
+      "al": "left"
+    },
+    "music-curation": {
+      "al": "left"
+    },
+    "start-here": {
+      "al": "center"
+    }
+  },
+  "phone": {
+    "a-sound-identity-for-copy": {
+      "w": 100
+    },
+    "form": {
+      "x": 0,
+      "y": -21
+    },
+    "music-curation": {
+      "size": 28,
+      "x": 0,
+      "y": 9
+    },
+    "process": {
+      "size": 28,
+      "x": 0,
+      "y": 17
+    },
+    "public-playlists-of-your": {
+      "x": 0,
+      "y": 34
+    },
+    "setlist-autumn-morning-everlasting": {
+      "x": 0,
+      "y": 34
+    },
+    "setlist-fine-dining": {
+      "x": 0,
+      "y": 34
+    },
+    "setlist-funk-wide-open": {
+      "x": 0,
+      "y": 34
+    },
+    "setlist-ready-to-go": {
+      "x": 0,
+      "y": 34
+    },
+    "setlist-sunrays-on-cold-skin": {
+      "x": 0,
+      "y": 34
+    },
+    "setlists": {
+      "size": 28,
+      "x": 0,
+      "y": 38
+    },
+    "start-here": {
+      "x": 0,
+      "y": -21
+    },
+    "step-listen": {
+      "x": 0,
+      "y": 17
+    },
+    "step-live": {
+      "x": 0,
+      "y": 17
+    },
+    "step-research": {
+      "x": 0,
+      "y": 17
+    },
+    "step-rotate": {
+      "x": 0,
+      "y": 17
+    }
+  },
+  "v": 1
+}
