@@ -133,10 +133,22 @@ test('Promote from a test page that differs from live: the dot shows on open; li
   const body = (t) => /<body\b[^>]*>([\s\S]*)<\/body>/.exec(t)[1];
   const head = (t) => t.slice(0, t.indexOf('<body'));
   assert.strictEqual(s.gh.commits.length, 1);
-  assert.strictEqual(body(s.gh.files['services.html']), body(testHtml));
+  assert.strictEqual(body(s.gh.files['services.html']), body(testHtml).replace(/href="\/test\//g, 'href="/')); // test links become live links
   assert.strictEqual(head(s.gh.files['services.html']), head(live));
   assert.strictEqual(s.gh.files['design/services.json'], M.stringify(PM));
   await s.page.waitForFunction(() => document.querySelector('#pubXDot').hidden);
+  await s.ctx.close();
+});
+
+test('Promote turns the test page links (/test/...) into live links; the test page keeps them', async () => {
+  const testHtml = read('test/services.html').replace(/(<p data-b="a-sound-identity-for"[^>]*>)/, '$1<a href="/test/flyers">flyers</a> ');
+  const s = await open('test/services', { files: Object.assign({}, repo(''), repo('test/'), { 'test/services.html': testHtml }) });
+  await promote(s);
+  await toast(s).filter({ hasText: 'Promoted to live' }).waitFor();
+  const live = s.gh.files['services.html'];
+  assert.ok(live.includes('<a href="/flyers">flyers</a>'));
+  assert.ok(!live.includes('href="/test/'), 'a /test/ link reached live');
+  assert.strictEqual(s.gh.files['test/services.html'], testHtml);
   await s.ctx.close();
 });
 

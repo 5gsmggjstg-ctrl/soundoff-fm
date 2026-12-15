@@ -170,3 +170,8 @@ body .navigation a:hover{background:orangered;color:#000}
 #info .lst button::before{content:'▶ ';font-size:.8em}
 #info .lst button[aria-selected=true]{opacity:1;color:orangered;text-decoration:underline;text-underline-offset:4px}
 #info .lsf iframe{display:block;width:100%;border:0;border-radius:12px}
+/* Flyers link: last in the HTML so Services and Info keep their corners; shown between them */
+.navigation a{order:2}
+.navigation a:first-of-type{order:0}
+.navigation a.fl{order:1}
+@media (max-width:600px){#landing .navigation a.fl{order:3;flex-basis:100%;text-align:center}}

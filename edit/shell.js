@@ -453,7 +453,7 @@ function copyBuild(job, token, head) {
       files.push({ path: PD.html, text: liveFromTest(fin.html) });
     if (fin.html != null && dst.html != null) {
       var m = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(fin.html);
-      var out = m ? SER.splice(dst.html, m[1]) : dst.html;
+      var out = m ? SER.splice(dst.html, job.page.indexOf('test/') ? m[1].replace(/href="\/test\//g, 'href="/') : m[1]) : dst.html; // test pages link each other under /test/; live links stay live
       if (out !== dst.html) files.push({ path: PD.html, text: out });
     }
     ['pageJson', 'pageCss', 'siteJson', 'siteCss'].forEach(function (k) { if (fin[k] != null && fin[k] !== dst[k]) files.push({ path: PD[k], text: fin[k] }); });
