@@ -1,7 +1,13 @@
 {
   "ix": {
-    "fadeMs": 1050,
-    "hoverMs": 50
+    "bez": [
+      0.55,
+      0.65,
+      0,
+      1.03
+    ],
+    "fadeMs": 250,
+    "hoverMs": 110
   },
   "margins": {
     "desktop": {
@@ -17,7 +23,7 @@
       "heading": 24
     },
     "phone": {
-      "heading": 27
+      "heading": 30
     }
   },
   "v": 1
