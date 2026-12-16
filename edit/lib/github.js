@@ -36,14 +36,17 @@ function read(path, token, ref) {
   });
 }
 function headSha(token) { return call('GET', '/git/ref/heads/main', token).then(function (x) { return ok(x).object.sha; }); }
+/* the first parent of a commit (the version just before it) */
+function parent(sha, token) { return call('GET', '/git/commits/' + sha, token).then(function (x) { var p = ok(x).parents; return p && p[0] ? p[0].sha : null; }); }
 /* login of the account a token belongs to */
 function login(token) { return call('GET', '@/user', token).then(function (x) { return ok(x).login; }); }
 
-/* One commit on main with every file, on top of parentSha. A 422 on the ref update means main moved: if the move touched none of
+/* One commit on main with every file ({path, text} or {path, b64}; {path, del:true} deletes it), on top of parentSha. A 422 on the ref update means main moved: if the move touched none of
    our paths, build the same commit on the new head; otherwise throw {stale:true}. */
 function commit(o) {
   var token = o.token, files = o.files;
   var blobs = Promise.all(files.map(function (f) {
+    if (f.del) return { path: f.path, sha: null }; // a file to delete: a tree entry with sha null removes it
     return call('POST', '/git/blobs', token, { content: f.b64 != null ? f.b64 : enc(f.text), encoding: 'base64' }).then(function (x) { return { path: f.path, sha: ok(x).sha }; });
   }));
   function attempt(parent, left) {
@@ -179,6 +182,6 @@ function history(files, token, n) {
   });
 }
 
-var api = { OWNER: OWNER, media: media, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login, history: history };
+var api = { OWNER: OWNER, media: media, read: read, headSha: headSha, parent: parent, commit: commit, paths: paths, build: build, login: login, history: history };
 if (node) module.exports = api; else { window.SOF = window.SOF || {}; window.SOF.github = api; }
 })();
