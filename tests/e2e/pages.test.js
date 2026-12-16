@@ -123,3 +123,16 @@ test('Promote of a hidden page: live gets noindex and the live menus hide their 
   assert.ok(hiddenLinks(s.gh.files['index.html'], '/flyers').every(Boolean), 'live home hides its Flyers link');
   await s.ctx.close();
 });
+
+test('opening a deleted page by its address opens its Home instead', async () => {
+  const s = await open('test/services');
+  await card(s.page);
+  await s.page.click('#pgList .pgm[data-p="test/flyers"]');
+  await s.page.click('#pgList .pgact[data-act="del"]');
+  await s.page.locator('#pubGo', { hasText: 'Delete' }).click();
+  await s.page.waitForFunction(() => SOFshell.pageStates()['test/flyers'].s === 'gone', null, { timeout: 8000 });
+  await s.page.evaluate(() => { location.hash = '#test/flyers'; });
+  await s.page.waitForFunction(() => location.hash === '#test/index', null, { timeout: 8000 });
+  assert.match(await s.page.textContent('#toast'), /Flyers is deleted/);
+  await s.ctx.close();
+});

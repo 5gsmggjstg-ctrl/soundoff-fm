@@ -75,9 +75,17 @@ function refresh() {
   })).then(function (rs) {
     if (my !== loading) return;
     rs.forEach(function (r) { if (r) st[r.p] = r.s; });
-    draw();
+    draw(); away();
   });
 }
+/* a deleted page opened by its address (a bookmark, an old link): open its Home instead */
+function away() {
+  var p = S.page;
+  if (!p || !st[p] || st[p].s !== 'gone' || HOME(p)) return;
+  S.toast(S.pgName(p) + ' is deleted. Restore it from the page list.');
+  location.hash = '#' + p.replace(/[^/]+$/, 'index');
+}
+addEventListener('hashchange', function () { setTimeout(away, 0); });
 S.pageStates = function () { return JSON.parse(JSON.stringify(st)); }; // test hook
 S.refreshPages = refresh;
 $('#pgBtn').addEventListener('click', function () { if (!$('#pgCard').hidden) { openRow = ''; draw(); refresh(); } });
@@ -224,4 +232,5 @@ function unlive(p) {
   });
 }
 draw();
+refresh();
 })();
