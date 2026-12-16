@@ -192,7 +192,7 @@ test('with no token a drained job stays queued and says Sign in to publish', asy
   await s.ctx.close();
 });
 
-test('the cache is sof-edit-v21, holds the editor files, and never holds api.github.com', async () => {
+test('the cache is sof-edit-v22, holds the editor files, and never holds api.github.com', async () => {
   const s = await open();
   await queueOffline(s);
   await s.ctx.setOffline(false);
@@ -202,8 +202,8 @@ test('the cache is sof-edit-v21, holds the editor files, and never holds api.git
     for (const n of names) out[n] = (await (await caches.open(n)).keys()).map((r) => r.url);
     return out;
   });
-  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v21']);
-  const urls = c['sof-edit-v21'];
+  assert.deepStrictEqual(Object.keys(c), ['sof-edit-v22']);
+  const urls = c['sof-edit-v22'];
   assert.ok(urls.some((u) => /\/edit\/shell\.js$/.test(u)) && urls.some((u) => /\/edit\/$/.test(u)));
   assert.ok(!urls.some((u) => /api\.github\.com/.test(u)), 'no GitHub URL cached');
   await s.ctx.close();
@@ -345,5 +345,5 @@ test('every script the editor page loads is in the worker\'s offline list (block
   // every font the editor page itself asks for is in the list that must install (EDITOR), not the best-effort one (SITE)
   const editor = sw.slice(sw.indexOf('var EDITOR'), sw.indexOf('var SITE'));
   [...html.matchAll(/url\((\/fonts\/[^)]+)\)/g)].forEach((m) => assert.ok(editor.includes("'" + m[1] + "'"), m[1] + ' is not in sw.js EDITOR'));
-  assert.ok(sw.includes("var CACHE = 'sof-edit-v21'"), 'CACHE stays v21');
+  assert.ok(sw.includes("var CACHE = 'sof-edit-v22'"), 'CACHE stays v22');
 });

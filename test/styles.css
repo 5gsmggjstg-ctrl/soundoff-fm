@@ -171,12 +171,6 @@ body .navigation a:hover{background:orangered;color:#000}
 .mp .mtm{flex:none;color:#888;font-size:12px;font-variant-numeric:tabular-nums}
 @media (max-width:600px){.mp{flex-wrap:wrap}.mp .mb{flex-basis:100%;order:3}}
 /* listen switcher (site.js): one tab per streaming link in the setlist, preview loads on tap */
-#info .lsn{margin:.6em 0 1.4em;max-width:560px}
-#info .lst{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px}
-#info .lst button{padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.8em;letter-spacing:.04em;text-transform:lowercase;cursor:pointer;opacity:.55}
-#info .lst button::before{content:'▶ ';font-size:.8em}
-#info .lst button[aria-selected=true]{opacity:1;color:orangered;text-decoration:underline;text-underline-offset:4px}
-#info .lsf iframe{display:block;width:100%;border:0;border-radius:12px}
 /* Flyers link: last in the HTML so Services and Info keep their corners; shown between them */
 .navigation a{order:2}
 .navigation a:first-of-type{order:0}

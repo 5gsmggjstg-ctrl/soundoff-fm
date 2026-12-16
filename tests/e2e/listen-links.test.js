@@ -86,19 +86,10 @@ for (const env of ['desktop', 'phone']) {
     assert.strictEqual(await s.page.inputValue(F('spotify')), SP0, 'filled from the setlist');
     assert.strictEqual(await s.page.inputValue(F('apple')), '');
     assert.strictEqual(await s.page.inputValue(F('tidal')), '');
-    // the existing Spotify profile link is kept, with a note that it gets no preview tab; the other fields have none
-    const note = (k) => s.page.$eval(F(k), (i) => { const n = i.closest('label').nextElementSibling; return n.hidden ? '' : n.textContent; });
-    assert.strictEqual(await note('spotify'), 'Saved. No preview tab for this kind of link (use a playlist, album or track link).');
-    assert.strictEqual(await note('apple'), '');
-    assert.ok((await s.page.textContent('#ib>.sec[data-k=listen]')).includes('New tabs appear after publishing.'));
+    assert.ok((await s.page.textContent('#ib>.sec[data-k=listen]')).includes('after the track listing'));
     // add Apple Music and TIDAL
     await type(s, F('apple'), AP);
     await type(s, F('tidal'), TD);
-    assert.strictEqual(await note('apple') + await note('tidal'), '', 'playlist links get a tab: no note');
-    await type(s, F('tidal'), 'https://tidal.com/artist/123');
-    assert.ok((await note('tidal')).startsWith('Saved. No preview tab'), 'an artist link does not');
-    await type(s, F('tidal'), TD);
-    assert.strictEqual(await note('tidal'), '');
     assert.ok(await s.fr.evaluate(() => SOFframe.history.canUndo()), 'a link is a history step');
     await publish(s);
     const tail0 = '<br>' + A(SP0, 'open on spotify') + '</p>';
