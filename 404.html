@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>soundOFF · not found</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+/* A page that moved or was deleted: the editor keeps a map of old address -> new address in design/redirects.json (test pages:
+   test/design/redirects.json). GitHub Pages serves this page for any missing address, so it sends the visitor on before showing. */
+(function () {
+  var p = location.pathname.replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+  var map = p.indexOf('/test/') === 0 ? '/test/design/redirects.json' : '/design/redirects.json';
+  document.documentElement.style.visibility = 'hidden';
+  var show = function () { document.documentElement.style.visibility = ''; };
+  fetch(map, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (m) {
+    var to = m && typeof m[p] === 'string' ? m[p] : null;
+    if (to && /^\/(?!\/)/.test(to) && to !== p) location.replace(to + location.search + location.hash); else show();
+  }, show);
+  setTimeout(show, 2500);
+})();
+</script>
+<style>
+@font-face{font-family:'Courier Prime';font-weight:400;font-display:swap;src:url(/fonts/courier-prime-400-latin.woff2) format('woff2')}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;background:#000;color:#fff;font:18px/1.5 'Courier Prime',monospace;text-align:center}
+h1{margin:0;font:700 clamp(64px,18vw,180px)/1 Arial,sans-serif;color:orangered;letter-spacing:-.04em}
+p{margin:0;max-width:30ch}
+nav{display:flex;gap:28px;font:24px/1 Arial,sans-serif;text-transform:uppercase}
+a{color:orangered;text-decoration:none;transition:background-color .25s,color .25s}
+a:hover,a:focus-visible{background:orangered;color:#000;outline:0}
+</style>
+</head>
+<body>
+<h1>404</h1>
+<p>This page went quiet. It may have moved or been taken down.</p>
+<nav><a href="/">Home</a><a href="/services">Services</a><a href="/info">Info</a></nav>
+</body>
+</html>

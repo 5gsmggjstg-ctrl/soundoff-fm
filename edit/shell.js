@@ -10,6 +10,9 @@ var PAGES = ['index', 'services', 'info', 'flyers', 'test/index', 'test/services
   'test/fr/index', 'test/fr/services', 'test/fr/info', 'test/fr/flyers'];
 /* French pages are not public yet: they live only under /test/fr/ and Promote is off for them */
 var NO_LIVE = function (p) { return /^test\/fr\//.test(p || ''); };
+/* PAGES grows with pages made by Duplicate (pages.js reads test/design/pages.json); a page address the list does not hold yet is
+   still opened when it has the shape of one, so a new page's link works before the list has loaded */
+var isPage = function (p) { return PAGES.indexOf(p) >= 0 || /^test\/(fr\/)?[a-z0-9]+(-[a-z0-9]+)*$/.test(p || ''); };
 /* The editor edits only the test pages: live changes only by Promote (test -> live), never by an edit made on it, so live has one
    way in. Opening a live page opens its test twin. (SOF_EDIT_LIVE is set only by the test suite, which drives the same code on live paths.) */
 var LIVE_OK = !!window.SOF_EDIT_LIVE;
@@ -99,7 +102,8 @@ S.redo = function () { var f = S.ready && !S.preview && frameApi(); if (f && f.h
 /* "Services", "Home · FR"; the test suite's live-page mode shows the raw path */
 function pgName(p) {
   if (LIVE_OK) return p;
-  var m = /^test\/(fr\/)?(.*)$/.exec(p), n = m[2] === 'index' ? 'Home' : m[2].charAt(0).toUpperCase() + m[2].slice(1);
+  var m = /^test\/(fr\/)?(.*)$/.exec(p); if (!m) return p;
+  var n = S.names && S.names[p] ? S.names[p] : m[2] === 'index' ? 'Home' : m[2].charAt(0).toUpperCase() + m[2].slice(1).replace(/-/g, ' ');
   return n + (m[1] ? ' · FR' : '');
 }
 S.pgName = pgName;
@@ -313,10 +317,14 @@ addEventListener('keydown', function (e) {
 
 /* ---- publish: one commit to main with every changed file (see lib/github.js) ---- */
 var toastT = 0;
-function toast(msg, href) {
+function toast(msg, href, act) { // act: {label, run} adds a button (Undo) that runs once and closes the toast
   var t = $('#toast'); t.textContent = msg; t.hidden = false;
   if (href) { var a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View commit'; t.appendChild(a); }
-  clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, href ? 10000 : 5000);
+  if (act) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = act.label;
+    b.onclick = function () { t.hidden = true; clearTimeout(toastT); act.run(); }; t.appendChild(b);
+  }
+  clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, act ? 15000 : href ? 10000 : 5000);
 }
 function ask(msg, go) { // the conflict card: resolves true for "Publish anyway"
   return new Promise(function (res) {
@@ -499,6 +507,10 @@ function copyBuild(job, token, head) {
       rs.forEach(function (x, i) {
         if (!x) return;
         var t = O.setLinks(x.text, job.page, hid);
+        if (!hid && O.linkShown(t, job.page) === null) { // a new page (Duplicate) going live shown: its live menus get the link
+          var me = O.menuOf(fin.html).filter(function (it) { return it.href === O.href(job.from); })[0];
+          if (me) t = O.addLink(t, job.page, me.label, false);
+        }
         if (t !== x.text) files.push({ path: G.paths(sibs[i]).html, text: t });
       });
       return done;
@@ -650,7 +662,7 @@ function doDrain() {
       var job = q.filter(function (j) { return !deferred[j.id]; })[0];
       if (!job) return;
       var gone = function (then) { return store.dequeue(job.id).then(function (ok) { if (!ok) deferred[job.id] = 1; if (then) then(ok); }); };
-      if (typeof job.page !== 'string' || PAGES.indexOf(job.page) < 0 || !job.state || typeof job.state !== 'object') {
+      if (typeof job.page !== 'string' || !isPage(job.page) || !job.state || typeof job.state !== 'object') {
         return gone(function (ok) { if (ok) toast('Dropped a waiting edit for a page that cannot be edited.'); }).then(once);
       }
       return ensureToken().then(function (tk) {
@@ -751,7 +763,7 @@ function designLinksOff(doc, models) {
 }
 function loadPage() {
   var p = decodeURIComponent(location.hash.replace(/^#/, ''));
-  var known = PAGES.indexOf(p) >= 0;
+  var known = isPage(p);
   if (known && !isTest(p) && !LIVE_OK) { location.replace('#test/' + p); return; } // hashchange loads the test twin
   $('#pages').hidden = known;
   if (S.preview) { S.preview = false; $('#stage').classList.remove('preview'); $('#pvbar').classList.remove('on'); } // a new page starts as an editor, not a preview
@@ -803,7 +815,7 @@ fr.addEventListener('load', function () {
   var path; try { path = fr.contentWindow.location.pathname; } catch (e) { return; }
   var key = path.replace(/^\//, '').replace(/\.html$/, ''); if (key === '' || /\/$/.test(key)) key += 'index';
   if (key === S.page) return;
-  if (PAGES.indexOf(key) >= 0) location.hash = '#' + key; else loadPage();
+  if (isPage(key)) location.hash = '#' + key; else loadPage();
 });
 
 /* ---- cards ---- */
@@ -941,7 +953,7 @@ PAGES.filter(function (p) { return LIVE_OK || isTest(p); }).forEach(function (p)
   var a = document.createElement('a'); a.href = '#' + p; a.textContent = LIVE_OK ? p : pageName(p.slice(5)); $('#pages').appendChild(a);
 }); // the page card's list (#pgList) is drawn by pages.js
 /* for pages.js (the page list's Hide, Delete, Restore) */
-S.PAGES = PAGES; S.LIVE_OK = LIVE_OK; S.NO_LIVE = NO_LIVE; S.isTest = isTest; S.otherPage = otherPage;
+S.pgSync = pgSync; S.PAGES = PAGES; S.isPage = isPage; S.LIVE_OK = LIVE_OK; S.NO_LIVE = NO_LIVE; S.isTest = isTest; S.otherPage = otherPage;
 S.getToken = getToken; S.needToken = needToken; S.ask = ask; S.toast = toast; S.isDirty = isDirty; S.reload = loadPage;
 S.publish = function () { return publish(); };
 /* run one page action alone: no publish or drain while it runs */

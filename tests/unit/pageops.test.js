@@ -46,3 +46,35 @@ test('setMark: test pages keep their noindex; a hidden live page gets noindex an
   const own = page(NAV, '<meta name="robots" content="noindex">\n');
   assert.strictEqual(O.setMark(own, false, true), own, 'a live noindex the editor did not add is left alone');
 });
+
+test('menuOf / setMenu: reads names without the equaliser spans, renames and reorders every menu, keeps markup', () => {
+  const h = page(NAV);
+  assert.deepStrictEqual(O.menuOf(h).map((i) => i.label), ['Services', 'Info', 'Flyers']);
+  assert.strictEqual(O.setMenu(h, O.menuOf(h)), h, 'no change, no difference');
+  const m = O.setMenu(h, [{ href: '/test/flyers', label: 'Affiches & co' }, { href: '/test/services', label: 'Services' }, { href: '/test/info', label: 'Info' }]);
+  assert.deepStrictEqual(O.menuOf(m).map((i) => i.href + ' ' + i.label), ['/test/flyers Affiches & co', '/test/services Services', '/test/info Info']);
+  assert.match(m, /class="fl">Affiches &amp; co<span class="eq"><i><\/i><\/span><\/a>/);
+  assert.match(m, /<a href="\/test\/flyers" tabindex="-1">Affiches &amp; co<\/a><\/div>/, 'the second menu follows too');
+});
+
+test('addLink adds a link once to each menu; footer reads and writes around its link', () => {
+  const h = page(NAV) + '<p class="cr" tabindex="0"><span>©</span><span class="r"> 2026 soundOFF · site by <a href="mailto:x@y">me</a></span></p>';
+  const a = O.addLink(h, 'test/past', 'Past', true);
+  assert.strictEqual((a.match(/href="\/test\/past"/g) || []).length, 2);
+  assert.match(a, /<a href="\/test\/past" tabindex="-1" hidden>Past<\/a><\/div>/, 'the aria-hidden copy is not tabbable');
+  assert.strictEqual(O.addLink(a, 'test/past', 'Past', true), a);
+  assert.deepStrictEqual(O.footerOf(h), { text: ' 2026 soundOFF · site by ', link: 'me' });
+  assert.deepStrictEqual(O.footerOf(O.setFooter(h, { text: ' 2027 · ', link: 'us' })), { text: ' 2027 · ', link: 'us' });
+});
+
+test('slug, duplicate and redirects', () => {
+  assert.strictEqual(O.slug('  Past Événements! '), 'past-evenements');
+  const src = '<!DOCTYPE html>\n<html>\n<head>\n<title>soundOFF · services</title>\n<link rel="stylesheet" href="/test/design/fr/services.css">\n<meta property="og:url" content="https://soundoff.fm/info">\n</head>\n<body></body>\n</html>\n';
+  const d = O.duplicate(src, 'test/fr/services', 'test/fr/passe', 'Passé');
+  assert.match(d, /<title>soundOFF · passé<\/title>/);
+  assert.match(d, /href="\/test\/design\/fr\/passe\.css"/);
+  assert.match(d, /content="https:\/\/soundoff\.fm\/fr\/passe"/);
+  assert.ok(O.isHidden(d));
+  assert.strictEqual(O.setRedirect(null, '/a', null), null);
+  assert.deepStrictEqual(JSON.parse(O.setRedirect('{"/x":"/y"}', '/a', '/b')), { '/x': '/y', '/a': '/b' });
+});

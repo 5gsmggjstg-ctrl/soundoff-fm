@@ -23,7 +23,11 @@ function serve(root) {
     const isDir = (x) => { try { return fs.statSync(x).isDirectory(); } catch (e) { return false; } };
     if (isDir(f)) f = path.join(f, 'index.html');
     else if (!isFile(f) && isFile(f + '.html')) f += '.html';
-    if (!isFile(f)) { res.writeHead(404); return res.end('not found'); }
+    if (!isFile(f)) { // like GitHub Pages: the site's own 404.html, with status 404
+      const nf = path.join(root, '404.html');
+      if (!isFile(nf)) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(404, { 'content-type': TYPES['.html'] }); return fs.createReadStream(nf).pipe(res);
+    }
     res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
     fs.createReadStream(f).pipe(res);
   });
