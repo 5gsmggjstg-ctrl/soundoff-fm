@@ -6,6 +6,11 @@
 var $ = function (s) { return document.querySelector(s); };
 var stage = $('#stage'), scaler = $('#scaler'), frame = $('#frame'), fr = $('#fr');
 var SIZE = { desktop: [1280, 800], phone: [390, 844] };
+/* Canvas sizes (the zoom pill's menu): the page laid out at that many CSS px, as on that screen at 100% scaling; Fit zooms it to the board */
+var SIZES = { desktop: [[1280, 800, 'Laptop · 1280'], [1440, 900, 'Desktop · 1440'], [1920, 1080, 'Full HD · 1920'], [2560, 1440, 'QHD · 2560'], [3840, 2160, '4K · 3840']],
+  phone: [[360, 780, 'Small · 360'], [390, 844, 'iPhone · 390'], [430, 932, 'Large · 430']] };
+var SZ = 'sof-edit-size';
+try { var szs = JSON.parse(localStorage.getItem(SZ) || '{}'); ['desktop', 'phone'].forEach(function (k) { var w = szs[k], m = SIZES[k].filter(function (x) { return x[0] === w; })[0]; if (m) SIZE[k] = [m[0], m[1]]; }); } catch (e) { /* private mode */ }
 var PAGES = ['index', 'services', 'info', 'flyers', 'test/index', 'test/services', 'test/info', 'test/flyers',
   'test/fr/index', 'test/fr/services', 'test/fr/info', 'test/fr/flyers'];
 /* French pages are not public yet: they live only under /test/fr/ and Promote is off for them */
@@ -79,7 +84,7 @@ function lay() {
   stage.classList.toggle('phone', S.screen === 'phone');
 }
 function setZoom(nz, cx, cy) {
-  nz = clamp(nz, 0.2, 4);
+  nz = clamp(nz, 0.1, 4); // 0.1: a 4K canvas still fits a laptop board
   var r = stage.getBoundingClientRect();
   if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
   var ox = cx - r.left, oy = cy - r.top;
@@ -800,11 +805,25 @@ function setScreen(v) {
   S.screen = v;
   try { localStorage.setItem(LS, v); } catch (e) { /* ignore */ }
   $('#vDesk').setAttribute('aria-pressed', v === 'desktop'); $('#vPhone').setAttribute('aria-pressed', v === 'phone');
-  zoom = null; lay();
+  zoom = null; lay(); sizeMenu();
   try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* frame not ready */ }
   var f = S.ready && frameApi(); if (f) { f.render(); }
   S.drawPage(); pill();
 }
+function sizeMenu() {
+  var el = $('#zSize'); el.textContent = '';
+  SIZES[S.screen].forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[2]; o.selected = x[0] === SIZE[S.screen][0]; el.appendChild(o); });
+}
+S.setSize = function (w) {
+  var m = SIZES[S.screen].filter(function (x) { return x[0] === +w; })[0]; if (!m) return;
+  SIZE[S.screen] = [m[0], m[1]];
+  try { var o = JSON.parse(localStorage.getItem(SZ) || '{}'); o[S.screen] = m[0]; localStorage.setItem(SZ, JSON.stringify(o)); } catch (e) { /* private mode */ }
+  zoom = null; lay(); sizeMenu();
+  try { fr.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* frame not ready */ }
+  var f = S.ready && frameApi(); if (f) f.render(); S.drawPage();
+};
+S.size = function () { return SIZE[S.screen].slice(); };
+$('#zSize').onchange = function () { S.setSize(this.value); };
 $('#vDesk').onclick = function () { setScreen('desktop'); };
 $('#vPhone').onclick = function () { setScreen('phone'); };
 addEventListener('hashchange', loadPage);
@@ -1036,7 +1055,7 @@ if (window.visualViewport) { // phone: the keyboard opening or closing moves the
   visualViewport.addEventListener('resize', vvMove); visualViewport.addEventListener('scroll', vvMove);
 }
 $('#vDesk').setAttribute('aria-pressed', screen === 'desktop'); $('#vPhone').setAttribute('aria-pressed', screen === 'phone');
-lay();
+sizeMenu(); lay();
 window.SOFshell = S;
 loadPage();
 refreshQueue();

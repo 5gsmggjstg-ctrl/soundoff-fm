@@ -121,33 +121,54 @@ function drawArrange(el, s) {
   q('group').hidden = !s.canGroup; q('ungroup').hidden = !s.grouped; q('dup').hidden = !s.canDup;
   q('reset').disabled = !s.moved; q('reset').title = 'Back to the original spot, size and format';
   q('open').hidden = !s.dropdown;
-  q('open').querySelector('span').textContent = s.open ? 'Close by default' : 'Open by default';
-  q('open').title = s.open ? 'Starts open for visitors: make it start closed' : 'Starts closed for visitors: make it start open';
+  var on = S.screen === 'phone' ? ' on phone' : ' on desktop'; // each screen has its own default
+  q('open').querySelector('span').textContent = (s.open ? 'Close by default' : 'Open by default') + on;
+  q('open').title = (s.open ? 'Starts open for visitors' : 'Starts closed for visitors') + on + '. The other screen keeps its own setting.';
 }
 
-/* ---- Entrance (the block's own bar of the Page timeline) ---- */
+/* ---- Entrance: start and length for every selected block at once, a stagger for several, and the whole timeline under them
+   (Shift+click bars or names to add blocks; dragging a selected bar moves the whole selection) ---- */
 function buildEntrance(el) {
-  el.innerHTML = '<div class="bzn"><label>Delay ms<input class="num" data-en="d" type="number" step="10" min="0"></label>' +
-    '<label>Duration ms<input class="num" data-en="t" type="number" step="10" min="50"></label></div>' +
-    '<div class="btnrow"><button type="button" class="chip w ghost" data-en="off">' + svg('x') + '<span>Remove</span></button></div>' +
-    '<p class="note">The whole timeline and the curve are in the Page panel (tap empty canvas).</p>';
-  var put = function () {
-    var f = frameApi(), s = state(); if (!f || !s || !s.en) return;
-    var val = function (k, from, min) { // an empty or invalid field keeps what the block has; never below min
-      var raw = String($$(el, '[data-en=' + k + ']').value).trim(), n = Number(raw);
-      return raw === '' || !isFinite(n) ? from : Math.max(min, n);
-    };
-    f.setEn(s.ids[0], { d: val('d', s.en.d, 0), t: val('t', s.en.t, 50) });
-    f.replay();
-  };
-  el.addEventListener('change', function (e) { if (e.target.matches('input[data-en]')) put(); });
-  el.addEventListener('click', function (e) {
-    var f = frameApi(), s = state();
-    if (e.target.closest('[data-en=off]') && f && s) f.setEn(s.ids[0], null);
+  el.innerHTML = '<div class="bzn"><label>Start ms<input class="num" data-en="d" type="number" step="10" min="0"></label>' +
+    '<label>Length ms<input class="num" data-en="t" type="number" step="10" min="50"></label>' +
+    '<label data-r="stg">Stagger ms<input class="num" data-en="s" type="number" step="10" min="0" placeholder="100"></label></div>' +
+    '<div class="btnrow"><button type="button" class="chip w" data-en="stg">' + svg('all') + '<span>Stagger in order</span></button>' +
+    '<button type="button" class="chip w" data-en="play">' + svg('ret') + '<span>Play</span></button>' +
+    '<button type="button" class="chip w ghost" data-en="off">' + svg('x') + '<span>Remove</span></button></div>' +
+    (S.timeline ? S.timeline.html : '');
+  var fade = function () { var f = frameApi(), ix = (f && f.state().site.ix) || {}; return ix.fadeMs == null ? 200 : ix.fadeMs; };
+  var cur = function (f, id) { return (f.state().page.en || {})[id] || { d: 0, t: fade() }; };
+  var num = function (k, min) { var raw = String($$(el, '[data-en=' + k + ']').value).trim(), n = Number(raw); return raw === '' || !isFinite(n) ? null : Math.max(min, Math.round(n)); };
+  var done = function (f) { if (f.history) f.history.commit(); f.replay(); if (S.timeline) S.timeline.play(); };
+  el.addEventListener('change', function (e) {
+    var k = e.target.matches('input[data-en]') && e.target.getAttribute('data-en'), f = frameApi(), s = state(); if (!k || k === 's' || !f || !s) return;
+    var v = num(k, k === 'd' ? 0 : 50); if (v == null) return;
+    s.ids.forEach(function (id) { var c = cur(f, id), o = { d: c.d, t: c.t }; o[k] = v; f.setEn(id, o, true); });
+    done(f);
   });
+  el.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-en]'), f = frameApi(), s = state(); if (!b || !f || !s) return;
+    var k = b.getAttribute('data-en');
+    if (k === 'play') { f.replay(); if (S.timeline) S.timeline.play(); return; }
+    if (k === 'off') { s.ids.forEach(function (id) { f.setEn(id, null, true); }); return done(f); }
+    if (k === 'stg') { // in page order: each starts one stagger after the one before, from the first one's start
+      var gap = num('s', 0); if (gap == null) gap = 100;
+      var order = f.blocks().filter(function (id) { return s.ids.indexOf(id) >= 0; }), d0 = cur(f, order[0]).d;
+      order.forEach(function (id, i) { f.setEn(id, { d: d0 + i * gap, t: cur(f, id).t }, true); });
+      done(f);
+    }
+  });
+  if (S.timeline) S.timeline.wire(el);
 }
 function drawEntrance(el, s) {
-  [].forEach.call(el.querySelectorAll('input[data-en]'), function (n) { if (document.activeElement !== n) n.value = s.en[n.getAttribute('data-en')]; });
+  var same = function (k) { var v = s.ens.map(function (x) { return x ? x[k] : null; }); return v.every(function (x) { return x === v[0]; }) ? v[0] : null; };
+  [].forEach.call(el.querySelectorAll('input[data-en=d],input[data-en=t]'), function (n) {
+    if (document.activeElement === n) return;
+    var v = same(n.getAttribute('data-en')); n.value = v == null ? '' : v; n.placeholder = s.ens.some(Boolean) ? 'mixed' : 'none';
+  });
+  $$(el, '[data-r=stg]').hidden = s.n < 2; $$(el, '[data-en=stg]').hidden = s.n < 2;
+  $$(el, '[data-en=off]').hidden = !s.ens.some(Boolean);
+  if (S.timeline) S.timeline.draw();
 }
 
 function blockSections() {
@@ -159,14 +180,14 @@ function blockSections() {
   if (s.tip != null) out.push(sec('info', 'Info label', 'whole block', buildInfo, drawInfo));
   if (s.listen) out.push(sec('listen', 'Listen on', 'setlist', buildListen, drawListen));
   out.push(sec('arrange', 'Arrange', '', buildArrange, drawArrange));
-  if (s.en) out.push(sec('entrance', 'Entrance', 'this block', buildEntrance, drawEntrance));
+  out.push(sec('entrance', 'Entrance', s.n > 1 ? s.n + ' blocks' : 'this block', buildEntrance, drawEntrance));
   return out;
 }
 
 S.panels.block = {
   head: function () { var s = state(); return s ? [s.n > 1 ? 'Selection' : 'Block', s.name, s.n > 1 ? '× ' + s.n : ''] : ['Block', '']; },
   key: function () { // what makes the set of sections differ: a different kind of block, or one that has or lacks an entrance
-    var s = state(); return s ? [s.kind, s.media, s.editable, s.en ? 'en' : '', s.n > 1 ? 'm' : '1', s.tip != null ? 'tip' : '', s.listen ? 'ls' : ''].join(',') : '';
+    var s = state(); return s ? [s.kind, s.media, s.editable, s.n > 1 ? 'm' : '1', s.tip != null ? 'tip' : '', s.listen ? 'ls' : ''].join(',') : '';
   },
   show: function () { I.render('block', blockSections()); }
 };

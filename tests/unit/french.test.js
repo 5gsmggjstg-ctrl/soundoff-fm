@@ -10,7 +10,7 @@ const html = (dir) => fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsW
 
 test('every French page is noindex', () => {
   const fr = html('test/fr');
-  assert.ok(fr.length >= 4);
+  // the owner may delete French pages; every one that is left must be noindex
   for (const f of fr) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /<meta name="robots" content="noindex">/, f);
 });
 

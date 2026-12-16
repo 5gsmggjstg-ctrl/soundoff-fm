@@ -11,7 +11,8 @@ let srv;
 test.before(async () => { srv = await serve(SITE); });
 test.after(async () => { await srv.close(); });
 const REPO = path.resolve(__dirname, '..', '..');
-const repo = (f) => fs.readFileSync(path.join(REPO, f), 'utf8');
+/* the test pages as they were when page actions came in (they link Flyers): frozen, as the owner's edits change the repo's */
+const repo = (f) => fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'pages', f), 'utf8');
 const HEADER = '/* written by the soundOFF editor */\n';
 const EN = ['index', 'services', 'info', 'flyers'];
 

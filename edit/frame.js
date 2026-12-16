@@ -228,6 +228,7 @@ function blockState() {
     moved: sel.some(hasMods), canDup: tag !== 'FORM',
     dropdown: one && k === 'sub', open: one && k === 'sub' ? openNow(sel[0]) : false,
     en: one ? (st.page.en && st.page.en[sel[0]]) || null : null,
+    ens: sel.map(function (i) { return (st.page.en && st.page.en[i]) || null; }), // every selected block's entrance (null: none)
     listen: one ? listenOf(e0) : null, // a setlist's service links {spotify, apple, tidal} (null: not one setlist)
     tip: one ? e0.getAttribute('data-tip') || '' : null // the block's own Info label (null: more than one block selected)
   };
@@ -294,7 +295,12 @@ function labelOf(t) {
   return s.length > 34 ? s.slice(0, 33) + '…' : s;
 }
 function flash(el) { flashEl = el; clearTimeout(flashT); flashT = setTimeout(function () { flashEl = null; draw(); }, 1300); draw(); }
-function openNow(id) { var e = byId(id); return e.hasAttribute('data-ed-open') ? e.getAttribute('data-ed-open') === '1' : e.hasAttribute('open'); }
+function openDesk(e) { return e.hasAttribute('data-ed-open') ? e.getAttribute('data-ed-open') === '1' : e.hasAttribute('data-sof-open') ? e.getAttribute('data-sof-open') === '1' : e.hasAttribute('open'); }
+/* the default of the screen being edited: phone has its own (data-ed-ph / data-ph-open); without one, process steps start closed on phone and the rest as on desktop (as site.js does) */
+function openNow(id) {
+  var e = byId(id); if (scr() !== 'phone') return openDesk(e);
+  var v = e.getAttribute('data-ed-ph') || e.getAttribute('data-ph-open'); return v != null ? v === '1' : e.classList.contains('pr') ? false : openDesk(e);
+}
 function uniq(base) {
   var n = 1, id = base;
   while (d.querySelector('[data-b="' + id + '"]')) id = base + '-' + (++n);
@@ -374,7 +380,7 @@ function act(a) {
   } else if (a === 'reset') {
     st.page = M.resetBlocks(st.page, s, sel);
   } else if (a === 'open') {
-    el0.setAttribute('data-ed-open', openNow(id0) ? '0' : '1');
+    el0.setAttribute(scr() === 'phone' ? 'data-ed-ph' : 'data-ed-open', openNow(id0) ? '0' : '1');
   } else if (a === 'img' || a === 'aud') {
     pick(a === 'aud' ? 'audio/*' : 'image/*', function (file) {
       (a === 'aud' ? readURL : shrink)(file, function (url) {

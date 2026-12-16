@@ -82,7 +82,7 @@ for (const env of ['desktop', 'phone']) {
     await pick(s, 'process');
     assert.ok(!(await s.page.$('#ib>.sec[data-k=listen]')), 'only a setlist has Listen on');
     await pick(s, SL);
-    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'info', 'listen', 'arrange']);
+    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'info', 'listen', 'arrange', 'entrance']);
     assert.strictEqual(await s.page.inputValue(F('spotify')), SP0, 'filled from the setlist');
     assert.strictEqual(await s.page.inputValue(F('apple')), '');
     assert.strictEqual(await s.page.inputValue(F('tidal')), '');

@@ -60,6 +60,8 @@ function slider(id, key) { // live while dragging; its release ('change') is the
 }
 
 /* ---- Entrance: curve, fade-in, timeline ---- */
+/* The timeline also sits in the Block panel's Entrance section (S.timeline), with the selection's bars lit: only one panel shows at a time */
+var TL_HTML = '<div class="tlx" id="tlx"></div><div class="tlv" id="tlv">Drag a bar to delay a block, drag its end to change how long it takes. Shift+click names or bars to move several together. Double-click a bar to remove it.</div>';
 var BZ_X = function (v) { return 20 + v * 110; }, BZ_Y = function (v) { return 130 - v * 110; };
 function bezNow() {
   var f = frameApi(), ix = (f && f.state().site.ix) || {};
@@ -73,8 +75,8 @@ function buildEntrance(el) {
     '<div class="bzn">' + ['x1', 'y1', 'x2', 'y2'].map(function (n, k) { return '<label>' + n + '<input class="num" id="bz' + k + '" type="number" step="0.01" ' + (k % 2 ? 'min="-1" max="2"' : 'min="0" max="1"') + '></label>'; }).join('') +
     '<button type="button" class="chip w" id="anReplay" style="grid-column:1/3" aria-label="Replay fade-in">↻ Play</button></div></div>' +
     '<div class="rng" style="margin-top:12px"><label for="anFade">Fade-in</label><input type="range" id="anFade" min="0" max="1500" step="50"><output id="anFadeO"></output></div>' +
-    '<div class="tlx" id="tlx"></div><div class="tlv" id="tlv">Drag a bar to delay a block, drag its end to change how long it takes. Tap a name to select it, double-tap a bar to remove it.</div>';
-  bzWire(); tlWire();
+    TL_HTML;
+  bzWire(); tlWire(el);
   slider('#anFade', 'fadeMs');
   $('#anFade').addEventListener('change', function () { var f = frameApi(); if (f) f.replay(); });
   $('#anReplay').onclick = playHead;
@@ -124,24 +126,40 @@ function tlDraw() {
     return '<div class="rw' + (on.indexOf(id) >= 0 ? ' on' : '') + '" data-id="' + id + '"><button type="button" class="tn" title="' + id + '">' + esc(f.label(id)) + '</button><div class="tk"><i class="bar' + (e ? '' : ' gh') + '" style="left:' + pct(v.d) + ';width:' + pct(v.t) + '"><b class="e"></b></i></div></div>';
   }).join('') + '<div class="phw"><i class="ph" id="ph"></i></div>';
 }
-function tlWire() {
-  var tlx = $('#tlx');
-  tlx.addEventListener('click', function (e) { var n = e.target.closest('.tn'), f = frameApi(); if (n && f) { f.select([n.parentNode.getAttribute('data-id')]); tlDraw(); } });
+function tlWire(root) { // root: the section being built (it may not be in the page yet)
+  var tlx = (root && root.querySelector('#tlx')) || $('#tlx'), moved = false;
+  /* a name or a bar: a tap selects that block; Shift (or Cmd/Ctrl) + tap adds it to the selection or takes it out, so bars drag as a group */
+  tlx.addEventListener('click', function (e) {
+    var hit = e.target.closest('.tn,.bar'), f = frameApi(), add = e.shiftKey || e.metaKey || e.ctrlKey; if (!hit || !f || moved) return;
+    if (!add && !hit.classList.contains('tn')) return; // a plain tap on a bar leaves the selection alone (a double-tap removes the bar)
+    var id = hit.closest('.rw').getAttribute('data-id'), cur = f.selected();
+    if (add) f.select(cur.indexOf(id) >= 0 ? cur.filter(function (x) { return x !== id; }) : cur.concat([id]));
+    else f.select([id]);
+    tlDraw();
+  });
   tlx.addEventListener('dblclick', function (e) { var b = e.target.closest('.bar'), f = frameApi(); if (b && f) { f.setEn(b.closest('.rw').getAttribute('data-id'), null); tlDraw(); } });
   tlx.addEventListener('pointerdown', function (e) {
     var bar = e.target.closest('.bar'), f = frameApi(); if (!bar || !f) return; e.preventDefault();
-    var held = false; // captured on the first move, so a plain tap or double-tap still reaches the bar
+    var held = false; moved = false; // captured on the first move, so a plain tap or double-tap still reaches the bar
     var row = bar.closest('.rw'), id = row.getAttribute('data-id'), Wd = bar.parentNode.getBoundingClientRect().width, endH = e.target.classList.contains('e');
-    var st = f.state(), fade = (st.site.ix || {}).fadeMs == null ? 200 : st.site.ix.fadeMs, r0 = (st.page.en || {})[id] || { d: 0, t: fade }, x0 = e.clientX, d = r0.d, t = r0.t;
+    var st = f.state(), fade = (st.site.ix || {}).fadeMs == null ? 200 : st.site.ix.fadeMs, x0 = e.clientX, sel = f.selected();
+    var group = sel.length > 1 && sel.indexOf(id) >= 0 ? sel : [id]; // a bar of the selection moves every selected bar with it
+    var r0 = {}; group.forEach(function (g) { r0[g] = (st.page.en || {})[g] || { d: 0, t: fade }; });
     var mv = function (ev) {
-      if (!held) { held = true; try { tlx.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } } // on the timeline, not the bar: every change redraws the bars
-      var dm = Math.round((ev.clientX - x0) / Wd * tlScale / 10) * 10; if (endH) t = Math.max(50, r0.t + dm); else d = Math.max(0, r0.d + dm);
-      f.setEn(id, { d: d, t: t }, true); $('#tlv').textContent = f.label(id) + ': starts at ' + d + 'ms, lasts ' + t + 'ms';
+      if (Math.abs(ev.clientX - x0) < 3 && !held) return;
+      if (!held) { held = true; moved = true; try { tlx.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } } // on the timeline, not the bar: every change redraws the bars
+      var dm = Math.round((ev.clientX - x0) / Wd * tlScale / 10) * 10;
+      group.forEach(function (g) {
+        var a = r0[g], v = endH ? { d: a.d, t: Math.max(50, a.t + dm) } : { d: Math.max(0, a.d + dm), t: a.t };
+        f.setEn(g, v, true);
+      });
+      var a = (f.state().page.en || {})[id];
+      $('#tlv').textContent = (group.length > 1 ? group.length + ' blocks' : f.label(id)) + ': ' + (endH ? 'last ' + a.t + 'ms' : 'start at ' + a.d + 'ms') + (group.length > 1 ? ' (' + f.label(id) + ')' : '');
     };
     var up = function () {
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      if (held) try { tlx.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
-      commit(); playHead();
+      if (held) { try { tlx.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ } commit(); playHead(); }
+      setTimeout(function () { moved = false; }, 0);
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   });
@@ -227,6 +245,7 @@ var siteNow = function () { var f = frameApi(); return f && S.ready ? f.state().
 function sec(id, title, note, build, draw) {
   return { id: id, title: title, note: note, build: build, draw: function (el) { var site = siteNow(); if (site) draw(el, site); } };
 }
+S.timeline = { html: TL_HTML, wire: tlWire, draw: tlDraw, play: playHead };
 S.panels.page = {
   head: function () { return ['Page', S.page ? S.pgName(S.page) : '']; },
   show: function () {

@@ -4,7 +4,8 @@
    - added: blocks that are not in the original file (Duplicate, Add text below), as cleaned outerHTML.
    - base: the ids of the file's own blocks the struct was captured against. apply() deletes only blocks that are in base and
      missing from order (the person deleted them); a block that is in neither (new in the file since) is kept where it is.
-   - open: details with an "Open by default" override (data-ed-open), '1' open, '0' closed.
+   - open: details with an "Open by default" override (data-ed-open), '1' open, '0' closed: the desktop (and published `open`) state.
+   - ph: the same on phone (data-ed-ph), published as data-ph-open. A dropdown without one starts on phone as site.js decides.
    - tip: Info labels (data-tip) set or cleared on a block itself, or on an element inside a form block (text inside other blocks is saved
      with the block's text instead). {key: text} with key = block id, or id@path for a form's inner element (path: child indexes, e.g. "2.0");
      '' means the label was removed. Only labels that differ from the file's own (the editor's start) are listed.
@@ -24,8 +25,8 @@ function find(c, i) { return kids(c).filter(function (e) { return id(e) === i; }
 /* a clone of el without editing artefacts (and site.js's dropdown helper) */
 function cleanClone(el) {
   var c = el.cloneNode(true);
-  [c].concat(list(c.querySelectorAll('[contenteditable],[spellcheck],[data-ed-open]'))).forEach(function (x) {
-    x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); x.removeAttribute('data-ed-open');
+  [c].concat(list(c.querySelectorAll('[contenteditable],[spellcheck],[data-ed-open],[data-ed-ph],[data-sof-open]'))).forEach(function (x) {
+    x.removeAttribute('contenteditable'); x.removeAttribute('spellcheck'); x.removeAttribute('data-ed-open'); x.removeAttribute('data-ed-ph'); x.removeAttribute('data-sof-open');
   });
   list(c.querySelectorAll('.ph,[data-gen]')).forEach(function (x) { x.remove(); });
   return c;
@@ -83,13 +84,14 @@ function setTips(doc, tip, base) {
 }
 
 function capture(doc, orig, tips0) {
-  var s = { order: [], added: {}, open: {} };
+  var s = { order: [], added: {}, open: {}, ph: {} };
   if (orig) s.base = orig.slice();
   containers(doc).forEach(function (c) {
     s.order.push(kids(c).map(function (e) {
       var i = id(e);
       if (orig && orig.indexOf(i) < 0) s.added[i] = cleanOuter(e);
       if (e.tagName === 'DETAILS' && e.hasAttribute('data-ed-open')) s.open[i] = e.getAttribute('data-ed-open');
+      if (e.tagName === 'DETAILS' && e.hasAttribute('data-ed-ph')) s.ph[i] = e.getAttribute('data-ed-ph');
       return i;
     }));
   });
@@ -130,6 +132,8 @@ function apply(doc, s, pool, gone) {
       if (e.tagName !== 'DETAILS') return;
       var v = s.open && s.open[id(e)];
       if (v != null) e.setAttribute('data-ed-open', v); else e.removeAttribute('data-ed-open');
+      var w = s.ph && s.ph[id(e)];
+      if (w != null) e.setAttribute('data-ed-ph', w); else e.removeAttribute('data-ed-ph');
     });
   });
   if (s.tip) setTips(doc, s.tip);
