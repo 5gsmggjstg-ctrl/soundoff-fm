@@ -36,16 +36,16 @@
 @media (max-width:600px){:is(#info,#book) [data-b="step-research"][data-b="step-research"]{position:relative;left:0%;top:17px;max-width:100%}}
 @media (max-width:600px){:is(#info,#book) [data-b="step-rotate"][data-b="step-rotate"]{position:relative;left:0%;top:17px;max-width:100%}}
 @keyframes sofIn{from{opacity:0;transform:translateY(16px)}}
-:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{animation:sofIn 840ms var(--ez,ease) 0ms both}
-:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{animation:sofIn 50ms var(--ez,ease) 0ms both}
-:is(#info,#book) [data-b="process"][data-b="process"]{animation:sofIn 250ms var(--ez,ease) 0ms both}
-:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{animation:sofIn 1220ms var(--ez,ease) 0ms both}
+:is(#info,#book) [data-b="a-sound-identity-for-copy"][data-b="a-sound-identity-for-copy"]{animation:sofIn 320ms var(--ez,ease) 0ms both}
+:is(#info,#book) [data-b="music-curation"][data-b="music-curation"]{animation:sofIn 250ms var(--ez,ease) 0ms both}
+:is(#info,#book) [data-b="process"][data-b="process"]{animation:sofIn 620ms var(--ez,ease) 0ms both}
+:is(#info,#book) [data-b="public-playlists-of-your"][data-b="public-playlists-of-your"]{animation:sofIn 900ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="setlist-autumn-morning-everlasting"][data-b="setlist-autumn-morning-everlasting"]{animation:sofIn 1670ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="setlist-fine-dining"][data-b="setlist-fine-dining"]{animation:sofIn 1630ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="setlist-funk-wide-open"][data-b="setlist-funk-wide-open"]{animation:sofIn 1640ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="setlist-ready-to-go"][data-b="setlist-ready-to-go"]{animation:sofIn 1670ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="setlist-sunrays-on-cold-skin"][data-b="setlist-sunrays-on-cold-skin"]{animation:sofIn 1470ms var(--ez,ease) 0ms both}
-:is(#info,#book) [data-b="setlists"][data-b="setlists"]{animation:sofIn 150ms var(--ez,ease) 0ms both}
+:is(#info,#book) [data-b="setlists"][data-b="setlists"]{animation:sofIn 750ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="step-listen"][data-b="step-listen"]{animation:sofIn 940ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="step-live"][data-b="step-live"]{animation:sofIn 1020ms var(--ez,ease) 0ms both}
 :is(#info,#book) [data-b="step-research"][data-b="step-research"]{animation:sofIn 980ms var(--ez,ease) 0ms both}

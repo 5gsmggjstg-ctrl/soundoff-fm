@@ -69,19 +69,19 @@
   "en": {
     "a-sound-identity-for-copy": {
       "d": 0,
-      "t": 840
+      "t": 320
     },
     "music-curation": {
       "d": 0,
-      "t": 50
+      "t": 250
     },
     "process": {
       "d": 0,
-      "t": 250
+      "t": 620
     },
     "public-playlists-of-your": {
       "d": 0,
-      "t": 1220
+      "t": 900
     },
     "setlist-autumn-morning-everlasting": {
       "d": 0,
@@ -105,7 +105,7 @@
     },
     "setlists": {
       "d": 0,
-      "t": 150
+      "t": 750
     },
     "step-listen": {
       "d": 0,
