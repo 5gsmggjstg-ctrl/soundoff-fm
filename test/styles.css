@@ -84,9 +84,8 @@ body .navigation a:hover{background:orangered;color:#000}
 .eq.r{margin:0 0 0 .15em}
 .eq i{display:block;width:2px;height:100%;background:currentColor;transform:scaleY(.09);transform-origin:bottom}
 @media (max-width:600px){
-#landing .navigation{position:absolute;top:0;left:0;flex-wrap:wrap;align-content:space-between;height:100%}
-#landing .navigation a{flex-basis:50%}
-#landing .navigation a:nth-of-type(even){text-align:right}
+/* home: the menu sits under the wordmark, as on desktop */
+#landing .navigation{flex-wrap:wrap}
 .p .navigation{font-size:16px}
 #info .wrap{padding:45px 25px 16px}
 #book{padding:40px 25px calc(17.2vw + var(--nh) + 28px)}
