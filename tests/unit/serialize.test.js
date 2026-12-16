@@ -42,3 +42,11 @@ test('applyTextEdits changes only the edited block', async () => {
   assert.notEqual(out, marked);
   assert.equal(out, marked.replace(re, '$1Hello$2'));
 });
+
+test('phone and desktop defaults: data-ed-open becomes open, data-ed-ph becomes data-ph-open, site.js notes are dropped', async () => {
+  const out = await page.evaluate(() => {
+    const d = new DOMParser().parseFromString('<body><details class="pr" open data-ed-open="0" data-ed-ph="1"><summary>a</summary></details><details data-sof-open="1"><summary>b</summary></details></body>', 'text/html');
+    return window.SOF.serialize.cleanBodyHTML(d);
+  });
+  assert.equal(out, '<details class="pr" data-ph-open="1"><summary>a</summary></details><details><summary>b</summary></details>');
+});

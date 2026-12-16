@@ -98,6 +98,8 @@ iframe{display:block;border:0;background:#000}
 .zm{position:fixed;left:14px;bottom:14px;z-index:6;display:flex;align-items:center;padding:3px;background:rgba(10,10,10,.85);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--ln2);border-radius:999px;box-shadow:0 10px 30px #0009}
 .zm button{min-width:40px;height:40px;background:none;border:0;border-radius:999px;color:var(--tx);font-size:16px}
 .zm button:hover{background:var(--p2);color:var(--o)}
+@media(max-width:600px){#zSize{display:none}} /* phone editing: the board is the phone; sizes are for a wider window */
+.zm select{height:34px;margin:0 3px 0 2px;padding:0 8px;font:inherit;font-size:12px;color:var(--tx);background:var(--p1);border:1px solid var(--ln2);border-radius:999px;cursor:pointer}
 .zm output{min-width:50px;text-align:center;color:var(--mu)}.zm .fit{font-size:12px;padding:0 12px;letter-spacing:.06em;text-transform:uppercase}
 .pages{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#161616}
 .pages h1{font-size:18px;margin:0 0 10px}
@@ -273,7 +275,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 <div class="stage" id="stage"><div class="pad"><div class="scaler" id="scaler"><div class="frame" id="frame"><iframe id="fr" title="Page"></iframe></div></div></div></div>
 <aside class="insp" id="insp" aria-label="Inspector"><button class="grab" id="grab" aria-label="Open or close the panel" aria-expanded="true"></button><div class="ih" id="ih"><small><i></i><span id="kick">Page</span></small><h2 id="ttl"></h2></div><div class="ibody" id="ib"></div></aside>
 </div>
-<div class="zm" role="group" aria-label="Zoom"><button id="zOut" aria-label="Zoom out">&minus;</button><output id="zPct">100%</output><button id="zIn" aria-label="Zoom in">+</button><button class="fit" id="zFit">Fit</button></div>
+<div class="zm" role="group" aria-label="Zoom"><button id="zOut" aria-label="Zoom out">&minus;</button><output id="zPct">100%</output><button id="zIn" aria-label="Zoom in">+</button><button class="fit" id="zFit">Fit</button><select id="zSize" aria-label="Canvas size" title="Canvas size: see the page as on that screen"></select></div>
 <div class="card help" id="help" hidden><button type="button" class="x" aria-label="Close">✕</button><b>The art board</b>
 <ul><li>Drag a block to move it. <span class="y">Yellow lines</span> snap it into line.</li><li>Double-tap to type. Blue handle widens a block.</li><li>Shift-click or drag a box to select several.</li><li>Pinch or Cmd/Ctrl + scroll to zoom. Drag the dots to pan.</li><li>Phone keeps its own arrangement.</li><li>You edit the test pages. <b>Publish test</b> saves to soundoff.fm/test. <b>Promote to live</b> makes soundoff.fm the same as test. A <span class="y">yellow dot</span> on Publish means you have edits not yet saved. A <span class="g">grey dot</span> on Promote means live is behind test.</li><li><b>Versions</b> lists every saved version. Restore puts one back on test; live changes only when you Promote.</li></ul></div>
 <div class="card more" id="more" hidden><button type="button" class="x" aria-label="Close">✕</button><b>More</b>

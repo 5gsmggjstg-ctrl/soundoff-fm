@@ -199,7 +199,7 @@ function mockGitHub(page, files, opts) {
    Pages, styles and design layers change whenever the owner edits the live site, so tests never read them
    from the repo. Built once per test process in a temp dir, removed on exit. */
 const CONTENT = ['index.html', 'info.html', 'services.html', 'styles.css', 'design',
-  'test/index.html', 'test/info.html', 'test/services.html', 'test/styles.css', 'test/design'];
+  'test/index.html', 'test/info.html', 'test/services.html', 'test/styles.css', 'test/design', 'test/flyers.html', 'test/fr'];
 const REPO = path.resolve(__dirname, '..');
 const SITE = fs.mkdtempSync(path.join(require('os').tmpdir(), 'sof-site-'));
 fs.cpSync(REPO, SITE, { recursive: true, filter: (src) => !/^(\.git|node_modules|tests)$/.test(path.relative(REPO, src).split(path.sep)[0]) });

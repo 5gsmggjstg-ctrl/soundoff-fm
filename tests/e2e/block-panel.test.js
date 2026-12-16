@@ -49,7 +49,7 @@ for (const env of ['desktop', 'phone']) {
     await pick(s, 'process');
     assert.strictEqual(await s.page.textContent('#kick'), 'Block');
     assert.strictEqual(await s.page.textContent('#ttl'), 'Heading');
-    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'info', 'arrange']);
+    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'info', 'arrange', 'entrance']);
     assert.ok(!(await s.page.$('#sof-tb')) && !(await s.fr.$('#sof-tb')), 'no floating block toolbar');
     await pick(s, 'step-live');
     assert.strictEqual(await s.page.textContent('#ttl'), 'Subheading');
@@ -137,13 +137,17 @@ for (const env of ['desktop', 'phone']) {
     assert.strictEqual((await state(s)).page.groups.length, 0);
     await pick(s, 'step-live');
     const label = async () => (await s.page.textContent(A('open'))).trim();
-    const was = await s.fr.evaluate(() => { const e = document.querySelector('body>main#info [data-b="step-live"]'); return e.hasAttribute('data-ed-open') ? e.getAttribute('data-ed-open') === '1' : e.hasAttribute('open'); });
-    assert.strictEqual(await label(), was ? 'Close by default' : 'Open by default');
+    const on = (await s.page.evaluate(() => SOFshell.screen)) === 'phone' ? ' on phone' : ' on desktop';
+    const at = on === ' on phone' ? 'data-ed-ph' : 'data-ed-open', other = on === ' on phone' ? 'data-ed-open' : 'data-ed-ph';
+    const was = await s.fr.evaluate(() => SOFframe.blockState().open);
+    const attr = (n) => s.fr.evaluate((n) => document.querySelector('body>main#info [data-b="step-live"]').getAttribute(n), n);
+    assert.strictEqual(await label(), (was ? 'Close by default' : 'Open by default') + on);
     await tap(s, A('open'));
-    assert.strictEqual(await s.fr.evaluate(() => document.querySelector('body>main#info [data-b="step-live"]').getAttribute('data-ed-open')), was ? '0' : '1');
-    assert.strictEqual(await label(), was ? 'Open by default' : 'Close by default');
+    assert.strictEqual(await attr(at), was ? '0' : '1');
+    assert.strictEqual(await attr(other), null, 'the other screen keeps its own default');
+    assert.strictEqual(await label(), (was ? 'Open by default' : 'Close by default') + on);
     await tap(s, A('open'));
-    assert.strictEqual(await s.fr.evaluate(() => document.querySelector('body>main#info [data-b="step-live"]').getAttribute('data-ed-open')), was ? '1' : '0');
+    assert.strictEqual(await attr(at), was ? '1' : '0');
     await pick(s, 'process');
     assert.ok(!(await s.page.isVisible(A('open'))), 'only dropdowns have it');
     await s.ctx.close();
@@ -158,7 +162,7 @@ for (const env of ['desktop', 'phone']) {
     await s.fr.waitForSelector('figure.ed-img[data-b="image"] img[src^="data:image/"]');
     await pick(s, 'image');
     assert.strictEqual(await s.page.textContent('#ttl'), 'Image');
-    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['media', 'info', 'arrange']);
+    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['media', 'info', 'arrange', 'entrance']);
     const before = await s.fr.$eval('[data-b="image"] img', (i) => i.src);
     const [fc2] = await Promise.all([s.page.waitForEvent('filechooser'), tap(s, A('img'))]);
     const png2 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFUlEQVR42mP8z8Dwn4EIwDiqkL4KAHFSBAFr+Hn1AAAAAElFTkSuQmCC', 'base64');
@@ -181,9 +185,10 @@ for (const env of ['desktop', 'phone']) {
   test(env + ': a block with an entrance shows Delay and Duration fields and Remove', async () => {
     const s = await open(env);
     await pick(s, 'process');
-    assert.ok(!(await s.page.$('#ib [data-en="d"]')), 'no Entrance section without an entrance');
+    assert.strictEqual(await s.page.inputValue('#ib [data-en="d"]'), '', 'no entrance yet: empty fields');
+    assert.ok(await s.page.isHidden('#ib [data-en="off"]'));
     await s.fr.evaluate(() => SOFframe.setEn('process', { d: 200, t: 400 }));
-    await s.page.waitForSelector('#ib [data-en="d"]');
+    await s.page.waitForFunction(() => document.querySelector('#ib [data-en="d"]').value === '200');
     assert.strictEqual(await s.page.inputValue('#ib [data-en="d"]'), '200');
     assert.strictEqual(await s.page.inputValue('#ib [data-en="t"]'), '400');
     await tap(s, '#ib [data-en="d"]');
@@ -200,7 +205,7 @@ for (const env of ['desktop', 'phone']) {
     assert.deepStrictEqual((await state(s)).page.en.process, { d: 0, t: 50 }, 'delay is at least 0');
     await tap(s, '#ib [data-en="off"]');
     assert.ok(!(await state(s)).page.en, 'Remove drops the entrance');
-    await s.page.waitForFunction(() => !document.querySelector('#ib [data-en="d"]'));
+    await s.page.waitForFunction(() => document.querySelector('#ib [data-en="d"]').value === '' && document.querySelector('#ib [data-en="off"]').hidden);
     await s.ctx.close();
   });
 }
@@ -231,5 +236,37 @@ test('phone: every visible button and input in Block mode is at least 40px tall,
       .filter((r) => r.h < 40 - 0.01));
     assert.deepStrictEqual(small, [], 'controls under 40px: ' + JSON.stringify(small));
   }
+  await s.ctx.close();
+});
+
+test('desktop: several blocks get one entrance at once, stagger in page order, and Shift+click on the timeline adds a block', async () => {
+  const s = await open('desktop');
+  await pick(s, 'step-listen', 'step-research');
+  assert.match(await s.page.textContent('#ib .sec[data-k="entrance"]'), /2 blocks/);
+  await tap(s, '#ib [data-en="d"]');
+  await s.page.keyboard.type('300'); await s.page.keyboard.press('Tab');
+  let en = (await state(s)).page.en;
+  assert.strictEqual(en['step-listen'].d, 300); assert.strictEqual(en['step-research'].d, 300);
+  await tap(s, '#ib [data-en="s"]'); await s.page.keyboard.type('150');
+  await tap(s, '#ib [data-en="stg"]');
+  en = (await state(s)).page.en;
+  assert.deepStrictEqual([en['step-listen'].d, en['step-research'].d], [300, 450], 'each one a stagger after the one before');
+  // the timeline sits in the section; Shift+click another name adds it to the selection
+  await s.page.$eval('#tlx .rw[data-id="step-live"] .tn', (e) => e.scrollIntoView({ block: 'center' }));
+  await s.page.click('#tlx .rw[data-id="step-live"] .tn', { modifiers: ['Shift'] });
+  await s.page.waitForFunction(() => document.querySelector('#ttl') && /× 3/.test(document.querySelector('#insp').textContent));
+  assert.deepStrictEqual((await sel(s)).sort(), ['step-listen', 'step-live', 'step-research']);
+  // dragging one selected bar moves every selected bar by the same amount
+  const before = (await state(s)).page.en;
+  await s.page.$eval('#tlx .rw[data-id="step-listen"]', (e) => e.scrollIntoView({ block: 'center' }));
+  const bar = await s.page.locator('#tlx .rw[data-id="step-listen"] .bar').boundingBox();
+  const W = await s.page.$eval('#tlx .rw[data-id="step-listen"] .tk', (e) => e.getBoundingClientRect().width);
+  const scale = await s.page.$$eval('#tlx .rul .tk span', (x) => parseFloat(x[x.length - 1].textContent) * 1000);
+  await s.page.mouse.move(bar.x + 4, bar.y + bar.height / 2); await s.page.mouse.down();
+  await s.page.mouse.move(bar.x + 4 + W / 10, bar.y + bar.height / 2, { steps: 5 }); await s.page.mouse.up();
+  const after = (await state(s)).page.en, dm = after['step-listen'].d - before['step-listen'].d;
+  assert.ok(Math.abs(dm - scale / 10) <= 20, 'moved about a tenth of the timeline: ' + dm);
+  assert.strictEqual(after['step-research'].d - before['step-research'].d, dm);
+  assert.strictEqual(after['step-live'].d, dm, 'a block without an entrance starts from 0');
   await s.ctx.close();
 });

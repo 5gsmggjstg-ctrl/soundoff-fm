@@ -186,3 +186,17 @@ test('visitors without ?edit request nothing from /edit/', async () => {
   assert.deepStrictEqual(seen.filter((p) => p.startsWith('/edit')), []);
   await ctx.close();
 });
+
+test('canvas size: the zoom pill picks a screen width (4K included), kept per screen', async () => {
+  const { ctx, page } = await open('services');
+  assert.deepStrictEqual(await page.$$eval('#zSize option', (o) => o.map((x) => x.value)), ['1280', '1440', '1920', '2560', '3840']);
+  await page.selectOption('#zSize', '3840');
+  assert.strictEqual(await page.$eval('#fr', (f) => f.style.width), '3840px');
+  assert.strictEqual(await page.evaluate(() => SOFshell.frameApi() && innerWidth > 0 && document.querySelector('#fr').contentWindow.innerWidth), 3840);
+  await page.click('#vPhone');
+  assert.strictEqual(await page.$eval('#fr', (f) => f.style.width), '390px');
+  assert.deepStrictEqual(await page.$$eval('#zSize option', (o) => o.map((x) => x.value)), ['360', '390', '430']);
+  await page.click('#vDesk');
+  assert.strictEqual(await page.$eval('#fr', (f) => f.style.width), '3840px', 'desktop keeps its size');
+  await ctx.close();
+});

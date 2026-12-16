@@ -86,7 +86,7 @@ for (const env of ['desktop', 'phone']) {
   test(env + ': a block label is added, edited and removed in Block mode, and Publish writes exactly the data-tip', async () => {
     const s = await open(env);
     await pick(s, P);
-    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'info', 'arrange']);
+    assert.deepStrictEqual(await s.page.$$eval('#ib>.sec', (x) => x.map((d) => d.getAttribute('data-k'))), ['size', 'style', 'info', 'arrange', 'entrance']);
     assert.strictEqual(await attr(s, P), null);
     await type(s, '#ib>.sec[data-k=info] textarea', 'Plans & pricing');
     assert.strictEqual(await attr(s, P), 'Plans & pricing');

@@ -29,7 +29,9 @@ setTimeout(function(){location.href=a.href},130);
 });
 addEventListener('pageshow',function(e){if(e.persisted)d.documentElement.className=''});
 }
-if(matchMedia('(max-width:600px)').matches)[].forEach.call(d.querySelectorAll('#info details.pr'),function(x){x.open=false});
+/* Phone and desktop start differently: a dropdown's data-ph-open (set in the editor) is how it starts on phone; without one, process steps
+   start closed on phone and everything else as on desktop. data-sof-open notes the file's own state for the editor (never saved). */
+if(matchMedia('(max-width:600px)').matches)[].forEach.call(d.querySelectorAll('#info details'),function(x){var v=x.getAttribute('data-ph-open'),o=v!=null?v==='1':x.classList.contains('pr')?false:x.open;if(o!==x.open){x.setAttribute('data-sof-open',x.open?'1':'0');x.open=o}});
 var fl=/[?&]flow=([1-3])/.exec(location.search);if(fl)d.body.classList.add('f'+fl[1]); /* step-flow style previews: ?flow=1|2|3 */
 var sy=function(g){var o=d.querySelector('#info details.'+g)&&!d.querySelector('#info details.'+g+':not([open])'); /* − only once every one is open */[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
 var EZ='cubic-bezier(.45,0,.55,1)',IN=90,mo=!!Element.prototype.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches,sx=function(x){return x._s==null?x.open:x._s};
