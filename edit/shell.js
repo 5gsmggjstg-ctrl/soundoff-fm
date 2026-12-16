@@ -106,7 +106,7 @@ S.pgName = pgName;
 function pgSync() {
   $('#pgLbl').textContent = S.page ? pgName(S.page) : 'Pages';
   if (S.head) S.head();
-  [].forEach.call($('#pgList').children, function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  [].forEach.call($('#pgList').querySelectorAll('a[href^="#"]'), function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 function pill() {
   pgSync();
@@ -487,7 +487,22 @@ function copyBuild(job, token, head) {
       if (out !== dst.html) files.push({ path: PD.html, text: out });
     }
     ['pageJson', 'pageCss', 'siteJson', 'siteCss'].forEach(function (k) { if (fin[k] != null && fin[k] !== dst[k]) files.push({ path: PD[k], text: fin[k] }); });
-    return { cur: dst, r: { files: files, unknown: b.unknown, blind: b.blind } };
+    var done = { cur: dst, r: { files: files, unknown: b.unknown, blind: b.blind } }, O = window.SOF.pageops;
+    if (!O || fin.html == null || !isTest(job.from) || isTest(job.page)) return done;
+    /* Promote carries the page's menu state to live: a hidden page is noindex there and the live menus hide their links to it;
+       a shown one loses that noindex and the links come back. */
+    var hid = O.isHidden(fin.html), own = files.filter(function (f) { return f.path === PD.html; })[0];
+    var marked = O.setMark(own ? own.text : dst.html, hid, true);
+    if (own) own.text = marked; else if (marked !== dst.html) files.push({ path: PD.html, text: marked });
+    var sibs = O.group(job.page, PAGES).filter(function (p) { return p !== job.page; });
+    return Promise.all(sibs.map(function (p) { return G.read(G.paths(p).html, token, head); })).then(function (rs) {
+      rs.forEach(function (x, i) {
+        if (!x) return;
+        var t = O.setLinks(x.text, job.page, hid);
+        if (t !== x.text) files.push({ path: G.paths(sibs[i]).html, text: t });
+      });
+      return done;
+    });
   });
 }
 var busy = false;
@@ -924,8 +939,28 @@ $('#resetGo').onclick = function () {
 };
 PAGES.filter(function (p) { return LIVE_OK || isTest(p); }).forEach(function (p) {
   var a = document.createElement('a'); a.href = '#' + p; a.textContent = LIVE_OK ? p : pageName(p.slice(5)); $('#pages').appendChild(a);
-  var b = document.createElement('a'); b.href = '#' + p; b.textContent = pgName(p); $('#pgList').appendChild(b);
-});
+}); // the page card's list (#pgList) is drawn by pages.js
+/* for pages.js (the page list's Hide, Delete, Restore) */
+S.PAGES = PAGES; S.LIVE_OK = LIVE_OK; S.NO_LIVE = NO_LIVE; S.isTest = isTest; S.otherPage = otherPage;
+S.getToken = getToken; S.needToken = needToken; S.ask = ask; S.toast = toast; S.isDirty = isDirty; S.reload = loadPage;
+S.publish = function () { return publish(); };
+/* run one page action alone: no publish or drain while it runs */
+S.run = function (fn) {
+  var t0 = Date.now();
+  return new Promise(function wait(res) { // a publish or a drain of waiting edits finishes first
+    if (!busy) return res(true);
+    if (Date.now() - t0 > 30000) { toast('Still publishing. Try again in a moment.'); return res(false); }
+    setTimeout(function () { wait(res); }, 150);
+  }).then(function (free) { if (free) return runAlone(fn); });
+};
+function runAlone(fn) {
+  busy = true; $('#publish').disabled = true; $('#publishX').disabled = true;
+  return Promise.resolve().then(fn).catch(function () {}).then(function () { busy = false; $('#publish').disabled = false; $('#publishX').disabled = false; afterBusy(); });
+}
+/* a deleted page: its draft and any waiting publish go too, so nothing brings the file back by itself */
+S.forget = function (p) {
+  return Promise.all([store ? store.clearDraft(p).catch(function () {}) : null, dropQueued(p)]);
+};
 pgSync();
 
 /* ---- Versions: every commit that touched the page on main (test or live), newest first. Restore copies a version into the test
