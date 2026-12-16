@@ -44,6 +44,7 @@ function login(token) { return call('GET', '@/user', token).then(function (x) { 
 function commit(o) {
   var token = o.token, files = o.files;
   var blobs = Promise.all(files.map(function (f) {
+    if (f.delete) return Promise.resolve({ path: f.path, sha: null }); // a deleted file: a tree entry with sha null, no blob
     return call('POST', '/git/blobs', token, { content: f.b64 != null ? f.b64 : enc(f.text), encoding: 'base64' }).then(function (x) { return { path: f.path, sha: ok(x).sha }; });
   }));
   function attempt(parent, left) {
@@ -96,6 +97,7 @@ function tidySite(M, s) {
   if (s.styles) ['desktop', 'phone'].forEach(function (k) { if (isEmpty(s.styles[k])) delete s.styles[k]; });
   if (isEmpty(s.styles)) delete s.styles;
   if (isEmpty(s.ix)) delete s.ix;
+  if (isEmpty(s.pages)) delete s.pages;
   if (s.margins) ['desktop', 'phone'].forEach(function (k) { if (isEmpty(s.margins[k])) delete s.margins[k]; });
   if (isEmpty(s.margins)) delete s.margins;
   return s;
@@ -179,6 +181,63 @@ function history(files, token, n) {
   });
 }
 
-var api = { OWNER: OWNER, media: media, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login, history: history };
+/* ---- hidden and deleted pages (site.pages, see model.js): the files that follow from it, built into the same commit ---- */
+var NOINDEX = '<meta name="robots" content="noindex">';
+function hasNoindex(t) { return t.indexOf(NOINDEX) >= 0; }
+function addNoindex(t) { return hasNoindex(t) ? t : t.replace(/<head(\s[^>]*)?>\n?/, function (m) { return m + NOINDEX + '\n'; }); }
+function dropNoindex(t) { return t.replace(NOINDEX + '\n', '').replace(NOINDEX, ''); }
+/* the file as it was just before the commit that last touched it (the one that deleted it); null when it never existed */
+function lastVersion(path, token) {
+  return call('GET', '/commits?sha=main&per_page=1&path=' + encodeURIComponent(path), token).then(function (x) {
+    var l = x.r.ok && Array.isArray(x.j) ? x.j : [];
+    if (!l.length || !l[0].sha) return null;
+    return call('GET', '/git/commits/' + l[0].sha, token).then(function (y) {
+      var par = ok(y).parents || [];
+      return par.length ? read(path, token, par[0].sha) : null;
+    });
+  });
+}
+/* o: {token, head, files (what the commit writes), pages (page paths of the target: test pages on a test publish, live pages on Promote),
+   finalJson (the target's design/site.json after this commit), prevJson (as on main now), live (the target is the live site)}.
+   Returns the files with the follow-ups added. Only the target's pages are touched, and only where the pages map says so:
+   deleted -> the page's html and design files are deleted; was deleted, no longer -> recreated from the last version before the delete
+   (nothing if it never existed there); hidden -> noindex in the html (a live page that was hidden and is not any more loses it; a test page never does). */
+function reconcile(o) {
+  var M = dep('model'), fin = M.pagesOf(parseJSON(o.finalJson)), prev = M.pagesOf(parseJSON(o.prevJson)), files = o.files.slice();
+  var at = function (path) { for (var i = 0; i < files.length; i++) if (files[i].path === path) return files[i]; return null; };
+  var put = function (path, f) { files = files.filter(function (x) { return x.path !== path; }); files.push(f); };
+  var chain = Promise.resolve();
+  o.pages.forEach(function (page) {
+    var name = page.replace(/^test\//, ''), P = paths(page), st = fin[name], was = prev[name];
+    var step = function (fn) { chain = chain.then(fn); };
+    if (st === 'deleted') {
+      ['html', 'pageJson', 'pageCss'].forEach(function (k) {
+        step(function () { return read(P[k], o.token, o.head).then(function (r) { if (r) put(P[k], { path: P[k], delete: true }); else if (at(P[k])) files = files.filter(function (x) { return x.path !== P[k]; }); }); });
+      });
+      return;
+    }
+    if (was === 'deleted') {
+      ['html', 'pageJson', 'pageCss'].forEach(function (k) {
+        step(function () {
+          if (at(P[k])) return;
+          return read(P[k], o.token, o.head).then(function (r) { return r ? null : lastVersion(P[k], o.token); }).then(function (v) { if (v) put(P[k], { path: P[k], text: v.text }); });
+        });
+      });
+    }
+    if (st === 'hidden' || (was === 'hidden' && o.live)) {
+      step(function () {
+        var f = at(P.html), cur = f && !f.delete ? Promise.resolve(f.text) : read(P.html, o.token, o.head).then(function (r) { return r && r.text; });
+        return cur.then(function (t) {
+          if (t == null) return;
+          var n = st === 'hidden' ? addNoindex(t) : dropNoindex(t);
+          if (n !== t) put(P.html, { path: P.html, text: n });
+        });
+      });
+    }
+  });
+  return chain.then(function () { return files; });
+}
+
+var api = { NOINDEX: NOINDEX, reconcile: reconcile, OWNER: OWNER, media: media, read: read, headSha: headSha, commit: commit, paths: paths, build: build, login: login, history: history };
 if (node) module.exports = api; else { window.SOF = window.SOF || {}; window.SOF.github = api; }
 })();

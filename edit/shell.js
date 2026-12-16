@@ -103,10 +103,60 @@ function pgName(p) {
   return n + (m[1] ? ' · FR' : '');
 }
 S.pgName = pgName;
+/* ---- hidden and deleted pages: the site model's pages map (site.json), edited like any design setting (history, drafts, dirty dot) ---- */
+var knownPages = {}; // main's map as of the last page open: used while no page is ready, and to refuse a deleted page in the hash
+var pgSig = '';
+var nameOf = function (p) { return p.replace(/^test\//, ''); };
+var homeOf = function (p) { return p.replace(/(^|\/)[^/]+$/, '$1index'); };
+var isHome = function (p) { return /(^|\/)index$/.test(p); };
+function pagesNow() {
+  var f = S.ready && frameApi(), st = f && f.state && f.state();
+  return st && st.site ? M.pagesOf(st.site) : knownPages;
+}
+function setPageState(p, state) { var f = S.ready && !S.preview && frameApi(); if (f && f.setPage) f.setPage(nameOf(p), state); }
+function pgBtn(p, act, text, label, on) {
+  var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-act', act); b.textContent = text; b.disabled = !on;
+  b.setAttribute('aria-label', label); return b;
+}
+function pgDraw() { // the page card: every page but the deleted ones, with Hide/Show and Delete (not on Home); the deleted ones under their own heading
+  var pg = pagesNow(), can = S.ready && !S.preview, sig = JSON.stringify([pg, can]);
+  if (sig === pgSig) return; pgSig = sig;
+  var list = $('#pgList'), del = $('#pgDel'), gone = [];
+  list.textContent = ''; del.textContent = '';
+  PAGES.filter(function (p) { return LIVE_OK || isTest(p); }).forEach(function (p) {
+    var st = pg[nameOf(p)], nm = pgName(p);
+    if (st === 'deleted') { gone.push(p); return; }
+    var r = document.createElement('div'), a = document.createElement('a'); r.className = 'pgr'; r.setAttribute('data-page', p);
+    a.href = '#' + p; a.textContent = nm; r.appendChild(a);
+    if (st === 'hidden') { var t = document.createElement('span'); t.className = 'tag'; t.textContent = 'hidden'; r.appendChild(t); }
+    if (!isHome(p)) {
+      var h = pgBtn(p, 'hide', st === 'hidden' ? 'Show' : 'Hide', (st === 'hidden' ? 'Show ' : 'Hide ') + nm, can);
+      h.onclick = function () { setPageState(p, st === 'hidden' ? null : 'hidden'); };
+      var d = pgBtn(p, 'delete', 'Delete', 'Delete ' + nm, can);
+      d.onclick = function () {
+        ask('Delete the ' + nm + ' page from test? Live keeps it until you Promote. You can Restore it here or from Versions.', 'Delete').then(function (go) { if (go) setPageState(p, 'deleted'); });
+      };
+      r.appendChild(h); r.appendChild(d);
+    }
+    list.appendChild(r);
+  });
+  del.hidden = !gone.length;
+  if (gone.length) { var hd = document.createElement('b'); hd.textContent = 'Deleted'; del.appendChild(hd); }
+  gone.forEach(function (p) {
+    var r = document.createElement('div'), s = document.createElement('span'), b = pgBtn(p, 'restore', 'Restore', 'Restore ' + pgName(p), can);
+    r.className = 'pgr'; r.setAttribute('data-page', p); s.textContent = pgName(p); r.appendChild(s);
+    b.onclick = function () { setPageState(p, null); };
+    r.appendChild(b); del.appendChild(r);
+  });
+  pgMark();
+}
+function pgMark() {
+  [].forEach.call($('#pgList').querySelectorAll('a'), function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
 function pgSync() {
   $('#pgLbl').textContent = S.page ? pgName(S.page) : 'Pages';
   if (S.head) S.head();
-  [].forEach.call($('#pgList').children, function (a) { if (a.getAttribute('href') === '#' + S.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  pgDraw(); pgMark();
 }
 function pill() {
   pgSync();
@@ -448,19 +498,30 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
         return ask2('The layout and styles on GitHub couldn\'t be loaded when you opened this page, so publishing now would replace them with only what is in this editor. Reload to start from what is on GitHub; your changes are kept as a draft.', 'Reload')
           .then(function (go) { return go ? { reload: true } : { cancelled: true }; });
       }
-      if (!r.files.length) return { nothing: true, htmlSha: cur.htmlSha };
-      var why = [];
-      if (check && movedSince(job.base || (job.baseSha ? { html: job.baseSha } : {}), cur, { page: job.page, list: r.files })) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
-      if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
-      return (why.length ? ask2(why.join(' ')) : Promise.resolve(true)).then(function (go) {
-        if (!go) return { cancelled: true };
-        return G.commit({ files: r.files, message: (job.message || (job.from ? (isTest(job.from) && !isTest(job.page) ? 'Promote ' + job.from + ' to live' : 'Copy ' + job.from + ' to ' + job.page) : 'Edit ' + job.page)) + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
-          c.htmlSha = cur.htmlSha; return c;
-        }, function (e) {
-          if (!e.stale) throw e;
-          return ask2('Changed on GitHub since you opened it. Your edits will go on top of the new version.').then(function (g) { return g ? runJob(job, token, false, queued) : { cancelled: true }; });
-        });
-      });
+      return reconcileJob(job, cur, r, token, head).then(function () { return runFiles(job, cur, r, token, head, check, queued, ask2); });
+    });
+  });
+}
+/* the follow-ups of the site's pages map (hidden: noindex, deleted: files removed, restored: files back) go into the same commit */
+function reconcileJob(job, cur, r, token, head) {
+  var P = G.paths(job.page), f = r.files.filter(function (x) { return x.path === P.siteJson; })[0];
+  var finalJson = f ? f.text : cur.siteJson, mine = M.pagesOf(parseJ(finalJson)), prev = M.pagesOf(parseJ(cur.siteJson));
+  if (!Object.keys(mine).length && !Object.keys(prev).length) return Promise.resolve();
+  return G.reconcile({ token: token, head: head, files: r.files, live: !isTest(job.page), finalJson: finalJson, prevJson: cur.siteJson,
+    pages: PAGES.filter(function (p) { return isTest(p) === isTest(job.page); }) }).then(function (files) { r.files = files; });
+}
+function runFiles(job, cur, r, token, head, check, queued, ask2) {
+  if (!r.files.length) return { nothing: true, htmlSha: cur.htmlSha };
+  var why = [];
+  if (check && movedSince(job.base || (job.baseSha ? { html: job.baseSha } : {}), cur, { page: job.page, list: r.files })) why.push('Changed on GitHub since you opened it. Your edits will go on top of the new version.');
+  if (r.unknown.length) why.push('These text edits no longer match the page and will be left out: ' + r.unknown.join(', ') + '.');
+  return (why.length ? ask2(why.join(' ')) : Promise.resolve(true)).then(function (go) {
+    if (!go) return { cancelled: true };
+    return G.commit({ files: r.files, message: (job.message || (job.from ? (isTest(job.from) && !isTest(job.page) ? 'Promote ' + job.from + ' to live' : 'Copy ' + job.from + ' to ' + job.page) : 'Edit ' + job.page)) + ' from the art-board editor', parentSha: head, token: token }).then(function (c) {
+      c.htmlSha = cur.htmlSha; return c;
+    }, function (e) {
+      if (!e.stale) throw e;
+      return ask2('Changed on GitHub since you opened it. Your edits will go on top of the new version.').then(function (g) { return g ? runJob(job, token, false, queued) : { cancelled: true }; });
     });
   });
 }
@@ -468,7 +529,8 @@ function runJob(job, token, check, queued) { // queued: a waiting edit replayed 
    the editor shows it. The open page's files are built as for a normal publish (its file on main + this session's edits), then copied:
    the body of its HTML goes into the twin's file (the twin keeps its own <head>), and its four design files replace the twin's. */
 /* a test page's file as its live twin: the same lines with live paths and without noindex (the live pages are exactly this) */
-function liveFromTest(t) {
+function liveFromTest(t, hidden) {
+  if (hidden) return t.replace(/\/test\/design\//g, '/design/').replace(/href="\/test\//g, 'href="/'); // a hidden page stays out of search engines
   return t.replace(/<meta name="robots" content="noindex">\n?/, '').replace(/\/test\/design\//g, '/design/').replace(/href="\/test\//g, 'href="/');
 }
 function copyBuild(job, token, head) {
@@ -480,7 +542,7 @@ function copyBuild(job, token, head) {
     b.files.forEach(function (f) { KEYS5.forEach(function (k) { if (PS[k] === f.path) fin[k] = f.text; }); });
     var files = [];
     if (fin.html != null && dst.html == null && isTest(job.from) && !isTest(job.page)) // first Promote of a page that is only on test
-      files.push({ path: PD.html, text: liveFromTest(fin.html) });
+      files.push({ path: PD.html, text: liveFromTest(fin.html, M.pagesOf(parseJ(fin.siteJson))[job.page.replace(/^test\//, '')] === 'hidden') });
     if (fin.html != null && dst.html != null) {
       var m = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(fin.html);
       var out = m ? SER.splice(dst.html, job.page.indexOf('test/') ? m[1].replace(/href="\/test\//g, 'href="/') : m[1]) : dst.html; // test pages link each other under /test/; live links stay live
@@ -555,6 +617,14 @@ function publish(cross) {
       }
       if (r.nothing) { toast('Nothing to publish'); return; }
       dropQueued(page, null); // a waiting edit of this page is older than what just went out
+      var gone = PAGES.filter(function (p) { return isTest(p) === isTest(page) && M.pagesOf(job.state.site)[nameOf(p)] === 'deleted'; });
+      gone.forEach(function (p) { if (store) store.clearDraft(p).catch(function () {}); dropQueued(p, null); });
+      knownPages = M.pagesOf(job.state.site);
+      if (gone.indexOf(page) >= 0) { // the page that was open is gone: open Home
+        published = true; armed = false; clearTimeout(saveT); saveT = 0; toast('Published', r.url);
+        if (page === S.page) location.hash = '#' + homeOf(page);
+        return;
+      }
       onPublished(job, r, tk, snap); checkLive();
     }).catch(function (e) {
       if (e && e.status === 401) return toast('GitHub did not accept the token. Use a token in the ? card.');
@@ -734,9 +804,14 @@ function designLinksOff(doc, models) {
     if (site ? models.site : models.page) l.disabled = true;
   });
 }
+function deletedHome(p) {
+  toast('The ' + pgName(p) + ' page is deleted. Opening Home. Restore it from the page list.');
+  location.replace('#' + homeOf(p));
+}
 function loadPage() {
   var p = decodeURIComponent(location.hash.replace(/^#/, ''));
   var known = PAGES.indexOf(p) >= 0;
+  if (known && knownPages[nameOf(p)] === 'deleted' && !isHome(p)) return deletedHome(p); // not openable: Home opens instead
   if (known && !isTest(p) && !LIVE_OK) { location.replace('#test/' + p); return; } // hashchange loads the test twin
   $('#pages').hidden = known;
   if (S.preview) { S.preview = false; $('#stage').classList.remove('preview'); $('#pvbar').classList.remove('on'); } // a new page starts as an editor, not a preview
@@ -745,6 +820,11 @@ function loadPage() {
   S.page = p;
   var my = ++token;
   var pending = Promise.all([store ? store.getDraft(p).catch(function () { return null; }) : null, baseline(p)]); // while the page loads
+  pending.then(function (r) {
+    knownPages = M.pagesOf(r[1].site);
+    if (my === token && knownPages[nameOf(p)] === 'deleted' && !isHome(p)) deletedHome(p); // a cold start on a deleted page's link
+    else pgSync();
+  });
   fr.addEventListener('load', function onload() {
     fr.removeEventListener('load', onload);
     if (my !== token) return;
@@ -924,7 +1004,6 @@ $('#resetGo').onclick = function () {
 };
 PAGES.filter(function (p) { return LIVE_OK || isTest(p); }).forEach(function (p) {
   var a = document.createElement('a'); a.href = '#' + p; a.textContent = LIVE_OK ? p : pageName(p.slice(5)); $('#pages').appendChild(a);
-  var b = document.createElement('a'); b.href = '#' + p; b.textContent = pgName(p); $('#pgList').appendChild(b);
 });
 pgSync();
 

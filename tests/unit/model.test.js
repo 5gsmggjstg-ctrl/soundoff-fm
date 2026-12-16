@@ -172,3 +172,30 @@ test('curve: a valid bez wins over the ease preset; an invalid one is ignored', 
   assert.ok(M.siteCSS(M.setIx(M.emptySite(), { ease: 'bouncy', bez: [1.5, 0, 0, 1] })).includes('--ez:cubic-bezier(.34,1.56,.64,1)'));
   assert.strictEqual(M.bezOf([0, 0, 1]), null);
 });
+
+test('site pages: hidden and deleted pages compile to nav rules; home can never be hidden or deleted', () => {
+  let s = M.setPage(M.emptySite(), 'flyers', 'hidden');
+  assert.deepStrictEqual(s.pages, { flyers: 'hidden' });
+  const css = M.siteCSS(s);
+  assert.ok(css.includes('.navigation a[href="/test/flyers"],.navigation a[href="/flyers"]{display:none}'), css);
+  s = M.setPage(s, 'fr/flyers', 'deleted');
+  assert.ok(M.siteCSS(s).includes('.navigation a[href="/test/fr/flyers"],.navigation a[href="/fr/flyers"]{display:none}'));
+  s = M.setPage(s, 'flyers', null);
+  assert.deepStrictEqual(s.pages, { 'fr/flyers': 'deleted' });
+  s = M.setPage(s, 'fr/flyers', null);
+  assert.strictEqual(s.pages, undefined, 'an empty pages map is dropped');
+  ['index', 'fr/index'].forEach((n) => {
+    const t = M.setPage(M.emptySite(), n, 'hidden');
+    assert.strictEqual(t.pages, undefined, n + ' stays');
+    assert.ok(!M.siteCSS({ v: 1, pages: { [n]: 'deleted' } }).includes('display:none'), 'no rule for ' + n);
+  });
+  assert.strictEqual(M.setPage(M.emptySite(), 'flyers', 'weird').pages, undefined);
+  assert.strictEqual(M.siteCSS(M.emptySite()), HDR);
+});
+
+test('site pages merge per page', () => {
+  const base = { v: 1, pages: { flyers: 'hidden' } };
+  const mine = { v: 1 };                       // un-hid flyers
+  const theirs = { v: 1, pages: { flyers: 'hidden', info: 'hidden' } };
+  assert.deepStrictEqual(M.merge3(base, mine, theirs).pages, { info: 'hidden' });
+});

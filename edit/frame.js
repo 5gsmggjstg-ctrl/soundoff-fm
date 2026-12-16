@@ -698,6 +698,7 @@ window.SOFframe = {
   },
   setStyle: function (key, px) { st.site = M.setStyle(st.site, scr(), key, px); emit('model'); },
   setMargin: function (key, px) { st.site = M.setMargin(st.site, scr(), key, px); emit('model'); },
+  setPage: function (name, state) { st.site = M.setPage(st.site, name, state); emit('model'); }, // hide, delete or restore a page (site.json pages)
   setIx: function (patch, live) { st.site = M.setIx(st.site, patch); emit('model', live); },
   setEn: function (id, v, live) { st.page = M.setEn(st.page, id, v); emit('model', live); },
   label: blockLabel,

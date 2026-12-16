@@ -80,6 +80,9 @@ iframe{display:block;border:0;background:#000}
 .ih h2{margin:4px 0 0;font-size:19px;font-weight:700;letter-spacing:.01em;display:flex;align-items:baseline;gap:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ibody{flex:1;overflow:auto;padding:0 0 24px;scrollbar-width:thin;scrollbar-color:#2a2a2a transparent}
 .card{position:fixed;z-index:20;top:64px;right:12px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 90px);overflow:auto;padding:6px 14px 12px;background:rgba(12,12,12,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--ln2);border-radius:16px;box-shadow:0 24px 60px #000c}
+.pgr{display:flex;align-items:center;gap:6px;border-bottom:1px solid #2a2a2a}.pgr:last-child{border:0}.card .am .pgr a{flex:1;min-width:0;border:0}.card .am .pgr>span:not(.tag){flex:1;min-width:0;padding:0 12px;color:#999}.pgr .tag{flex:none;padding:2px 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#bbb;border:1px solid #333;border-radius:999px}
+.card .am .pgr button{flex:none;min-width:40px;min-height:40px;padding:0 10px;font:inherit;font-size:13px;text-align:center;color:var(--o);background:none;border:1px solid #333;border-radius:10px;cursor:pointer}.card .am .pgr button:hover{border-color:var(--o)}.card .am .pgr button:disabled{color:#777;cursor:default}.card .am .pgr button:last-child{border:1px solid #333}
+.pgd{margin-top:10px;padding-top:6px;border-top:1px solid #2a2a2a}.pgd>b{display:block;margin:4px 0 2px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#999}
 .card.pg{right:auto;left:12px}.card .am a{display:flex;align-items:center;min-height:44px;padding:0 12px;color:#eee;text-decoration:none;border-bottom:1px solid #2a2a2a}.card .am a:last-child{border:0}.card .am a[aria-current=page]{color:var(--o)}
 .card.add{width:min(210px,calc(100vw - 24px))}.card.more{width:min(210px,calc(100vw - 24px))}
 .card .r{display:flex;align-items:center;gap:8px;margin:6px 0}.card .r span{flex:1}
@@ -273,7 +276,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 <div class="tok" id="tokRow" hidden><input id="tokField" type="password" autocomplete="off" aria-label="GitHub token" placeholder="GitHub token"><button type="button" id="tokSave">Save</button></div><p class="msg" id="tokMsg" hidden></p>
 <div class="dng"><b>Danger</b><div><button id="reset" class="lnk">Reset everything and sign out</button></div></div></div>
 <div class="card pg" id="pgCard" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Pages</b>
-<div class="am" id="pgList"></div></div>
+<div class="am" id="pgList"></div>
+<div class="am pgd" id="pgDel" hidden></div></div>
 <div class="card add" id="add" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Add a block</b>
 <div class="am"><button type="button" data-k="text">Text</button><button type="button" data-k="heading">Heading</button><button type="button" data-k="image">Image</button><button type="button" data-k="player">Player</button></div></div>
 <div class="card ver" id="ver" hidden><button type="button" class="x" aria-label="Close">✕</button><b>Versions</b>

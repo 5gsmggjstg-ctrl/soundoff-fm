@@ -39,7 +39,27 @@ function siteOf(s) { s = norm(s); s.styles = s.styles || {}; s.ix = s.ix || {}; 
 function tidySite(s) {
   ['desktop', 'phone'].forEach(function (k) { if (s.styles[k] && isEmpty(s.styles[k])) delete s.styles[k]; });
   if (s.margins) { ['desktop', 'phone'].forEach(function (k) { if (s.margins[k] && isEmpty(s.margins[k])) delete s.margins[k]; }); if (isEmpty(s.margins)) delete s.margins; }
+  if (s.pages && isEmpty(s.pages)) delete s.pages;
   return s;
+}
+
+/* Pages the owner took off the menu: site.pages = {"<name>": "hidden" | "deleted"}, name = the page path without test/ (flyers, fr/flyers).
+   Home can never be hidden or deleted. Unset = a normal page. */
+var PAGE_STATES = { hidden: 1, deleted: 1 };
+function homePage(name) { return name === 'index' || name === 'fr/index'; }
+function pageNameOk(name) { return typeof name === 'string' && /^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(name); }
+function setPage(site, name, state) {
+  site = siteOf(site);
+  if (!pageNameOk(name) || homePage(name)) return tidySite(site);
+  var p = clone(site.pages || {});
+  if (PAGE_STATES[state] === 1 && typeof state === 'string') p[name] = state; else delete p[name];
+  if (isEmpty(p)) delete site.pages; else site.pages = p;
+  return tidySite(site);
+}
+function pagesOf(site) {
+  var out = {}, p = (site && site.pages) || {};
+  Object.keys(p).forEach(function (k) { if (pageNameOk(k) && !homePage(k) && (p[k] === 'hidden' || p[k] === 'deleted')) out[k] = p[k]; });
+  return out;
 }
 
 function setBox(m, screen, id, box) {
@@ -235,6 +255,7 @@ function siteCSS(site) {
       out.push(MQ[screen] + '{' + body + '}');
     });
   });
+  keys(pagesOf(site)).forEach(function (n) { out.push('.navigation a[href="/test/' + n + '"],.navigation a[href="/' + n + '"]{display:none}'); }); /* hidden and deleted pages leave the menu (the .hd copy and site.js's .cl clone too) */
   ['desktop', 'phone'].forEach(function (screen) {
     var mg = (site.margins && site.margins[screen]) || {}, d = [];
     ['top', 'side', 'width'].forEach(function (key) {
@@ -247,7 +268,7 @@ function siteCSS(site) {
 }
 
 var api = {
-  STYLES: STYLES, MARGINS: MARGINS, marginOf: marginOf, setMargin: setMargin, emptyPage: emptyPage, emptySite: emptySite, setBox: setBox, setSize: setSize, clearSize: clearSize,
+  STYLES: STYLES, MARGINS: MARGINS, setPage: setPage, pagesOf: pagesOf, marginOf: marginOf, setMargin: setMargin, emptyPage: emptyPage, emptySite: emptySite, setBox: setBox, setSize: setSize, clearSize: clearSize,
   setFmt: setFmt, group: group, ungroup: ungroup, groupOf: groupOf, resetBlocks: resetBlocks,
   setStyle: setStyle, applyToAll: applyToAll, setIx: setIx, setEn: setEn, bezOf: bezOf, EASE: EASE, pageCSS: pageCSS, siteCSS: siteCSS, stringify: stringify, merge3: merge3
 };

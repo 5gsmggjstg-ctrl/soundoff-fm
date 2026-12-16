@@ -159,3 +159,20 @@ test('media(): data: URLs become content-named media/ files, repeated ones once'
   assert.ok(files[1].path.endsWith('.mp3'));
   assert.strictEqual(out, '<img src="/' + files[0].path + '"><img src="/' + files[0].path + '"><audio src="/' + files[1].path + '"></audio>');
 });
+
+test('commit: {delete:true} files become tree entries with sha null and need no blob', async () => {
+  const log = fake();
+  await gh.commit({ files: [{ path: 'a.html', text: 'x' }, { path: 'test/flyers.html', delete: true }, { path: 'test/design/flyers.json', delete: true }], message: 'm', parentSha: 'h1', token: 'tok' });
+  assert.strictEqual(count(log, 'POST', '/git/blobs'), 1);
+  const tree = log.find((x) => x.p === '/git/trees').body.tree;
+  assert.deepStrictEqual(tree.filter((e) => e.sha === null).map((e) => e.path), ['test/flyers.html', 'test/design/flyers.json']);
+  assert.ok(tree.every((e) => e.mode === '100644' && e.type === 'blob'));
+});
+
+test('build: an empty site pages map is not written', () => {
+  const M = require('../../edit/lib/model.js');
+  const parse = () => { throw new Error('no html'); };
+  const site = Object.assign(M.emptySite(), { pages: {} });
+  const r = gh.build({ page: 'test/services', state: { page: M.emptyPage(), site, text: {} }, basis: { page: M.emptyPage(), site: M.emptySite() } }, { html: null, pageJson: null, pageCss: null, siteJson: null, siteCss: null }, parse);
+  assert.deepStrictEqual(r.files, []);
+});

@@ -150,7 +150,7 @@ function mockGitHub(page, files, opts) {
     }
     if ((r = /^\/git\/commits\/([0-9a-f]+)$/.exec(m)) && method === 'GET') {
       const c = commitObjs[r[1]];
-      return c ? json(route, { sha: r[1], tree: { sha: c.tree } }) : json(route, { message: 'Not Found' }, 404);
+      return c ? json(route, { sha: r[1], tree: { sha: c.tree }, parents: c.parent ? [{ sha: c.parent }] : [] }) : json(route, { message: 'Not Found' }, 404);
     }
     if ((r = /^\/compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)$/.exec(m)) && method === 'GET') {
       if (!commitObjs[r[1]] || !commitObjs[r[2]]) return json(route, { message: 'Not Found' }, 404);
