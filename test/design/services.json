@@ -23,23 +23,23 @@
     },
     "setlist-autumn-morning-everlasting": {
       "x": 0,
-      "y": -26
+      "y": -22
     },
     "setlist-fine-dining": {
       "x": 0,
-      "y": -26
+      "y": -21
     },
     "setlist-funk-wide-open": {
       "x": 0,
-      "y": -26
+      "y": -22
     },
     "setlist-ready-to-go": {
       "x": 0,
-      "y": -26
+      "y": -22
     },
     "setlist-sunrays-on-cold-skin": {
       "x": 0,
-      "y": -26
+      "y": -20
     },
     "setlists": {
       "x": 0,
@@ -66,6 +66,64 @@
       "y": -31
     }
   },
+  "en": {
+    "a-sound-identity-for-copy": {
+      "d": 0,
+      "t": 840
+    },
+    "music-curation": {
+      "d": 0,
+      "t": 50
+    },
+    "process": {
+      "d": 0,
+      "t": 250
+    },
+    "public-playlists-of-your": {
+      "d": 0,
+      "t": 1220
+    },
+    "setlist-autumn-morning-everlasting": {
+      "d": 0,
+      "t": 1670
+    },
+    "setlist-fine-dining": {
+      "d": 0,
+      "t": 1630
+    },
+    "setlist-funk-wide-open": {
+      "d": 0,
+      "t": 1640
+    },
+    "setlist-ready-to-go": {
+      "d": 0,
+      "t": 1670
+    },
+    "setlist-sunrays-on-cold-skin": {
+      "d": 0,
+      "t": 1470
+    },
+    "setlists": {
+      "d": 0,
+      "t": 150
+    },
+    "step-listen": {
+      "d": 0,
+      "t": 940
+    },
+    "step-live": {
+      "d": 0,
+      "t": 1020
+    },
+    "step-research": {
+      "d": 0,
+      "t": 980
+    },
+    "step-rotate": {
+      "d": 0,
+      "t": 1070
+    }
+  },
   "fmt": {
     "a-sound-identity-for-copy": {
       "al": "left"
@@ -73,10 +131,22 @@
     "music-curation": {
       "al": "left"
     },
+    "setlist-funk-wide-open": {
+      "al": "right"
+    },
     "start-here": {
       "al": "center"
     }
   },
+  "groups": [
+    [
+      "setlist-autumn-morning-everlasting",
+      "setlist-fine-dining",
+      "setlist-funk-wide-open",
+      "setlist-ready-to-go",
+      "setlist-sunrays-on-cold-skin"
+    ]
+  ],
   "phone": {
     "a-sound-identity-for-copy": {
       "w": 100
@@ -86,12 +156,10 @@
       "y": -21
     },
     "music-curation": {
-      "size": 28,
       "x": 0,
-      "y": 9
+      "y": 6
     },
     "process": {
-      "size": 28,
       "x": 0,
       "y": 17
     },
@@ -120,9 +188,8 @@
       "y": 34
     },
     "setlists": {
-      "size": 28,
       "x": 0,
-      "y": 38
+      "y": 44
     },
     "start-here": {
       "x": 0,
