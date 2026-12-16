@@ -1,3 +1,4 @@
 {
- "/test/flyers": "/test/"
+ "/test/flyers": "/test/",
+ "/test/fr/flyers": "/test/fr/"
 }
