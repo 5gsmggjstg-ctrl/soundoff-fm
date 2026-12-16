@@ -25,3 +25,7 @@ Owner's ask (Dec 16): "How can I remove/hide pages?" — chose "Add Hide and Del
 - Delete flyers on test: confirm card; Publish deletes test/flyers.html and test/design/flyers.json/.css in the same commit; live files untouched; dropdown lists it under Deleted; opening #test/flyers goes home.
 - Restore: Restore + Publish recreates the deleted files with their previous content.
 - Home rows have no Hide/Delete. Phone ≥40px controls in the card.
+
+## Owner notes (Dec 16, 11 AM)
+- Flyers is the first page the owner will remove (exists only on test; live has no flyers page or link). Use flyers as the main test case.
+- French pages are not edited yet and must never be indexed: test/fr/* always keep `<meta name="robots" content="noindex">` whatever their Hide state (reconcile never removes it from a test page; fr pages have no live twin — NO_LIVE). Add a test asserting un-hiding fr/flyers and publishing keeps the meta.
