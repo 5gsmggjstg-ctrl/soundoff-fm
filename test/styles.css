@@ -96,6 +96,11 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 #info .wrap{padding:45px 25px 16px}
 #book{padding:40px 25px calc(17.2vw + var(--nh) + 28px)}
 #info details.pr summary{width:100%}
+/* phone: the menu words are plain orange (black over the orange booking section, .bk from site.js), not the backdrop knockout,
+   which iPhone Safari redraws late while scrolling, so the words flashed black */
+html .wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat;mask:var(--wm) 0 0/100% 17.1875vw no-repeat}
+html[data-nm] .p header .navigation a,html[data-nm] .p header .navigation a:hover{color:orangered}
+html[data-nm].bk .p header .navigation a,html[data-nm].bk .p header .navigation a:hover{color:#000}
 #info details.pr p{margin:3px 0 0;text-align:left}
 }
 @keyframes in{from{opacity:0}}
@@ -198,6 +203,5 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 .navigation a.fl{order:1}
 @media (max-width:600px){#landing .navigation a.fl{order:3;flex-basis:100%;text-align:center}}
 /* process steps: a closed step answers a click anywhere on its row, out to the text margin; hovering draws the row's edge there */
-#info details.pr:not([open])>summary::before{content:"";position:absolute;inset:0;border-bottom:1px solid transparent;transition:border-color var(--in,.25s) var(--ez,ease)}
-#info details.pr:not([open])>summary:hover::before{border-bottom-color:orangered}
+#info details.pr:not([open])>summary::before{content:"";position:absolute;inset:0} /* the whole row, out to the margin, opens the step (no line) */
 .f1 #info details.pr:not([open])>summary{position:static}

@@ -34,7 +34,7 @@ addEventListener('pageshow',function(e){if(e.persisted)d.documentElement.classNa
 if(matchMedia('(max-width:600px)').matches)[].forEach.call(d.querySelectorAll('#info details'),function(x){var v=x.getAttribute('data-ph-open'),o=v!=null?v==='1':x.classList.contains('pr')?false:x.open;if(o!==x.open){x.setAttribute('data-sof-open',x.open?'1':'0');x.open=o}});
 var fl=/[?&]flow=([1-3])/.exec(location.search);if(fl)d.body.classList.add('f'+fl[1]); /* step-flow style previews: ?flow=1|2|3 */
 var sy=function(g){var o=d.querySelector('#info details.'+g)&&!d.querySelector('#info details.'+g+':not([open])'); /* − only once every one is open */[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
-var EZ='cubic-bezier(.45,0,.55,1)',IN=90,mo=!!Element.prototype.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches,sx=function(x){return x._s==null?x.open:x._s};
+var EZ='cubic-bezier(.45,0,.55,1)',IN=90,mo=false, /* steps and setlists open and close at once, with no reveal (person, Dec 17: the half-way reveal read as a glitch) */sx=function(x){return x._s==null?x.open:x._s};
 var rv=function(x,o){var p=x.querySelector('p');(x._a||[]).forEach(function(a){a.cancel()});x._s=o;if(!mo||!p){x.open=o;return}
 if(o)x.open=true;var ps=getComputedStyle(p),H=p.offsetHeight,ph=p.querySelector('.ph');if(!ph){ph=d.createElement('i');ph.className='ph';p.appendChild(ph)}
 var f=function(k){return o?k:k.slice().reverse()},opt={duration:IN,easing:EZ,fill:'both'};
@@ -118,6 +118,8 @@ R.dataset.nm='';R.style.setProperty('--nm',nu(nt.join('')));nv(-1)};
 nmk();addEventListener('resize',nmk);
 nla.forEach(function(a){var i=[].indexOf.call(a.parentNode.children,a);a.addEventListener('mouseenter',function(){nv(i)});a.addEventListener('mouseleave',function(){nv(-1)})})}
 var bkE=d.getElementById('book');
+if(bkE&&d.querySelector('.p header')){var bkq=0,bkC=function(){bkq=0;d.documentElement.classList.toggle('bk',bkE.getBoundingClientRect().top<innerHeight-12)}; /* the booking section is behind the bottom menu */
+addEventListener('scroll',function(){if(!bkq){bkq=1;requestAnimationFrame(bkC)}},{passive:true});addEventListener('resize',bkC);bkC()}
 if(bkE&&!CSS.supports('animation-timeline:view()')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){var bkK=[].slice.call(bkE.querySelectorAll(':scope>h1,:scope>form')),bkR=0,
 bkU=function(){bkR=0;var r=bkE.getBoundingClientRect(),H=innerHeight,p=Math.min(1,Math.max(0,(H-r.top)/Math.min(r.height,H))),e=1-Math.pow(1-p,3),w=innerWidth;
 bkE.style.clipPath='inset('+(1-e)*.171875*w+'px 0 0 0)';bkK.forEach(function(k){k.style.transform=e<1?'translateY('+(1-e)*.08*w+'px)':''})};
