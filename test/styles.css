@@ -71,6 +71,12 @@ body .navigation a:hover{background:orangered;color:#000}
 #info details.pr summary::after{content:none}
 #info details.pr{margin-bottom:6px}
 #info details.pr p{margin:calc(-1.2em - 3px) calc(20ch + 8px) 0 0;padding:2px 8px 4px}
+/* open step: its bar is as tall as its text box, so both start and end level (a 2-line box gets a 2-line bar) */
+@media (min-width:601px){
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]{position:relative}
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:.14em;right:0}
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
+}
 .n{display:inline-flex;gap:3px;height:1cap}
 .n i{display:block;width:2px;height:100%;background:currentColor}
 #info .ca{position:relative;display:inline-block;width:12px;height:12px;margin-left:5px;padding:0;font:inherit;vertical-align:middle;top:calc(.5ex - .5cap);color:orangered;background:none;border:0;cursor:pointer}
