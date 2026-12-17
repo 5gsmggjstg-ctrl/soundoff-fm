@@ -77,11 +77,31 @@ var bl=function(){rq=0;fitw();var k=im.cloneNode(true),w=d.createElement('div');
 [].forEach.call(k.querySelectorAll('h1,details>p,.wrap>p,summary .lb>span'),function(e){var s=d.createElement('span');s.className='ln';while(e.firstChild)s.appendChild(e.firstChild);e.appendChild(s)});
 w.appendChild(k);var mx=Math.max(0,d.documentElement.scrollHeight-innerHeight),wr=im.querySelector('.wrap'),s0=Math.min(mx,Math.max(0,wr?im.offsetHeight-wr.offsetHeight:0));
 /* the text is sticky until the footer reaches it (s0 px of scroll), so the knockout copy holds still that long, then follows the page */
-ks.textContent='@keyframes cs{0%{transform:none}'+(mx?(s0/mx*100).toFixed(3):0)+'%{transform:none}100%{transform:translateY('+(s0-mx)+'px)}}';cc.replaceChildren(w)};
+var pc=mx?(s0/mx*100).toFixed(3):0;
+ks.textContent='@keyframes cs{0%{transform:none}'+pc+'%{transform:none}100%{transform:translateY('+(s0-mx)+'px)}}'+
+ '@keyframes cv{0%{transform:none}'+pc+'%{transform:none}100%{transform:translateY('+(mx-s0)+'px)}}';cc.replaceChildren(w);
+/* the record shows only on the text's lines: a copy of it (held still against the text's scroll by cv) under a mask of those lines */
+w.style.position='relative';var wb=w.getBoundingClientRect(),rs='';
+[].forEach.call(k.querySelectorAll('.ln'),function(e){var z=e.closest('details:not([open])');if(z&&!e.closest('summary'))return; /* a closed step's text isn't shown */
+ [].forEach.call(e.getClientRects(),function(q){rs+="<rect x='"+(q.left-wb.left).toFixed(1)+"' y='"+(q.top-wb.top).toFixed(1)+"' width='"+q.width.toFixed(1)+"' height='"+q.height.toFixed(1)+"'/>"})});
+var vm=d.createElement('div'),vv=vn.cloneNode(true),u='url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='"+Math.ceil(wb.width)+"' height='"+Math.ceil(wb.height)+"'>"+rs+"</svg>")+'") 0 0/100% 100% no-repeat';
+vm.className='vm';vm.style.webkitMask=u;vm.style.mask=u;var ty=new DOMMatrix(getComputedStyle(w).transform).m42;vv.style.top=(vn.getBoundingClientRect().top-wb.top+ty)+'px';
+vm.appendChild(vv);w.appendChild(vm)};
 var qb=function(){if(!rq){rq=1;requestAnimationFrame(bl)}};
 addEventListener('resize',qb);
 new MutationObserver(function(){qb();setTimeout(qb,150)}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']});
 if(d.fonts)d.fonts.ready.then(qb);bl()}
+/* needle drop: after 12s without input the full record fades in and a tonearm cutout lowers onto it (styles: .na, .idle) */
+if(vn&&window.top===window){var na=d.createElementNS('http://www.w3.org/2000/svg','svg'),it=0,
+idle=function(){d.documentElement.classList.add('idle')},
+wake=function(){clearTimeout(it);d.documentElement.classList.remove('idle');it=setTimeout(idle,12000)};
+na.setAttribute('class','na');na.setAttribute('viewBox','0 0 1280 220');na.setAttribute('aria-hidden','true');
+na.innerHTML='<g><g class="hd"><circle cx="1214" cy="34" r="30"/><rect x="1240" y="22" width="42" height="24" rx="4"/>'+
+ '<path d="M1214 34 C1170 60 1120 70 1080 96 C1062 108 1052 120 1046 132" fill="none" stroke-width="9" stroke-linecap="round"/>'+
+ '<path d="M1036 124 L1066 138 L1052 168 L1018 156 Z"/><path d="M1026 160 L1021 176 L1031 176 L1034 163 Z"/></g></g>';
+d.body.insertBefore(na,d.querySelector('body>.cl')||vn.nextSibling); /* under the knockout text, so the text stays readable */
+['pointermove','pointerdown','scroll','keydown','wheel','touchstart'].forEach(function(n){addEventListener(n,wake,{passive:true})});
+wake()}
 var nla=[].slice.call(d.querySelectorAll('header .navigation a,#book .hd .navigation a'));
 if(nla.length&&d.querySelector('.wm')){var nt=[],nf=0,nw=0,R=d.documentElement,
 nu=function(t){return 'url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='"+nw+"' height='"+nf+"' font-family='Arial,sans-serif' font-size='"+nf+"'>"+t+"</svg>")+'")'},
