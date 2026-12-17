@@ -74,7 +74,7 @@ body .navigation a:hover{background:orangered;color:#000}
 /* open step: its bar is as tall as its text box, so both start and end level (a 2-line box gets a 2-line bar) */
 @media (min-width:601px){
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]{position:relative}
-body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:.14em;right:0}
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:.14em;right:0;align-items:center}
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 }
 .n{display:inline-flex;gap:3px;height:1cap}
