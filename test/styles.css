@@ -112,7 +112,7 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
    The full record (body>.vn) stays hidden and fades in only while the site sits idle, when the needle drops (.na). */
 .vn.wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat;mask:var(--wm) 0 0/100% 17.1875vw no-repeat;opacity:0;transition:opacity 1.2s ease}
 .idle .vn.wm{opacity:1}
-.cl .vm{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.5;mix-blend-mode:lighten;pointer-events:none}
+.cl .vm{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.8;mix-blend-mode:lighten;pointer-events:none}
 .cl .vm i{animation:none!important} /* still grooves behind the text: nothing repaints while the page scrolls */
 .cl .vm>.vn{position:absolute;left:0;right:0;bottom:auto;opacity:1;-webkit-mask:none;mask:none;animation:cv linear both;animation-timeline:scroll(root)}
 @keyframes cv{to{transform:none}}
@@ -131,7 +131,7 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
    The turning layer (i) carries the faint, uneven reflectance of the pressing, so the surface moves at 33 1/3 rpm (1.8s a turn).
    --g and --s are kept for older design files. */
 .vn i,.vn::before{-webkit-mask:url(vinyl.svg) 0 0/100% 100%;mask:url(vinyl.svg) 0 0/100% 100%}
-.vn i{background:conic-gradient(from 12deg,rgba(255,255,255,.12),rgba(255,255,255,.22) 40deg,rgba(255,255,255,.10) 95deg,rgba(255,255,255,.19) 160deg,rgba(255,255,255,.09) 220deg,rgba(255,255,255,.2) 290deg,rgba(255,255,255,.12))}
+.vn i{background:conic-gradient(from 12deg,rgba(255,255,255,.16),rgba(255,255,255,.28) 40deg,rgba(255,255,255,.14) 95deg,rgba(255,255,255,.25) 160deg,rgba(255,255,255,.12) 220deg,rgba(255,255,255,.26) 290deg,rgba(255,255,255,.16))}
 .vn b{display:none} /* no sheen: the grooves alone */
 /* the light's falloff toward the centre and the rim, on the same grooves */
 .vn::before{content:"";position:absolute;left:-2.2vw;top:-61.32vw;width:140vw;height:140vw;z-index:1;background:radial-gradient(circle,rgba(0,0,0,.55) 6%,transparent 22% 78%,rgba(0,0,0,.35) 99%,transparent 100%)}
