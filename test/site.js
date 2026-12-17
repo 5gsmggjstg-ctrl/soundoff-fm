@@ -70,7 +70,9 @@ var fitw=function(){var wr=im&&im.querySelector('.wrap');if(!wr)return;im.style.
 [].forEach.call(wr.children,function(c){var q=c.getBoundingClientRect();if(q.height&&q.bottom>b)b=q.bottom});
 var v=Math.round(b+parseFloat(getComputedStyle(wr).paddingBottom)-r.bottom);if(v)im.style.setProperty('--wb',v+'px')};
 if(im){fitw();addEventListener('resize',fitw);if(d.fonts)d.fonts.ready.then(fitw);new MutationObserver(function(m){if(m.some(function(x){return x.attributeName==='open'})){fitw();setTimeout(fitw,150)}}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']})}
-if(im&&vn&&CSS.supports('animation-timeline:scroll()')){var cc=d.createElement('div'),rq=0;cc.className='cl';var ks=d.createElement('style');d.head.appendChild(ks);cc.setAttribute('aria-hidden','true');cc.inert=true;d.body.insertBefore(cc,vn);
+if(im&&vn){var cc=d.createElement('div'),rq=0,st=!CSS.supports('animation-timeline:scroll()'),sk={s0:0,w:null,v:null}, /* st: no scroll timelines (older Safari): script moves the copy */
+sm=function(){if(!sk.w)return;var y=Math.max(0,scrollY-sk.s0);sk.w.style.transform=y?'translateY('+(-y)+'px)':'';if(sk.v)sk.v.style.transform=y?'translateY('+y+'px)':''};
+if(st)addEventListener('scroll',sm,{passive:true});cc.className='cl';var ks=d.createElement('style');d.head.appendChild(ks);cc.setAttribute('aria-hidden','true');cc.inert=true;d.body.insertBefore(cc,vn);
 var bl=function(){rq=0;fitw();var k=im.cloneNode(true),w=d.createElement('div');
 [].forEach.call(k.querySelectorAll('.ph,.ca'),function(e){e.remove()});
 [].forEach.call(k.querySelectorAll('[data-gen] iframe'),function(e){var g=d.createElement('div');g.style.height=e.height+'px';e.replaceWith(g)}); /* the knockout copy keeps the preview's space but never loads it twice */
@@ -80,13 +82,16 @@ w.appendChild(k);var mx=Math.max(0,d.documentElement.scrollHeight-innerHeight),w
 var pc=mx?(s0/mx*100).toFixed(3):0;
 ks.textContent='@keyframes cs{0%{transform:none}'+pc+'%{transform:none}100%{transform:translateY('+(s0-mx)+'px)}}'+
  '@keyframes cv{0%{transform:none}'+pc+'%{transform:none}100%{transform:translateY('+(mx-s0)+'px)}}';cc.replaceChildren(w);
-/* the record shows only on the text's lines: a copy of it (held still against the text's scroll by cv) under a mask of those lines */
+sk.s0=s0;sk.w=st?w:null;sk.v=null;
+try{ /* the record shows only on the text's lines: a copy of it (held still against the text's scroll) under a mask of those lines */
 w.style.position='relative';var wb=w.getBoundingClientRect(),rs='';
 [].forEach.call(k.querySelectorAll('.ln'),function(e){var z=e.closest('details:not([open])');if(z&&!e.closest('summary'))return; /* a closed step's text isn't shown */
  [].forEach.call(e.getClientRects(),function(q){rs+="<rect x='"+(q.left-wb.left).toFixed(1)+"' y='"+(q.top-wb.top).toFixed(1)+"' width='"+q.width.toFixed(1)+"' height='"+q.height.toFixed(1)+"'/>"})});
-var vm=d.createElement('div'),vv=vn.cloneNode(true),u='url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='"+Math.ceil(wb.width)+"' height='"+Math.ceil(wb.height)+"'>"+rs+"</svg>")+'") 0 0/100% 100% no-repeat';
-vm.className='vm';vm.style.webkitMask=u;vm.style.mask=u;var ty=new DOMMatrix(getComputedStyle(w).transform).m42;vv.style.top=(vn.getBoundingClientRect().top-wb.top+ty)+'px';
-vm.appendChild(vv);w.appendChild(vm)};
+var vm=d.createElement('div'),vv=vn.cloneNode(true),u='url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='"+Math.ceil(w.offsetWidth)+"' height='"+Math.ceil(w.offsetHeight)+"'>"+rs+"</svg>")+'") 0 0/100% 100% no-repeat';
+vm.className='vm';vm.style.webkitMask=u;vm.style.mask=u;
+vv.style.top=(vn.getBoundingClientRect().top-cc.getBoundingClientRect().top-w.offsetTop)+'px'; /* in the copy's own, unscrolled place */
+vm.appendChild(vv);w.appendChild(vm);if(st)sk.v=vv}catch(_){}
+sm()};
 var qb=function(){if(!rq){rq=1;requestAnimationFrame(bl)}};
 addEventListener('resize',qb);
 new MutationObserver(function(){qb();setTimeout(qb,150)}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']});
