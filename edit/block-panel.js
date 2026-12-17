@@ -83,31 +83,23 @@ function buildInfo(el) {
 }
 function drawInfo(el, s) { tipBox.set(s.tip); }
 
-/* ---- Listen on (a setlist's links; the site turns them into the Spotify / Apple Music / TIDAL tabs) ---- */
+/* ---- Listen on (a setlist's links: plain "open on …" links after the track listing; nothing is embedded) ---- */
 var SERVICES = [['spotify', 'Spotify', 'https://open.spotify.com/playlist/…'], ['apple', 'Apple Music', 'https://music.apple.com/…'], ['tidal', 'TIDAL', 'https://tidal.com/playlist/…']];
-/* the links the site's switcher (site.js) makes a preview tab for: its own patterns, so the editor can say when a saved link will not get one */
-var TAB = { spotify: /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track)\/[A-Za-z0-9]+/, apple: /^https:\/\/music\.apple\.com\/.+$/, tidal: /^https:\/\/(?:listen\.)?tidal\.com\/(?:browse\/)?(playlist|album|track)\/[A-Za-z0-9-]+/ };
-function noTab(i) { // a note under a filled field whose link is kept in the text but gets no tab
-  var n = i.closest('label').nextElementSibling, v = i.value.trim(), bad = !!v && !TAB[i.getAttribute('data-ls')].test(v);
-  n.hidden = !bad;
-}
 function buildListen(el) {
   el.innerHTML = SERVICES.map(function (v) {
-    return '<label class="lsl"><span>' + v[1] + '</span><input class="fld" type="url" inputmode="url" autocomplete="off" spellcheck="false" data-ls="' + v[0] + '" placeholder="' + v[2] + '"></label>' +
-      '<p class="note nt" hidden>Saved. No preview tab for this kind of link (use a playlist, album or track link).</p>';
-  }).join('') + '<p class="note">Paste each service\'s link. Visitors get a tab for every link that is filled in. Empty removes it. New tabs appear after publishing.</p>';
+    return '<label class="lsl"><span>' + v[1] + '</span><input class="fld" type="url" inputmode="url" autocomplete="off" spellcheck="false" data-ls="' + v[0] + '" placeholder="' + v[2] + '"></label>';
+  }).join('') + '<p class="note">Paste each service\'s link. Each one shows as an "open on …" link after the track listing. Empty removes it.</p>';
   el.addEventListener('change', function (e) {
     var i = e.target.closest('input[data-ls]'), f = frameApi(), s = state(); if (!i || !f || !s || s.n !== 1) return;
     var ok = f.setListen(s.ids[0], i.getAttribute('data-ls'), i.value);
     i.setAttribute('aria-invalid', String(!ok));
     if (ok && f.history) f.history.commit();
-    noTab(i); if (!ok) i.closest('label').nextElementSibling.hidden = true; // not saved: the red field says so, not this note
   });
 }
 function drawListen(el, s) {
   [].forEach.call(el.querySelectorAll('input[data-ls]'), function (i) {
     if (document.activeElement === i) return;
-    i.value = s.listen[i.getAttribute('data-ls')] || ''; i.removeAttribute('aria-invalid'); noTab(i);
+    i.value = s.listen[i.getAttribute('data-ls')] || ''; i.removeAttribute('aria-invalid');
   });
 }
 
