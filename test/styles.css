@@ -101,6 +101,7 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 html .wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat;mask:var(--wm) 0 0/100% 17.1875vw no-repeat}
 html[data-nm] .p header .navigation a,html[data-nm] .p header .navigation a:hover{color:orangered}
 html[data-nm].bk .p header .navigation a,html[data-nm].bk .p header .navigation a:hover{color:#000}
+html.bk .p header .eq{color:#000} /* the EQ bars follow the words */
 #info details.pr p{margin:3px 0 0;text-align:left}
 }
 @keyframes in{from{opacity:0}}
