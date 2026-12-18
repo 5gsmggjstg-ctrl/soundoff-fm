@@ -36,10 +36,12 @@ var fl=/[?&]flow=([1-3])/.exec(location.search);if(fl)d.body.classList.add('f'+f
 var sy=function(g){var o=d.querySelector('#info details.'+g)&&!d.querySelector('#info details.'+g+':not([open])'); /* − only once every one is open */[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
 var EZ='cubic-bezier(.45,0,.55,1)',IN=90,mo=!!Element.prototype.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches,sx=function(x){return x._s==null?x.open:x._s};
 var rv=function(x,o){var p=x.querySelector('p');(x._a||[]).forEach(function(a){a.cancel()});x._s=o;if(!mo||!p){x.open=o;return}
-if(o)x.open=true;var ps=getComputedStyle(p),H=p.offsetHeight,ph=p.querySelector('.ph');if(!ph){ph=d.createElement('i');ph.className='ph';p.appendChild(ph)}
+var sm=x.querySelector('summary'),mz=function(){return[x.offsetHeight,sm.offsetTop,sm.offsetHeight]};x.open=false;var c=mz();x.open=true;var q=mz(),ab=getComputedStyle(sm).position==='absolute'; /* closed and open sizes, so every box starts and ends level */
+var ps=getComputedStyle(p),H=p.offsetHeight,ph=p.querySelector('.ph');if(!ph){ph=d.createElement('i');ph.className='ph';p.appendChild(ph)}
 var f=function(k){return o?k:k.slice().reverse()},opt={duration:IN,easing:EZ,fill:'both'};
 x._a=[p.animate(f([{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0 0 0% 0)'}]),opt),ph.animate(f([{top:'-1px'},{top:'calc(100% - 1px)'}]),opt),
-p.animate(f([{marginBottom:-(H+parseFloat(ps.marginTop))+'px'},{marginBottom:ps.marginBottom}]),opt)];
+p.animate(f([{marginBottom:(parseFloat(ps.marginBottom)-(q[0]-c[0]))+'px'},{marginBottom:ps.marginBottom}]),opt)];
+if(ab)x._a.push(sm.animate(f([{top:c[1]+'px',height:c[2]+'px',bottom:'auto'},{top:q[1]+'px',height:q[2]+'px',bottom:'auto'}]),opt)); /* a step's bar grows with its box instead of snapping */
 x._a[0].finished.then(function(){if(x._s!==o)return;x._a.forEach(function(a){a.cancel()});ph.remove();if(!o)x.open=false}).catch(function(){})};
 d.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;var s=t.closest('#info details>summary'),b=t.closest('#info .ca'),q=!t.closest('a')&&t.closest('#info details[open]');
 if(s){e.preventDefault();rv(s.parentNode,!sx(s.parentNode));return}
