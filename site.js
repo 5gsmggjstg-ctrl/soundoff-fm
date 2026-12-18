@@ -36,15 +36,22 @@ var fl=/[?&]flow=([1-3])/.exec(location.search);if(fl)d.body.classList.add('f'+f
 var sy=function(g){var o=d.querySelector('#info details.'+g)&&!d.querySelector('#info details.'+g+':not([open])'); /* − only once every one is open */[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
 var EZ='cubic-bezier(.45,0,.55,1)',IN=90,mo=!!Element.prototype.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches,sx=function(x){return x._s==null?x.open:x._s};
 var rv=function(x,o){var p=x.querySelector('p');(x._a||[]).forEach(function(a){a.cancel()});x._s=o;if(!mo||!p){x.open=o;return}
-if(o)x.open=true;var ps=getComputedStyle(p),H=p.offsetHeight,ph=p.querySelector('.ph');if(!ph){ph=d.createElement('i');ph.className='ph';p.appendChild(ph)}
+var sm=x.querySelector('summary'),mz=function(){return[x.offsetHeight,sm.offsetTop,sm.offsetHeight]};x.open=false;var c=mz();x.open=true;var q=mz(),ab=getComputedStyle(sm).position==='absolute'; /* closed and open sizes, so every box starts and ends level */
+var ps=getComputedStyle(p),H=p.offsetHeight,ph=p.querySelector('.ph');if(!ph){ph=d.createElement('i');ph.className='ph';p.appendChild(ph)}
 var f=function(k){return o?k:k.slice().reverse()},opt={duration:IN,easing:EZ,fill:'both'};
 x._a=[p.animate(f([{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0 0 0% 0)'}]),opt),ph.animate(f([{top:'-1px'},{top:'calc(100% - 1px)'}]),opt),
-p.animate(f([{marginBottom:-(H+parseFloat(ps.marginTop))+'px'},{marginBottom:ps.marginBottom}]),opt)];
+p.animate(f([{marginBottom:(parseFloat(ps.marginBottom)-(q[0]-c[0]))+'px'},{marginBottom:ps.marginBottom}]),opt)];
+if(ab)x._a.push(sm.animate(f([{top:c[1]+'px',height:c[2]+'px',bottom:'auto'},{top:q[1]+'px',height:q[2]+'px',bottom:'auto'}]),opt)); /* a step's bar grows with its box instead of snapping */
 x._a[0].finished.then(function(){if(x._s!==o)return;x._a.forEach(function(a){a.cancel()});ph.remove();if(!o)x.open=false}).catch(function(){})};
 d.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;var s=t.closest('#info details>summary'),b=t.closest('#info .ca'),q=!t.closest('a')&&t.closest('#info details[open]');
 if(s){e.preventDefault();rv(s.parentNode,!sx(s.parentNode));return}
 if(q){if(sx(q))rv(q,false);return} /* anywhere on an open box closes it */
 if(!b)return;var g=b.dataset.g,a=[].slice.call(d.getElementById('info').querySelectorAll('details.'+g)),o=!a.every(sx);b.classList.toggle('o',o);a.forEach(function(x,i){setTimeout(function(){if(sx(x)!==o)rv(x,o)},i*30)})});
+/* Reader view: a hidden plain copy of each fold (name, description, text, links) before it, since Safari Reader shows folds as bare "Details" */
+[].forEach.call(d.querySelectorAll('#info details'),function(x){var sm=x.querySelector('summary'),p=x.querySelector('p'),l=sm&&sm.querySelector('.lb');if(!sm||!p)return;var o=x.previousElementSibling;if(o&&o.classList.contains('rd'))o.remove(); /* never doubled, even if a saved page kept an old copy */
+var r=d.createElement('div'),h=d.createElement('h2'),c=p.cloneNode(true);r.className='rd';h.textContent=l?l.dataset.t:sm.textContent;r.appendChild(h);
+if(sm.dataset.tip&&x.classList.contains('sl')){var q=d.createElement('p');q.textContent=sm.dataset.tip;r.appendChild(q)}
+[].forEach.call(c.querySelectorAll('.ph,.rd'),function(e){e.remove()});c.removeAttribute('class');r.appendChild(c);x.parentNode.insertBefore(r,x)});
 sy('pr');d.addEventListener('toggle',function(e){var x=e.target;if(x.tagName==='DETAILS'&&x.className)sy(x.className)},true);
 var API='https://guestlist-eta.vercel.app/api/submit',f=d.querySelector('.qf');
 if(f){
@@ -118,6 +125,8 @@ R.dataset.nm='';R.style.setProperty('--nm',nu(nt.join('')));nv(-1)};
 nmk();addEventListener('resize',nmk);
 nla.forEach(function(a){var i=[].indexOf.call(a.parentNode.children,a);a.addEventListener('mouseenter',function(){nv(i)});a.addEventListener('mouseleave',function(){nv(-1)})})}
 var bkE=d.getElementById('book');
+if(bkE&&d.querySelector('.p header')){var bkq=0,bkC=function(){bkq=0;d.documentElement.classList.toggle('bk',bkE.getBoundingClientRect().top<innerHeight-12)}; /* the booking section is behind the bottom menu */
+addEventListener('scroll',function(){if(!bkq){bkq=1;requestAnimationFrame(bkC)}},{passive:true});addEventListener('resize',bkC);bkC()}
 if(bkE&&!CSS.supports('animation-timeline:view()')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){var bkK=[].slice.call(bkE.querySelectorAll(':scope>h1,:scope>form')),bkR=0,
 bkU=function(){bkR=0;var r=bkE.getBoundingClientRect(),H=innerHeight,p=Math.min(1,Math.max(0,(H-r.top)/Math.min(r.height,H))),e=1-Math.pow(1-p,3),w=innerWidth;
 bkE.style.clipPath='inset('+(1-e)*.171875*w+'px 0 0 0)';bkK.forEach(function(k){k.style.transform=e<1?'translateY('+(1-e)*.08*w+'px)':''})};

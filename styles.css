@@ -65,16 +65,17 @@ body .navigation a:hover{background:orangered;color:#000}
 .lb>span{transition:letter-spacing .08s,margin .08s}
 #info details[open]>summary .lb>span{font-weight:700;letter-spacing:.15em;margin-right:-.15em}
 .ph{position:absolute;left:-1px;right:-1px;height:1px;background:orangered;pointer-events:none}
-#info details.sl p{margin-left:0}
+#info details.sl{margin-bottom:0;padding-bottom:4px} /* as with Process: the gap belongs to the box, so the hand cursor and click hold across it */
+#info details.sl p{margin-left:0;margin-right:-.14em} /* box edge lines up with the title highlight */
 #info details.pr{text-align:right}
 #info details.pr summary{display:flex;align-items:baseline;justify-content:space-between;width:20ch;margin-left:auto}
 #info details.pr summary::after{content:none}
-#info details.pr{margin-bottom:6px}
+#info details.pr{margin-bottom:0;padding-bottom:6px} /* the gap between steps is part of each step, so the click areas touch */
 #info details.pr p{margin:calc(-1.2em - 3px) calc(20ch + 8px) 0 0;padding:2px 8px 4px}
 /* open step: its bar is as tall as its text box, so both start and end level (a 2-line box gets a 2-line bar) */
 @media (min-width:601px){
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]{position:relative}
-body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:.14em;right:0;align-items:center}
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:calc(.14em + 6px);right:0;align-items:center}
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 }
 .n{display:inline-flex;gap:3px;height:1cap}
@@ -96,6 +97,12 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 #info .wrap{padding:45px 25px 16px}
 #book{padding:40px 25px calc(17.2vw + var(--nh) + 28px)}
 #info details.pr summary{width:100%}
+/* phone: the menu words are plain orange (black over the orange booking section, .bk from site.js), not the backdrop knockout,
+   which iPhone Safari redraws late while scrolling, so the words flashed black */
+html .wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat;mask:var(--wm) 0 0/100% 17.1875vw no-repeat}
+html[data-nm] .p header .navigation a,html[data-nm] .p header .navigation a:hover{color:orangered}
+html[data-nm].bk .p header .navigation a,html[data-nm].bk .p header .navigation a:hover{color:#000}
+html.bk .p header .eq{color:#000} /* the EQ bars follow the words */
 #info details.pr p{margin:3px 0 0;text-align:left}
 }
 @keyframes in{from{opacity:0}}
@@ -197,7 +204,9 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 .navigation a:first-of-type{order:0}
 .navigation a.fl{order:1}
 @media (max-width:600px){#landing .navigation a.fl{order:3;flex-basis:100%;text-align:center}}
-/* process steps: a closed step answers a click anywhere on its row, out to the text margin; hovering draws the row's edge there */
-#info details.pr:not([open])>summary::before{content:"";position:absolute;inset:0;border-bottom:1px solid transparent;transition:border-color var(--in,.25s) var(--ez,ease)}
-#info details.pr:not([open])>summary:hover::before{border-bottom-color:orangered}
+/* process steps: a closed step answers a click anywhere on its row, out to the text margin; hover only turns the box orangered, no underline */
+#info details.pr:not([open])>summary::before,#info details.sl:not([open])>summary::before{content:"";position:absolute;inset:0}
 .f1 #info details.pr:not([open])>summary{position:static}
+
+/* Reader view: text only Reader apps and screen readers get (setlist descriptions are hover labels on screen) */
+.rd{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
