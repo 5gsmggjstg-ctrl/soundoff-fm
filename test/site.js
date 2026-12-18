@@ -48,7 +48,7 @@ if(s){e.preventDefault();rv(s.parentNode,!sx(s.parentNode));return}
 if(q){if(sx(q))rv(q,false);return} /* anywhere on an open box closes it */
 if(!b)return;var g=b.dataset.g,a=[].slice.call(d.getElementById('info').querySelectorAll('details.'+g)),o=!a.every(sx);b.classList.toggle('o',o);a.forEach(function(x,i){setTimeout(function(){if(sx(x)!==o)rv(x,o)},i*30)})});
 /* Reader view: a hidden plain copy of each fold (name, description, text, links) before it, since Safari Reader shows folds as bare "Details" */
-[].forEach.call(d.querySelectorAll('#info details'),function(x){var sm=x.querySelector('summary'),p=x.querySelector('p'),l=sm&&sm.querySelector('.lb');if(!sm||!p)return;
+[].forEach.call(d.querySelectorAll('#info details'),function(x){var sm=x.querySelector('summary'),p=x.querySelector('p'),l=sm&&sm.querySelector('.lb');if(!sm||!p)return;var o=x.previousElementSibling;if(o&&o.classList.contains('rd'))o.remove(); /* never doubled, even if a saved page kept an old copy */
 var r=d.createElement('div'),h=d.createElement('h2'),c=p.cloneNode(true);r.className='rd';h.textContent=l?l.dataset.t:sm.textContent;r.appendChild(h);
 if(sm.dataset.tip&&x.classList.contains('sl')){var q=d.createElement('p');q.textContent=sm.dataset.tip;r.appendChild(q)}
 [].forEach.call(c.querySelectorAll('.ph,.rd'),function(e){e.remove()});c.removeAttribute('class');r.appendChild(c);x.parentNode.insertBefore(r,x)});
