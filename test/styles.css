@@ -205,7 +205,7 @@ html.bk .p header .eq{color:#000} /* the EQ bars follow the words */
 .navigation a.fl{order:1}
 @media (max-width:600px){#landing .navigation a.fl{order:3;flex-basis:100%;text-align:center}}
 /* process steps: a closed step answers a click anywhere on its row, out to the text margin; hover only turns the box orangered, no underline */
-#info details.pr:not([open])>summary::before{content:"";position:absolute;inset:0}
+#info details.pr:not([open])>summary::before,#info details.sl:not([open])>summary::before{content:"";position:absolute;inset:0}
 .f1 #info details.pr:not([open])>summary{position:static}
 
 /* Reader view: text only Reader apps and screen readers get (setlist descriptions are hover labels on screen) */
