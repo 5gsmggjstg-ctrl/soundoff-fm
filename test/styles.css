@@ -65,7 +65,7 @@ body .navigation a:hover{background:orangered;color:#000}
 .lb>span{transition:letter-spacing .08s,margin .08s}
 #info details[open]>summary .lb>span{font-weight:700;letter-spacing:.15em;margin-right:-.15em}
 .ph{position:absolute;left:-1px;right:-1px;height:1px;background:orangered;pointer-events:none}
-#info details.sl p{margin-left:0}
+#info details.sl p{margin-left:0;margin-right:-.14em} /* box edge lines up with the title highlight */
 #info details.pr{text-align:right}
 #info details.pr summary{display:flex;align-items:baseline;justify-content:space-between;width:20ch;margin-left:auto}
 #info details.pr summary::after{content:none}
@@ -74,7 +74,7 @@ body .navigation a:hover{background:orangered;color:#000}
 /* open step: its bar is as tall as its text box, so both start and end level (a 2-line box gets a 2-line bar) */
 @media (min-width:601px){
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]{position:relative}
-body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:.14em;right:0;align-items:center}
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:calc(.14em + 6px);right:0;align-items:center}
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 }
 .n{display:inline-flex;gap:3px;height:1cap}
