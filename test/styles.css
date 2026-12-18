@@ -102,9 +102,6 @@ html .wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat;mask:var(--wm) 0 0/
 html[data-nm] .p header .navigation a,html[data-nm] .p header .navigation a:hover{color:orangered}
 html[data-nm].bk .p header .navigation a,html[data-nm].bk .p header .navigation a:hover{color:#000}
 html.bk .p header .eq{color:#000} /* the EQ bars follow the words */
-/* phone footer: a solid black wordmark, not the knockout (Safari redrew it late, so the letters went dark red); its menu words come back */
-html #book .wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat,var(--nm,none) 0 100%/100% var(--nh) no-repeat;mask:var(--wm) 0 0/100% 17.1875vw no-repeat,var(--nm,none) 0 100%/100% var(--nh) no-repeat}
-#book .wm.ko{display:none}#book .wm.mu{background:#000;mix-blend-mode:normal}
 #info details.pr p{margin:3px 0 0;text-align:left}
 }
 @keyframes in{from{opacity:0}}
