@@ -69,7 +69,7 @@ body .navigation a:hover{background:orangered;color:#000}
 #info details.pr{text-align:right}
 #info details.pr summary{display:flex;align-items:baseline;justify-content:space-between;width:20ch;margin-left:auto}
 #info details.pr summary::after{content:none}
-#info details.pr{margin-bottom:6px}
+#info details.pr{margin-bottom:0;padding-bottom:6px} /* the gap between steps is part of each step, so the click areas touch */
 #info details.pr p{margin:calc(-1.2em - 3px) calc(20ch + 8px) 0 0;padding:2px 8px 4px}
 /* open step: its bar is as tall as its text box, so both start and end level (a 2-line box gets a 2-line bar) */
 @media (min-width:601px){
