@@ -120,6 +120,8 @@ R.dataset.nm='';R.style.setProperty('--nm',nu(nt.join('')));nv(-1)};
 nmk();addEventListener('resize',nmk);
 nla.forEach(function(a){var i=[].indexOf.call(a.parentNode.children,a);a.addEventListener('mouseenter',function(){nv(i)});a.addEventListener('mouseleave',function(){nv(-1)})})}
 var bkE=d.getElementById('book');
+if(bkE&&d.querySelector('.p header')){var bkq=0,bkC=function(){bkq=0;d.documentElement.classList.toggle('bk',bkE.getBoundingClientRect().top<innerHeight-12)}; /* the booking section is behind the bottom menu */
+addEventListener('scroll',function(){if(!bkq){bkq=1;requestAnimationFrame(bkC)}},{passive:true});addEventListener('resize',bkC);bkC()}
 if(bkE&&!CSS.supports('animation-timeline:view()')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){var bkK=[].slice.call(bkE.querySelectorAll(':scope>h1,:scope>form')),bkR=0,
 bkU=function(){bkR=0;var r=bkE.getBoundingClientRect(),H=innerHeight,p=Math.min(1,Math.max(0,(H-r.top)/Math.min(r.height,H))),e=1-Math.pow(1-p,3),w=innerWidth;
 bkE.style.clipPath='inset('+(1-e)*.171875*w+'px 0 0 0)';bkK.forEach(function(k){k.style.transform=e<1?'translateY('+(1-e)*.08*w+'px)':''})};
