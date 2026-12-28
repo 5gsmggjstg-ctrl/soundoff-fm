@@ -87,6 +87,7 @@ body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
 #tip{position:fixed;left:0;top:0;z-index:9;max-width:300px;padding:6px 8px;font:12px/1.2 'Courier Prime',Courier,monospace;color:#000;background:orangered;opacity:0;pointer-events:none;transition:opacity .12s;will-change:transform}
 #tip.k{color:orangered;background:#000}
 #tip.on{opacity:1}
+@media (min-width:601px){html:has(#info .sl[open]>summary:is(:hover,:focus-visible)) #tip{opacity:0}}
 .eq{display:inline-flex;align-items:flex-end;gap:2px;height:.72em;margin-right:.15em}
 .eq.r{margin:0 0 0 .15em}
 .eq i{display:block;width:2px;height:100%;background:currentColor;transform:scaleY(.09);transform-origin:bottom}
@@ -103,7 +104,8 @@ html .wm{-webkit-mask:var(--wm) 0 0/100% 17.1875vw no-repeat;mask:var(--wm) 0 0/
 html[data-nm] .p header .navigation a,html[data-nm] .p header .navigation a:hover{color:orangered}
 html[data-nm].bk .p header .navigation a,html[data-nm].bk .p header .navigation a:hover{color:#000}
 html.bk .p header .eq{color:#000} /* the EQ bars follow the words */
-#info details.pr p{margin:3px 0 0;text-align:left}
+#info details.pr p{margin:3px -.14em 0;text-align:left}
+#info details.pr:not([open])>summary:hover{background:none;color:inherit;box-shadow:none}
 }
 @keyframes in{from{opacity:0}}
 @media (prefers-reduced-motion:no-preference){
@@ -147,7 +149,7 @@ html.bk .p header .eq{color:#000} /* the EQ bars follow the words */
 .eq.h{display:none}a:hover>.eq.h{display:inline-flex}
 .cl{position:fixed;inset:0;z-index:1;overflow:hidden;pointer-events:none;-webkit-mask:var(--wm) left 0 bottom var(--nh)/100% 17.1875vw no-repeat;mask:var(--wm) left 0 bottom var(--nh)/100% 17.1875vw no-repeat}
 .cl #info *{color:transparent!important;border-color:transparent!important;background:none!important;box-shadow:none!important;animation:none!important;transition:none!important}
-.cl #info .ln{color:orangered!important;background:#000!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.cl #info .ln{color:orangered!important;background:#000!important;padding:.05em 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .cl #info .ln *{color:orangered!important}
 .cl #info details[open]>summary{background:#000!important}
 @keyframes cs{to{transform:translateY(calc(var(--mx,0px)*-1))}}
@@ -157,8 +159,6 @@ html.bk .p header .eq{color:#000} /* the EQ bars follow the words */
 @media (prefers-reduced-motion:no-preference){.idle .vn i{animation:spin 1.8s linear infinite}} /* turns only while it shows, when idle */
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.mu{mix-blend-mode:normal}#book .mu{background:#000}.vn,.cl{display:none}}
 @supports not (animation-timeline:scroll()){.cl>div,.cl .vm>.vn{animation:none}} /* site.js moves them on scroll instead */
-@keyframes bk{from{clip-path:inset(17.1875vw 0 0 0)}to{clip-path:inset(0)}}@keyframes bc{from{transform:translateY(8vw)}to{transform:none}}
-@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){#book{view-timeline:--bk;animation:bk cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}#book>h1,#book>form{animation:bc cubic-bezier(.2,.7,.3,1) both;animation-timeline:--bk;animation-range:entry 0% entry 100%}}}
 @media (max-width:600px){:root{--nh:16px}}
 #info details[open]{cursor:pointer}
 /* Step-flow previews (?flow=1|2|3 on a test page): ways for the four Process steps to read as one sequence */
