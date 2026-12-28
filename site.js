@@ -4,8 +4,11 @@ if(/[?&]edit(=|&|$)/.test(location.search)){var ep=location.pathname.replace(/^\
 var t=d.getElementById('tip'),cl=function(v,a,b){return v<a?a:v>b?b:v};
 if(t){
 var cur,x=0,y=0,w=0,h=0,to,
-find=function(n){return n&&n.closest?n.closest('[data-tip]'):null},
-place=function(){t.style.transform='translate('+cl(x+16,8,innerWidth-w-8)+'px,'+(y+20>innerHeight-h-8?y-h-12:y+20)+'px)'},
+find=function(n){n=n&&n.closest?n.closest('[data-tip]'):null;return n&&n.closest('.pr')&&matchMedia('(max-width:600px)').matches?null:n},
+place=function(){var s=cur&&cur.closest('.sl');
+if(s&&innerWidth>600){var r=cur.getBoundingClientRect(),m=r.left;[].forEach.call(s.parentNode.querySelectorAll('.sl>summary'),function(q){m=Math.min(m,q.getBoundingClientRect().left)});
+t.style.transform='translate('+Math.max(8,m-w-12)+'px,'+r.top+'px)';return}
+t.style.transform='translate('+cl(x+16,8,innerWidth-w-8)+'px,'+(y+20>innerHeight-h-8?y-h-12:y+20)+'px)'},
 show=function(el){cur=el;t.textContent=el.dataset.tip;t.className='on'+(el.closest('#book')?' k':'');w=t.offsetWidth;h=t.offsetHeight;place()},
 off=function(){cur=0;t.className=''};
 addEventListener('pointermove',function(e){x=e.clientX;y=e.clientY;var el=find(e.target);el?el!==cur?show(el):place():cur&&off()},{passive:true});
@@ -75,7 +78,8 @@ var im=d.getElementById('info'),vn=d.querySelector('body>.vn');
    --wb shifts the wrap's bottom edge to its last visible line (plus its own bottom padding). */
 var fitw=function(){var wr=im&&im.querySelector('.wrap');if(!wr)return;im.style.removeProperty('--wb');var r=wr.getBoundingClientRect(),b=r.top+parseFloat(getComputedStyle(wr).paddingTop);
 [].forEach.call(wr.children,function(c){var q=c.getBoundingClientRect();if(q.height&&q.bottom>b)b=q.bottom});
-var v=Math.round(b+parseFloat(getComputedStyle(wr).paddingBottom)-r.bottom);if(v)im.style.setProperty('--wb',v+'px')};
+var v=Math.max(Math.round(b+parseFloat(getComputedStyle(wr).paddingBottom)-r.bottom),Math.ceil((parseFloat(getComputedStyle(im).minHeight)||0)-im.offsetHeight)); /* never pulls the footer up into the first screen: the wordmark sits on black until the page is scrolled */
+if(v)im.style.setProperty('--wb',v+'px')};
 if(im){fitw();addEventListener('resize',fitw);if(d.fonts)d.fonts.ready.then(fitw);new MutationObserver(function(m){if(m.some(function(x){return x.attributeName==='open'})){fitw();setTimeout(fitw,150)}}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']})}
 if(im&&vn){var cc=d.createElement('div'),rq=0,st=!CSS.supports('animation-timeline:scroll()'),sk={s0:0,w:null,v:null}, /* st: no scroll timelines (older Safari): script moves the copy */
 sm=function(){if(!sk.w)return;var y=Math.max(0,scrollY-sk.s0);sk.w.style.transform=y?'translateY('+(-y)+'px)':'';if(sk.v)sk.v.style.transform=y?'translateY('+y+'px)':''};
@@ -103,17 +107,6 @@ var qb=function(){if(!rq){rq=1;requestAnimationFrame(bl)}};
 addEventListener('resize',qb);
 new MutationObserver(function(){qb();setTimeout(qb,150)}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']});
 if(d.fonts)d.fonts.ready.then(qb);bl()}
-/* needle drop: after 12s without input the full record fades in and a tonearm cutout lowers onto it (styles: .na, .idle) */
-if(vn&&window.top===window){var na=d.createElementNS('http://www.w3.org/2000/svg','svg'),it=0,
-idle=function(){d.documentElement.classList.add('idle')},
-wake=function(){clearTimeout(it);d.documentElement.classList.remove('idle');it=setTimeout(idle,12000)};
-na.setAttribute('class','na');na.setAttribute('viewBox','0 0 1280 220');na.setAttribute('aria-hidden','true');
-na.innerHTML='<g><g class="hd"><circle cx="1214" cy="34" r="30"/><rect x="1240" y="22" width="42" height="24" rx="4"/>'+
- '<path d="M1214 34 C1170 60 1120 70 1080 96 C1062 108 1052 120 1046 132" fill="none" stroke-width="9" stroke-linecap="round"/>'+
- '<path d="M1036 124 L1066 138 L1052 168 L1018 156 Z"/><path d="M1026 160 L1021 176 L1031 176 L1034 163 Z"/></g></g>';
-d.body.insertBefore(na,d.querySelector('body>.cl')||vn.nextSibling); /* under the knockout text, so the text stays readable */
-['pointermove','pointerdown','scroll','keydown','wheel','touchstart'].forEach(function(n){addEventListener(n,wake,{passive:true})});
-wake()}
 var nla=[].slice.call(d.querySelectorAll('header .navigation a,#book .hd .navigation a'));
 if(nla.length&&d.querySelector('.wm')){var nt=[],nf=0,nw=0,R=d.documentElement,
 nu=function(t){return 'url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='"+nw+"' height='"+nf+"' font-family='Arial,sans-serif' font-size='"+nf+"'>"+t+"</svg>")+'")'},
@@ -127,10 +120,6 @@ nla.forEach(function(a){var i=[].indexOf.call(a.parentNode.children,a);a.addEven
 var bkE=d.getElementById('book');
 if(bkE&&d.querySelector('.p header')){var bkq=0,bkC=function(){bkq=0;d.documentElement.classList.toggle('bk',bkE.getBoundingClientRect().top<innerHeight-12)}; /* the booking section is behind the bottom menu */
 addEventListener('scroll',function(){if(!bkq){bkq=1;requestAnimationFrame(bkC)}},{passive:true});addEventListener('resize',bkC);bkC()}
-if(bkE&&!CSS.supports('animation-timeline:view()')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){var bkK=[].slice.call(bkE.querySelectorAll(':scope>h1,:scope>form')),bkR=0,
-bkU=function(){bkR=0;var r=bkE.getBoundingClientRect(),H=innerHeight,p=Math.min(1,Math.max(0,(H-r.top)/Math.min(r.height,H))),e=1-Math.pow(1-p,3),w=innerWidth;
-bkE.style.clipPath='inset('+(1-e)*.171875*w+'px 0 0 0)';bkK.forEach(function(k){k.style.transform=e<1?'translateY('+(1-e)*.08*w+'px)':''})};
-addEventListener('scroll',function(){if(!bkR){bkR=1;requestAnimationFrame(bkU)}},{passive:true});addEventListener('resize',bkU);bkU()}
 var eqs=[].slice.call(d.querySelectorAll('.eq'));
 if(!eqs.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 var bars=eqs.map(function(e){return[].slice.call(e.children)});
