@@ -78,7 +78,8 @@ var im=d.getElementById('info'),vn=d.querySelector('body>.vn');
    --wb shifts the wrap's bottom edge to its last visible line (plus its own bottom padding). */
 var fitw=function(){var wr=im&&im.querySelector('.wrap');if(!wr)return;im.style.removeProperty('--wb');var r=wr.getBoundingClientRect(),b=r.top+parseFloat(getComputedStyle(wr).paddingTop);
 [].forEach.call(wr.children,function(c){var q=c.getBoundingClientRect();if(q.height&&q.bottom>b)b=q.bottom});
-var v=Math.round(b+parseFloat(getComputedStyle(wr).paddingBottom)-r.bottom);if(v)im.style.setProperty('--wb',v+'px')};
+var v=Math.max(Math.round(b+parseFloat(getComputedStyle(wr).paddingBottom)-r.bottom),Math.ceil((parseFloat(getComputedStyle(im).minHeight)||0)-im.offsetHeight)); /* never pulls the footer up into the first screen: the wordmark sits on black until the page is scrolled */
+if(v)im.style.setProperty('--wb',v+'px')};
 if(im){fitw();addEventListener('resize',fitw);if(d.fonts)d.fonts.ready.then(fitw);new MutationObserver(function(m){if(m.some(function(x){return x.attributeName==='open'})){fitw();setTimeout(fitw,150)}}).observe(im,{subtree:true,attributes:true,attributeFilter:['open']})}
 if(im&&vn){var cc=d.createElement('div'),rq=0,st=!CSS.supports('animation-timeline:scroll()'),sk={s0:0,w:null,v:null}, /* st: no scroll timelines (older Safari): script moves the copy */
 sm=function(){if(!sk.w)return;var y=Math.max(0,scrollY-sk.s0);sk.w.style.transform=y?'translateY('+(-y)+'px)':'';if(sk.v)sk.v.style.transform=y?'translateY('+y+'px)':''};
