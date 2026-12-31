@@ -77,6 +77,10 @@ body .navigation a:hover{background:orangered;color:#000}
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]{position:relative}
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>summary{position:absolute;top:.14em;bottom:calc(.14em + 6px);right:0;align-items:center}
 body:not(.f1):not(.f2):not(.f3) #info details.pr[open]>p{margin-top:0}
+/* open neighbours share one line: orange between the text boxes, black between the labels (.rd is the Reader copy between steps; data-c, from site.js, marks a closing step) */
+body:not(.f1):not(.f2):not(.f3) #info details.pr{transition:margin-bottom var(--in) var(--ez)}
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]:not([data-c]):has(+.rd+details.pr[open]:not([data-c])){margin-bottom:-7px}
+body:not(.f1):not(.f2):not(.f3) #info details.pr[open]:not([data-c])+.rd+details.pr[open]:not([data-c])::before{content:"";position:absolute;z-index:1;top:0;right:-.14em;width:calc(20ch + .28em);height:1px;background:#000;pointer-events:none}
 }
 .n{display:inline-flex;gap:3px;height:1cap}
 .n i{display:block;width:2px;height:100%;background:currentColor}
