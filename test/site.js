@@ -6,8 +6,8 @@ if(t){
 var cur,x=0,y=0,w=0,h=0,to,
 find=function(n){n=n&&n.closest?n.closest('[data-tip]'):null;return n&&n.closest('.pr')&&matchMedia('(max-width:600px)').matches?null:n},
 place=function(){var s=cur&&cur.closest('.sl');
-if(s&&innerWidth>600){var r=cur.getBoundingClientRect(),m=r.left,R=r.right;[].forEach.call(s.parentNode.querySelectorAll('.sl>summary'),function(q){m=Math.min(m,q.getBoundingClientRect().left)}); /* up and down with the mouse; sideways a drift of up to 40px beside the titles, so it never crosses one */
-t.style.transform='translate('+Math.max(8,m-w-12-40*cl((R-x)/(R-m),0,1))+'px,'+cl(y-h/2,8,innerHeight-h-8)+'px)';return}
+if(s&&innerWidth>600){var r=cur.getBoundingClientRect(),m=r.left;[].forEach.call(s.parentNode.querySelectorAll('.sl>summary'),function(q){m=Math.min(m,q.getBoundingClientRect().left)});
+t.style.transform='translate('+Math.max(8,m-w-12)+'px,'+r.top+'px)';return}
 t.style.transform='translate('+cl(x+16,8,innerWidth-w-8)+'px,'+(y+20>innerHeight-h-8?y-h-12:y+20)+'px)'},
 show=function(el){cur=el;t.textContent=el.dataset.tip;t.className='on'+(el.closest('#book')?' k':'');w=t.offsetWidth;h=t.offsetHeight;place()},
 off=function(){cur=0;t.className=''};
@@ -39,7 +39,6 @@ var fl=/[?&]flow=([1-3])/.exec(location.search);if(fl)d.body.classList.add('f'+f
 var sy=function(g){var o=d.querySelector('#info details.'+g)&&!d.querySelector('#info details.'+g+':not([open])'); /* − only once every one is open */[].forEach.call(d.querySelectorAll('.ca[data-g="'+g+'"]'),function(b){b.classList.toggle('o',!!o)})};
 var EZ='cubic-bezier(.45,0,.55,1)',IN=90,mo=!!Element.prototype.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches,sx=function(x){return x._s==null?x.open:x._s};
 var rv=function(x,o){var p=x.querySelector('p');(x._a||[]).forEach(function(a){a.cancel()});x._s=o;if(!mo||!p){x.open=o;return}
-x.toggleAttribute('data-c',!o); /* closing: the shared line lets go as the box starts to move */
 var sm=x.querySelector('summary'),mz=function(){return[x.offsetHeight,sm.offsetTop,sm.offsetHeight]};x.open=false;var c=mz();x.open=true;var q=mz(),ab=getComputedStyle(sm).position==='absolute'; /* closed and open sizes, so every box starts and ends level */
 var ps=getComputedStyle(p),H=p.offsetHeight,ph=p.querySelector('.ph');if(!ph){ph=d.createElement('i');ph.className='ph';p.appendChild(ph)}
 var f=function(k){return o?k:k.slice().reverse()},opt={duration:IN,easing:EZ,fill:'both'};
