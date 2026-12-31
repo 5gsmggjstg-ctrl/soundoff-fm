@@ -6,8 +6,8 @@ if(t){
 var cur,x=0,y=0,w=0,h=0,to,
 find=function(n){n=n&&n.closest?n.closest('[data-tip]'):null;return n&&n.closest('.pr')&&matchMedia('(max-width:600px)').matches?null:n},
 place=function(){var s=cur&&cur.closest('.sl');
-if(s&&innerWidth>600){var r=cur.getBoundingClientRect(),m=r.left,R=r.right;[].forEach.call(s.parentNode.querySelectorAll('.sl>summary'),function(q){m=Math.min(m,q.getBoundingClientRect().left)}); /* follows the mouse, always the widest title's width to its left, so it never crosses a title */
-t.style.transform='translate('+cl(x-(R-m)-w-12,8,Math.max(8,m-w-12))+'px,'+cl(y-h/2,8,innerHeight-h-8)+'px)';return}
+if(s&&innerWidth>600){var r=cur.getBoundingClientRect(),m=r.left,R=r.right;[].forEach.call(s.parentNode.querySelectorAll('.sl>summary'),function(q){m=Math.min(m,q.getBoundingClientRect().left)}); /* up and down with the mouse; sideways a drift of up to 40px beside the titles, so it never crosses one */
+t.style.transform='translate('+Math.max(8,m-w-12-40*cl((R-x)/(R-m),0,1))+'px,'+cl(y-h/2,8,innerHeight-h-8)+'px)';return}
 t.style.transform='translate('+cl(x+16,8,innerWidth-w-8)+'px,'+(y+20>innerHeight-h-8?y-h-12:y+20)+'px)'},
 show=function(el){cur=el;t.textContent=el.dataset.tip;t.className='on'+(el.closest('#book')?' k':'');w=t.offsetWidth;h=t.offsetHeight;place()},
 off=function(){cur=0;t.className=''};
